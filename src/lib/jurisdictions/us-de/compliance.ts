@@ -1,8 +1,8 @@
 import {
   type ComplianceEvent,
-  complianceEvent,
   addDays,
   compareDates,
+  complianceEvent,
   isoDate,
   rollToBusinessDay,
   toUtcDate,
@@ -49,7 +49,9 @@ export function section83bReport(
   return grants
     .map((g) => {
       const deadline = section83bDeadline(g.transferDate, holidays);
-      const daysRemaining = Math.round(compareDates(deadline, asOf) / 86_400_000);
+      const daysRemaining = Math.round(
+        compareDates(deadline, asOf) / 86_400_000,
+      );
       const status: Section83bRow["status"] = g.electionFiledAt
         ? "FILED"
         : daysRemaining < 0
@@ -133,13 +135,13 @@ export function usDeComplianceEvents(
     events.push(
       complianceEvent({
         asOf: input.asOf,
-      code: `${P}.83b_election`,
-      title: `83(b) election – ${g.stakeholderName}`,
-      dueDate: section83bDeadline(g.transferDate, input.holidays),
-      relatedId: g.grantId,
-      reference: "IRC § 83(b); Treas. Reg. § 1.83-2",
-      description:
-        "File the 83(b) election with the IRS within 30 days of the transfer of restricted stock.",
+        code: `${P}.83b_election`,
+        title: `83(b) election – ${g.stakeholderName}`,
+        dueDate: section83bDeadline(g.transferDate, input.holidays),
+        relatedId: g.grantId,
+        reference: "IRC § 83(b); Treas. Reg. § 1.83-2",
+        description:
+          "File the 83(b) election with the IRS within 30 days of the transfer of restricted stock.",
       }),
     );
   }
@@ -148,25 +150,25 @@ export function usDeComplianceEvents(
     events.push(
       complianceEvent({
         asOf: input.asOf,
-      code: `${P}.llc_annual_tax`,
-      title: "Delaware LLC annual tax",
-      dueDate: delawareLlcTaxDueDate(input.asOf),
-      relatedId: input.companyId,
-      reference: "6 Del. C. § 18-1107",
-      description: `Pay the Delaware LLC annual tax (USD ${DE_LLC_ANNUAL_TAX}).`,
+        code: `${P}.llc_annual_tax`,
+        title: "Delaware LLC annual tax",
+        dueDate: delawareLlcTaxDueDate(input.asOf),
+        relatedId: input.companyId,
+        reference: "6 Del. C. § 18-1107",
+        description: `Pay the Delaware LLC annual tax (USD ${DE_LLC_ANNUAL_TAX}).`,
       }),
     );
   } else {
     events.push(
       complianceEvent({
         asOf: input.asOf,
-      code: `${P}.annual_report_franchise_tax`,
-      title: "Delaware annual report and franchise tax",
-      dueDate: delawareAnnualReportDueDate(input.asOf),
-      relatedId: input.companyId,
-      reference: "8 Del. C. §§ 502, 503",
-      description:
-        "File the annual franchise tax report and pay franchise tax with the Delaware Division of Corporations.",
+        code: `${P}.annual_report_franchise_tax`,
+        title: "Delaware annual report and franchise tax",
+        dueDate: delawareAnnualReportDueDate(input.asOf),
+        relatedId: input.companyId,
+        reference: "8 Del. C. §§ 502, 503",
+        description:
+          "File the annual franchise tax report and pay franchise tax with the Delaware Division of Corporations.",
       }),
     );
   }
@@ -176,13 +178,13 @@ export function usDeComplianceEvents(
     events.push(
       complianceEvent({
         asOf: input.asOf,
-      code: `${P}.form_d`,
-      title: `Form D – ${o.name}`,
-      dueDate: formDDeadline(o.firstSaleDate, input.holidays),
-      relatedId: o.offeringId,
-      reference: "17 CFR § 230.503",
-      description:
-        "File Form D with the SEC within 15 days after the first sale of securities under Regulation D.",
+        code: `${P}.form_d`,
+        title: `Form D – ${o.name}`,
+        dueDate: formDDeadline(o.firstSaleDate, input.holidays),
+        relatedId: o.offeringId,
+        reference: "17 CFR § 230.503",
+        description:
+          "File Form D with the SEC within 15 days after the first sale of securities under Regulation D.",
       }),
     );
   }

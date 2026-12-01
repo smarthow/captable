@@ -1,4 +1,3 @@
-import { Decimal } from "../shared/decimal";
 import { describe, expect, test } from "vitest";
 import {
   US_DE_ENTITY_TYPES,
@@ -17,6 +16,7 @@ import {
   validateParValue,
   validatePreferredRequiresRestatedCharter,
 } from ".";
+import { Decimal } from "../shared/decimal";
 import { isoDate } from "../shared/rules";
 
 const D = (n: number | string) => new Decimal(n);
@@ -42,7 +42,11 @@ describe("Delaware franchise tax – Authorized Shares method", () => {
   test("sums authorized shares across all classes", () => {
     const r = authorizedSharesMethod([
       { name: "Common", authorizedShares: 8_000_000n, parValue: D("0.00001") },
-      { name: "Series A", authorizedShares: 2_000_000n, parValue: D("0.00001") },
+      {
+        name: "Series A",
+        authorizedShares: 2_000_000n,
+        parValue: D("0.00001"),
+      },
     ]);
     expect(r.totalAuthorizedShares).toBe(10_000_000n);
     expect(r.tax.toString()).toBe("85165");
@@ -53,7 +57,11 @@ describe("Delaware franchise tax – Assumed Par Value Capital method", () => {
   test("typical startup pays the $400 minimum", () => {
     const r = assumedParValueCapitalMethod({
       shareClasses: [
-        { name: "Common", authorizedShares: 10_000_000n, parValue: D("0.00001") },
+        {
+          name: "Common",
+          authorizedShares: 10_000_000n,
+          parValue: D("0.00001"),
+        },
       ],
       issuedShares: 5_000_000n,
       totalGrossAssets: D(100_000),
@@ -68,7 +76,11 @@ describe("Delaware franchise tax – Assumed Par Value Capital method", () => {
   test("charges $400 per million or portion thereof", () => {
     const r = assumedParValueCapitalMethod({
       shareClasses: [
-        { name: "Common", authorizedShares: 10_000_000n, parValue: D("0.0001") },
+        {
+          name: "Common",
+          authorizedShares: 10_000_000n,
+          parValue: D("0.0001"),
+        },
       ],
       issuedShares: 4_000_000n,
       totalGrossAssets: D(1_000_000),
@@ -97,7 +109,11 @@ describe("Delaware franchise tax – Assumed Par Value Capital method", () => {
   test("assumed par is carried to six decimal places", () => {
     const r = assumedParValueCapitalMethod({
       shareClasses: [
-        { name: "Common", authorizedShares: 3_000_000n, parValue: D("0.000001") },
+        {
+          name: "Common",
+          authorizedShares: 3_000_000n,
+          parValue: D("0.000001"),
+        },
       ],
       issuedShares: 3_000_000n,
       totalGrossAssets: D(1_000),
@@ -120,7 +136,11 @@ describe("estimateDelawareFranchiseTax", () => {
   test("recommends the lower method and adds the $50 report fee", () => {
     const e = estimateDelawareFranchiseTax({
       shareClasses: [
-        { name: "Common", authorizedShares: 10_000_000n, parValue: D("0.00001") },
+        {
+          name: "Common",
+          authorizedShares: 10_000_000n,
+          parValue: D("0.00001"),
+        },
       ],
       issuedShares: 6_000_000n,
       totalGrossAssets: D(250_000),
@@ -283,13 +303,25 @@ describe("validateOptionExercisePrice", () => {
 
   test("uses the latest valuation effective at grant date", () => {
     expect(
-      codes({ ...grant, grantDate: day("2026-03-01"), exercisePrice: D("0.25") }),
+      codes({
+        ...grant,
+        grantDate: day("2026-03-01"),
+        exercisePrice: D("0.25"),
+      }),
     ).toEqual([]);
     expect(
-      codes({ ...grant, grantDate: day("2026-03-01"), exercisePrice: D("0.24") }),
+      codes({
+        ...grant,
+        grantDate: day("2026-03-01"),
+        exercisePrice: D("0.24"),
+      }),
     ).toEqual(["us-de.exercise_price_below_fmv"]);
     expect(
-      codes({ ...grant, grantDate: day("2025-06-01"), exercisePrice: D("0.10") }),
+      codes({
+        ...grant,
+        grantDate: day("2025-06-01"),
+        exercisePrice: D("0.10"),
+      }),
     ).toEqual([]);
   });
 
@@ -401,7 +433,11 @@ describe("compliance deadlines", () => {
       ["us-de.83b_election", "2026-12-21"],
       ["us-de.annual_report_franchise_tax", "2027-03-01"],
     ]);
-    expect(events.map((e) => e.severity)).toEqual(["warning", "warning", "info"]);
+    expect(events.map((e) => e.severity)).toEqual([
+      "warning",
+      "warning",
+      "info",
+    ]);
     expect(events[0]?.refs).toEqual(["r1"]);
   });
 

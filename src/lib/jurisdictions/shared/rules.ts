@@ -67,7 +67,6 @@ export function complianceEvent(
   };
 }
 
-
 /** Returns the date at 00:00:00 UTC of the same calendar day. */
 export function toUtcDate(date: Date): Date {
   return new Date(
