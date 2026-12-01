@@ -1,9 +1,9 @@
+import { Decimal } from "@/lib/captable/decimal";
 import type {
   ConvertibleInstrument,
   ProFormaRoundInput,
   ProFormaRoundResult,
 } from "@/lib/captable/types";
-import { Decimal } from "@/lib/captable/decimal";
 import { parseDecimalInput } from "./money";
 import type { TModelRound } from "./schema";
 import type { PackWarningView, ProFormaRowView, ProFormaView } from "./types";
@@ -16,7 +16,11 @@ export type PreRoundCapitalization = {
   asOf: Date;
   currency: string;
   /** Issued shares + outstanding grants per holder (no convertibles, no pool). */
-  holders: ReadonlyArray<{ stakeholderId: string; label: string; shares: bigint }>;
+  holders: ReadonlyArray<{
+    stakeholderId: string;
+    label: string;
+    shares: bigint;
+  }>;
   /** Unallocated pool before the round. */
   availablePool: bigint;
   convertibles: readonly ConvertibleInstrument[];
@@ -42,7 +46,8 @@ export function toProFormaInput(
   const newMoney = parseDecimalInput(model.newMoney);
 
   const investments = model.investors.map((inv, i) => ({
-    stakeholderId: inv.stakeholderId ?? `${NEW_INVESTOR_PREFIX}${i}:${inv.label}`,
+    stakeholderId:
+      inv.stakeholderId ?? `${NEW_INVESTOR_PREFIX}${i}:${inv.label}`,
     amount: parseDecimalInput(inv.amount),
   }));
 
@@ -57,7 +62,10 @@ export function toProFormaInput(
   }
   const unallocated = newMoney.sub(allocated);
   if (unallocated.gt(0)) {
-    investments.push({ stakeholderId: UNALLOCATED_INVESTOR_ID, amount: unallocated });
+    investments.push({
+      stakeholderId: UNALLOCATED_INVESTOR_ID,
+      amount: unallocated,
+    });
   }
 
   const targetPoolPct = parseDecimalInput(model.targetPostPoolPct);
@@ -107,7 +115,10 @@ export function toProFormaView({
     return name(id);
   };
 
-  type Row = Omit<ProFormaRowView, "prePct" | "postPct" | "preShares" | "postShares"> & {
+  type Row = Omit<
+    ProFormaRowView,
+    "prePct" | "postPct" | "preShares" | "postShares"
+  > & {
     pre: bigint;
     post: bigint;
   };
@@ -129,7 +140,9 @@ export function toProFormaView({
     },
     ...result.conversions.map((c) => ({
       key: `converted:${c.instrumentId}`,
-      label: `${name(c.stakeholderId)} (${c.priceBasis.toLowerCase().replace("_", " ")} price)`,
+      label: `${name(c.stakeholderId)} (${c.priceBasis
+        .toLowerCase()
+        .replace("_", " ")} price)`,
       kind: "converted" as const,
       pre: 0n,
       post: c.shares,
@@ -166,7 +179,9 @@ export function toProFormaView({
     preRoundFullyDiluted: preTotal.toString(),
     postRoundFullyDiluted: postTotal.toString(),
     poolTopUpShares: result.poolIncrease.toString(),
-    newMoneyShares: sum(result.newInvestorShares.map((n) => n.shares)).toString(),
+    newMoneyShares: sum(
+      result.newInvestorShares.map((n) => n.shares),
+    ).toString(),
     conversionShares: sum(result.conversions.map((c) => c.shares)).toString(),
     unallocatedNewMoney: unallocated ? unallocated.amount.toFixed() : "0",
     rows: rows.map((r) => ({

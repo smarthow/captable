@@ -27,8 +27,16 @@ const plan = buildIssuancePlan(
   {
     pricePerShare: "2",
     investors: [
-      { stakeholderId: "inv-a", originalAmount: "1000", originalCurrency: "USD" },
-      { stakeholderId: "inv-b", originalAmount: "500", originalCurrency: "USD" },
+      {
+        stakeholderId: "inv-a",
+        originalAmount: "1000",
+        originalCurrency: "USD",
+      },
+      {
+        stakeholderId: "inv-b",
+        originalAmount: "500",
+        originalCurrency: "USD",
+      },
     ],
   },
   "USD",
@@ -183,7 +191,9 @@ describe("toProFormaInput", () => {
       preMoneyValuation: "8000000",
       newMoney: "2000000",
       targetPostPoolPct: "0.1",
-      investors: [{ stakeholderId: "lead", label: "Lead Fund", amount: "1500000" }],
+      investors: [
+        { stakeholderId: "lead", label: "Lead Fund", amount: "1500000" },
+      ],
     });
     const input = toProFormaInput(model, cap);
     expect(input.existingSharesAndGrants).toBe(9_000_000n);
@@ -194,7 +204,9 @@ describe("toProFormaInput", () => {
     ]);
     expect(input.targetPoolPct?.toFixed()).toBe("0.1");
     expect(input.convertibles).toHaveLength(1);
-    expect(input.investments.map((i) => [i.stakeholderId, i.amount.toFixed()])).toEqual([
+    expect(
+      input.investments.map((i) => [i.stakeholderId, i.amount.toFixed()]),
+    ).toEqual([
       ["lead", "1500000"],
       [UNALLOCATED_INVESTOR_ID, "500000"],
     ]);
@@ -227,7 +239,9 @@ describe("toProFormaView", () => {
       preMoneyValuation: "8000000",
       newMoney: "2000000",
       targetPostPoolPct: "0.1",
-      investors: [{ stakeholderId: "lead", label: "Lead Fund", amount: "2000000" }],
+      investors: [
+        { stakeholderId: "lead", label: "Lead Fund", amount: "2000000" },
+      ],
     });
     const result: ProFormaRoundResult = {
       pricePerShare: new Decimal("0.6667"),
@@ -246,7 +260,11 @@ describe("toProFormaView", () => {
         },
       ],
       newInvestorShares: [
-        { stakeholderId: "lead", shares: 2_999_850n, amount: new Decimal("2000000") },
+        {
+          stakeholderId: "lead",
+          shares: 2_999_850n,
+          amount: new Decimal("2000000"),
+        },
       ],
       postMoneyFullyDilutedShares: 14_700_042n,
       postMoneyValuation: new Decimal("10000000"),
