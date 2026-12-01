@@ -78,11 +78,11 @@ export type CapTable = {
 export const getCapTable = async (companyId: string): Promise<CapTable> => {
   const [
     shareClasses,
-    shares,
-    options,
+    shareRows,
+    optionRows,
     equityPlans,
-    safes,
-    convertibleNotes,
+    safeRows,
+    noteRows,
     stakeholderCount,
   ] = await Promise.all([
     db.shareClass.findMany({
@@ -173,6 +173,29 @@ export const getCapTable = async (companyId: string): Promise<CapTable> => {
     }),
     db.stakeholder.count({ where: { companyId } }),
   ]);
+
+  // Legacy number-based summary: BigInt/Decimal columns are converted once at
+  // this boundary. To be replaced by the pure engine (src/lib/captable, W4).
+  const shares = shareRows.map((share) => ({
+    ...share,
+    quantity: Number(share.quantity),
+    capitalContribution:
+      share.capitalContribution === null
+        ? null
+        : share.capitalContribution.toNumber(),
+  }));
+  const options = optionRows.map((option) => ({
+    ...option,
+    quantity: Number(option.quantity),
+  }));
+  const safes = safeRows.map((safe) => ({
+    ...safe,
+    capital: safe.capital.toNumber(),
+  }));
+  const convertibleNotes = noteRows.map((note) => ({
+    ...note,
+    capital: note.capital.toNumber(),
+  }));
 
   const issuedByClass = new Map<string, number>();
   const raisedByClass = new Map<string, number>();

@@ -1,3 +1,4 @@
+import type { EquityPlan } from "@prisma/client";
 import { z } from "zod";
 
 export const EquityPlanMutationSchema = z.object({
@@ -27,3 +28,19 @@ export const EquityPlanMutationSchema = z.object({
 });
 
 export type EquityPlanMutationType = z.infer<typeof EquityPlanMutationSchema>;
+
+/** Map a DB row to form values for client components (BigInt → number). */
+export function toEquityPlanFormValues(
+  row: EquityPlan,
+): EquityPlanMutationType {
+  return {
+    id: row.id,
+    name: row.name,
+    boardApprovalDate: row.boardApprovalDate,
+    planEffectiveDate: row.planEffectiveDate,
+    initialSharesReserved: Number(row.initialSharesReserved),
+    shareClassId: row.shareClassId,
+    defaultCancellatonBehavior: row.defaultCancellatonBehavior,
+    comments: row.comments ?? undefined,
+  };
+}

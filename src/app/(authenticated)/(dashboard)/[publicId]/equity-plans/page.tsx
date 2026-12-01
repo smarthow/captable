@@ -3,8 +3,14 @@ import Tldr from "@/components/common/tldr";
 import { Card } from "@/components/ui/card";
 import { withServerComponentSession } from "@/server/auth";
 import { db } from "@/server/db";
-import type { EquityPlanMutationType } from "@/trpc/routers/equity-plan/schema";
-import type { ShareClassMutationType } from "@/trpc/routers/share-class/schema";
+import {
+  type EquityPlanMutationType,
+  toEquityPlanFormValues,
+} from "@/trpc/routers/equity-plan/schema";
+import {
+  type ShareClassMutationType,
+  toShareClassFormValues,
+} from "@/trpc/routers/share-class/schema";
 import { RiAddFill, RiPieChart2Line } from "@remixicon/react";
 import type { Metadata } from "next";
 import { CreateEquityPlanButton } from "./create-equity-plan-button";
@@ -32,14 +38,12 @@ const EquityPlanPage = async () => {
   let equityPlans: EquityPlanMutationType[] = [];
 
   if (companyId) {
-    equityPlans = (await getEquityPlans(
-      companyId,
-    )) as unknown as EquityPlanMutationType[];
+    equityPlans = (await getEquityPlans(companyId)).map(toEquityPlanFormValues);
   }
 
-  const shareClasses: ShareClassMutationType[] = (await getShareClasses(
-    companyId,
-  )) as unknown as ShareClassMutationType[];
+  const shareClasses: ShareClassMutationType[] = companyId
+    ? (await getShareClasses(companyId)).map(toShareClassFormValues)
+    : [];
 
   if (equityPlans.length === 0) {
     return (
