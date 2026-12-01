@@ -1,4 +1,3 @@
-import { Decimal } from "../shared/decimal";
 import { describe, expect, test } from "vitest";
 import {
   BR_ENTITY_TYPES,
@@ -11,6 +10,7 @@ import {
   validateCapitalSocial,
   validateInvestimentoAnjo,
 } from ".";
+import { Decimal } from "../shared/decimal";
 import { isoDate } from "../shared/rules";
 
 const D = (n: number | string) => new Decimal(n);
@@ -45,7 +45,10 @@ describe("validateCapitalSocial – Ltda", () => {
           entityType: "LTDA",
           declaredCapital: D("90000"),
           paidInCapital: D("95000"),
-          classes: [quotas, { ...quotas, classId: "q2", nominalValue: null, subscribed: 1n }],
+          classes: [
+            quotas,
+            { ...quotas, classId: "q2", nominalValue: null, subscribed: 1n },
+          ],
         }),
       ),
     ).toEqual([
@@ -57,7 +60,9 @@ describe("validateCapitalSocial – Ltda", () => {
 
   test("decimal nominal values do not lose precision", () => {
     expect(
-      subscribedCapital([{ ...quotas, subscribed: 3n, nominalValue: D("0.10") }]).toString(),
+      subscribedCapital([
+        { ...quotas, subscribed: 3n, nominalValue: D("0.10") },
+      ]).toString(),
     ).toBe("0.3");
   });
 });
@@ -100,7 +105,10 @@ describe("validateCapitalSocial – S.A.", () => {
           entityType: "SA",
           declaredCapital: D("1001"),
           paidInCapital: D("0"),
-          classes: [on, { ...pn, subscribed: 501n, capitalAllocated: D("501") }],
+          classes: [
+            on,
+            { ...pn, subscribed: 501n, capitalAllocated: D("501") },
+          ],
         }),
       ),
     ).toEqual(["br.non_voting_preferred_limit"]);
@@ -155,7 +163,9 @@ describe("BR compliance", () => {
   test("annual meeting within four months of fiscal year end", () => {
     expect(isoDate(annualMeetingDueDate(day("2026-02-01")))).toBe("2026-04-30");
     expect(isoDate(annualMeetingDueDate(day("2026-12-01")))).toBe("2027-04-30");
-    expect(isoDate(annualMeetingDueDate(day("2026-08-01"), 6))).toBe("2026-10-31");
+    expect(isoDate(annualMeetingDueDate(day("2026-08-01"), 6))).toBe(
+      "2026-10-31",
+    );
   });
 
   test("aggregates meeting, Junta registration and maturities", () => {
@@ -164,7 +174,11 @@ describe("BR compliance", () => {
       entityType: "LTDA",
       asOf: day("2026-12-01"),
       corporateActs: [
-        { actId: "act1", title: "Aumento de capital", signedAt: day("2026-11-20") },
+        {
+          actId: "act1",
+          title: "Aumento de capital",
+          signedAt: day("2026-11-20"),
+        },
         {
           actId: "act2",
           title: "Já registrado",
@@ -173,8 +187,16 @@ describe("BR compliance", () => {
         },
       ],
       convertibles: [
-        { instrumentId: "m1", title: "Mútuo A", maturityDate: day("2027-01-15") },
-        { instrumentId: "m0", title: "Mútuo antigo", maturityDate: day("2026-01-15") },
+        {
+          instrumentId: "m1",
+          title: "Mútuo A",
+          maturityDate: day("2027-01-15"),
+        },
+        {
+          instrumentId: "m0",
+          title: "Mútuo antigo",
+          maturityDate: day("2026-01-15"),
+        },
       ],
     });
     expect(events.map((e) => [e.code, isoDate(e.dueDate)])).toEqual([
@@ -193,10 +215,30 @@ describe("brYearEndPositionReport", () => {
     { id: "s4", name: "Unknown", taxResidence: null },
   ];
   const holdings = [
-    { stakeholderId: "s1", className: "Common", quantity: 1_000n, costBasis: D("10.005") },
-    { stakeholderId: "s1", className: "Series A", quantity: 500n, costBasis: D("5000") },
-    { stakeholderId: "s2", className: "Common", quantity: 9_000n, costBasis: D("90") },
-    { stakeholderId: "s3", className: "Common", quantity: 0n, costBasis: D("0") },
+    {
+      stakeholderId: "s1",
+      className: "Common",
+      quantity: 1_000n,
+      costBasis: D("10.005"),
+    },
+    {
+      stakeholderId: "s1",
+      className: "Series A",
+      quantity: 500n,
+      costBasis: D("5000"),
+    },
+    {
+      stakeholderId: "s2",
+      className: "Common",
+      quantity: 9_000n,
+      costBasis: D("90"),
+    },
+    {
+      stakeholderId: "s3",
+      className: "Common",
+      quantity: 0n,
+      costBasis: D("0"),
+    },
   ];
 
   test("converts resident positions with the PTAX rate", () => {
@@ -263,8 +305,11 @@ describe("catalog", () => {
   test("entity defaults reference existing instrument templates", () => {
     const codes = new Set(BR_INSTRUMENT_TEMPLATES.map((t) => t.key));
     for (const e of BR_ENTITY_TYPES) {
-      for (const t of e.enabledInstrumentTemplates) expect(codes.has(t)).toBe(true);
+      for (const t of e.enabledInstrumentTemplates)
+        expect(codes.has(t)).toBe(true);
     }
-    expect(BR_ENTITY_TYPES.find((e) => e.code === "LTDA")?.equityUnit).toBe("QUOTA");
+    expect(BR_ENTITY_TYPES.find((e) => e.code === "LTDA")?.equityUnit).toBe(
+      "QUOTA",
+    );
   });
 });

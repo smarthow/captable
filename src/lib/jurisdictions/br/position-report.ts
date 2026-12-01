@@ -100,7 +100,9 @@ export function brYearEndPositionReport(
       warnings.push({
         code: "br.ptax_date_outside_year_end",
         severity: "warning",
-        message: `PTAX date ${isoDate(d)} is not in December ${input.year}; use the rate for the last business day of the year.`,
+        message: `PTAX date ${isoDate(d)} is not in December ${
+          input.year
+        }; use the rate for the last business day of the year.`,
         params: { date: isoDate(d), year: String(input.year) },
       });
     }

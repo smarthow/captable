@@ -70,7 +70,11 @@ export function validateCapitalSocial(input: CapitalSocialInput): RuleIssue[] {
         input.entityType === "LTDA"
           ? "Código Civil arts. 997, III e 1.055"
           : "Lei 6.404/76 art. 5º",
-      message: `Subscribed capital (${total.toFixed(2)}) differs from the declared capital social (${input.declaredCapital.toFixed(2)}). Register an amendment (alteração contratual / estatutária).`,
+      message: `Subscribed capital (${total.toFixed(
+        2,
+      )}) differs from the declared capital social (${input.declaredCapital.toFixed(
+        2,
+      )}). Register an amendment (alteração contratual / estatutária).`,
       params: {
         subscribed: total.toFixed(2),
         declared: input.declaredCapital.toFixed(2),
@@ -88,7 +92,11 @@ export function validateCapitalSocial(input: CapitalSocialInput): RuleIssue[] {
     issues.push({
       code: `${P}.paid_in_exceeds_capital`,
       severity: "error",
-      message: `Paid-in capital (${input.paidInCapital.toFixed(2)}) exceeds the subscribed capital social (${input.declaredCapital.toFixed(2)}).`,
+      message: `Paid-in capital (${input.paidInCapital.toFixed(
+        2,
+      )}) exceeds the subscribed capital social (${input.declaredCapital.toFixed(
+        2,
+      )}).`,
       params: {
         paidIn: input.paidInCapital.toFixed(2),
         declared: input.declaredCapital.toFixed(2),
@@ -108,7 +116,10 @@ export function validateCapitalSocial(input: CapitalSocialInput): RuleIssue[] {
         severity: "error",
         reference: "Lei 6.404/76 art. 15 §2º",
         message: `Non-voting preferred shares (${nonVoting}) exceed 50% of all issued shares (${allShares}).`,
-        params: { nonVoting: nonVoting.toString(), total: allShares.toString() },
+        params: {
+          nonVoting: nonVoting.toString(),
+          total: allShares.toString(),
+        },
       });
     }
 
@@ -117,7 +128,11 @@ export function validateCapitalSocial(input: CapitalSocialInput): RuleIssue[] {
         code: `${P}.authorized_capital_exceeded`,
         severity: "error",
         reference: "Lei 6.404/76 art. 168",
-        message: `Subscribed capital (${total.toFixed(2)}) exceeds the authorized capital (${input.authorizedCapital.toFixed(2)}); a shareholders' meeting must amend the bylaws.`,
+        message: `Subscribed capital (${total.toFixed(
+          2,
+        )}) exceeds the authorized capital (${input.authorizedCapital.toFixed(
+          2,
+        )}); a shareholders' meeting must amend the bylaws.`,
         params: {
           subscribed: total.toFixed(2),
           authorized: input.authorizedCapital.toFixed(2),
@@ -151,7 +166,9 @@ export function validateInvestimentoAnjo(input: {
       message: "The angel contribution must be greater than zero.",
     });
   }
-  if (input.remunerationMonths > INVESTIMENTO_ANJO_LIMITS.maxRemunerationMonths) {
+  if (
+    input.remunerationMonths > INVESTIMENTO_ANJO_LIMITS.maxRemunerationMonths
+  ) {
     issues.push({
       code: `${P}.anjo_remuneration_term`,
       severity: "error",
@@ -161,7 +178,10 @@ export function validateInvestimentoAnjo(input: {
       params: { months: String(input.remunerationMonths) },
     });
   }
-  if (input.redemptionLockMonths < INVESTIMENTO_ANJO_LIMITS.minRedemptionLockMonths) {
+  if (
+    input.redemptionLockMonths <
+    INVESTIMENTO_ANJO_LIMITS.minRedemptionLockMonths
+  ) {
     issues.push({
       code: `${P}.anjo_redemption_lock`,
       severity: "error",

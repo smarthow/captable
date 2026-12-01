@@ -61,7 +61,10 @@ export const BR_ENTITY_TYPES: EntityTypePreset[] = [
         votesPerShare: 1,
       },
     ],
-    enabledInstrumentTemplates: ["br-mutuo-conversivel", "br-investimento-anjo"],
+    enabledInstrumentTemplates: [
+      "br-mutuo-conversivel",
+      "br-investimento-anjo",
+    ],
   },
   {
     code: "SA",
@@ -80,7 +83,10 @@ export const BR_ENTITY_TYPES: EntityTypePreset[] = [
         votesPerShare: 1,
       },
     ],
-    enabledInstrumentTemplates: ["br-mutuo-conversivel", "br-investimento-anjo"],
+    enabledInstrumentTemplates: [
+      "br-mutuo-conversivel",
+      "br-investimento-anjo",
+    ],
   },
 ];
 
