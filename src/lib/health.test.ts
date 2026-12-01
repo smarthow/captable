@@ -5,7 +5,7 @@ describe("checkHealth", () => {
   test("reports ok with version and latency when the database answers", async () => {
     const ticks = [1_000, 1_042, 1_042];
     const report = await checkHealth({
-      pingDatabase: async () => 1,
+      pingDatabase: () => Promise.resolve(1),
       version: "abc123",
       now: () => ticks.shift() ?? 1_042,
     });
@@ -20,15 +20,18 @@ describe("checkHealth", () => {
   });
 
   test("defaults version to 'unknown'", async () => {
-    const report = await checkHealth({ pingDatabase: async () => 1 });
+    const report = await checkHealth({
+      pingDatabase: () => Promise.resolve(1),
+    });
     expect(report.version).toBe("unknown");
   });
 
   test("reports error without leaking driver details when the ping rejects", async () => {
     const report = await checkHealth({
-      pingDatabase: async () => {
-        throw new Error("connect ECONNREFUSED postgres://user:secret@db:5432");
-      },
+      pingDatabase: () =>
+        Promise.reject(
+          new Error("connect ECONNREFUSED postgres://user:secret@db:5432"),
+        ),
     });
 
     expect(report.status).toBe("error");
