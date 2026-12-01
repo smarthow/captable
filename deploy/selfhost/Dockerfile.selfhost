@@ -38,6 +38,10 @@ RUN npm i -g pnpm@9.1.2 && pnpm run build
 FROM base AS runner
 WORKDIR /app
 
+# Commit the image was built from (ci-deploy.sh passes it); reported by /api/health.
+ARG COMMIT_SHA=unknown
+ENV APP_VERSION=${COMMIT_SHA}
+
 ENV NODE_ENV production
 ENV NEXT_TELEMETRY_DISABLED 1
 

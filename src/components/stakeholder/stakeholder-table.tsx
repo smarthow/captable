@@ -9,6 +9,7 @@ import { SortButton } from "@/components/ui/data-table/data-table-buttons";
 import { DataTableContent } from "@/components/ui/data-table/data-table-content";
 import { DataTableHeader } from "@/components/ui/data-table/data-table-header";
 import { DataTablePagination } from "@/components/ui/data-table/data-table-pagination";
+import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/shared";
 import { RiMore2Fill } from "@remixicon/react";
 import {
@@ -24,7 +25,9 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
 import React from "react";
+import { toast } from "sonner";
 import { Allow } from "../rbac/allow";
 import { Button } from "../ui/button";
 import {
@@ -183,39 +186,77 @@ export const columns: ColumnDef<Stakeholder[number]>[] = [
   {
     id: "actions",
     enableHiding: false,
-    cell: ({ row }) => {
-      const singleStakeholder = row.original;
-      return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <RiMore2Fill className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-
-            <Allow action="update" subject="stakeholder">
-              <DropdownMenuItem
-                onSelect={() => {
-                  pushModal("UpdateSingleStakeholderModal", {
-                    title: "Update stakeholder",
-                    subtitle: "Edit the stakeholder details",
-                    stakeholder: singleStakeholder,
-                  });
-                }}
-              >
-                Edit
-              </DropdownMenuItem>
-            </Allow>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      );
-    },
+    cell: ({ row }) => <StakeholderActionsCell stakeholder={row.original} />,
   },
 ];
+
+const StakeholderActionsCell = ({
+  stakeholder,
+}: {
+  stakeholder: Stakeholder[number];
+}) => {
+  const router = useRouter();
+  const deleteStakeholderMutation =
+    api.stakeholder.deleteStakeholder.useMutation({
+      onSuccess: ({ success, message }) => {
+        if (success) {
+          toast.success(message);
+          router.refresh();
+        } else {
+          toast.error(message);
+        }
+      },
+      onError: () => {
+        toast.error("Failed removing the stakeholder. Please try again.");
+      },
+    });
+
+  const handleDeleteStakeholder = async () => {
+    if (!window.confirm(`Remove ${stakeholder.name}? This can't be undone.`)) {
+      return;
+    }
+    await deleteStakeholderMutation.mutateAsync({ id: stakeholder.id });
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-8 w-8 p-0">
+          <span className="sr-only">Open menu</span>
+          <RiMore2Fill className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+
+        <Allow action="update" subject="stakeholder">
+          <DropdownMenuItem
+            onSelect={() => {
+              pushModal("UpdateSingleStakeholderModal", {
+                title: "Update stakeholder",
+                subtitle: "Edit the stakeholder details",
+                stakeholder,
+              });
+            }}
+          >
+            Edit
+          </DropdownMenuItem>
+        </Allow>
+
+        <Allow action="delete" subject="stakeholder">
+          <DropdownMenuItem
+            onSelect={handleDeleteStakeholder}
+            disabled={deleteStakeholderMutation.isLoading}
+            className="text-red-500"
+          >
+            {deleteStakeholderMutation.isLoading ? "Deleting..." : "Delete"}
+          </DropdownMenuItem>
+        </Allow>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
 
 const StakeholderTable = ({ stakeholders }: StakeholderTableType) => {
   const [sorting, setSorting] = React.useState<SortingState>([]);

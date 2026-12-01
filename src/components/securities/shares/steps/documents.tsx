@@ -1,9 +1,9 @@
 "use client";
 
 import { uploadFile } from "@/common/uploads";
+import { popModal } from "@/components/modals";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { DialogClose } from "@/components/ui/dialog";
 import {
   StepperModalFooter,
   StepperPrev,
@@ -26,6 +26,8 @@ export const Documents = () => {
   const { value } = useAddShareFormValues();
   const { reset } = useStepper();
   const [documentsList, setDocumentsList] = useState<FileWithPath[] | []>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const isEdit = Boolean(value.id);
   const { mutateAsync: handleBucketUpload } = api.bucket.create.useMutation();
   const { mutateAsync: addShareMutation } =
     api.securities.addShares.useMutation({
@@ -40,7 +42,22 @@ export const Documents = () => {
         }
       },
     });
-  const handleComplete = async () => {
+  const { mutateAsync: updateShareMutation } =
+    api.securities.updateShares.useMutation({
+      onSuccess: ({ success, message }) => {
+        invariant(session, "session not found");
+        if (success) {
+          toast.success(message ?? "Successfully updated the share.");
+          router.refresh();
+          reset();
+        } else {
+          toast.error(
+            message ?? "Failed updating the share. Please try again.",
+          );
+        }
+      },
+    });
+  const submitShare = async (): Promise<boolean> => {
     invariant(session, "session not found");
     const uploadedDocuments: { name: string; bucketId: string }[] = [];
     for (const document of documentsList) {
@@ -57,7 +74,35 @@ export const Documents = () => {
       });
       uploadedDocuments.push({ bucketId, name: docName });
     }
-    await addShareMutation({ ...value, documents: uploadedDocuments });
+    if (isEdit) {
+      invariant(value.id, "share id is required for update");
+      const { success } = await updateShareMutation({
+        ...value,
+        id: value.id,
+        documents: uploadedDocuments,
+      });
+      return success;
+    }
+    const { success } = await addShareMutation({
+      ...value,
+      documents: uploadedDocuments,
+    });
+    return success;
+  };
+  // Keep the modal open until the mutation succeeds so a failed upload or
+  // update does not discard the user's input.
+  const handleComplete = async () => {
+    setSubmitting(true);
+    try {
+      if (await submitShare()) {
+        popModal("IssueShareModal");
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
   return (
     <div className="flex flex-col gap-y-4">
@@ -83,6 +128,14 @@ export const Documents = () => {
               You can submit the form to proceed.
             </AlertDescription>
           </Alert>
+        ) : isEdit ? (
+          <Alert className="mt-5" variant="default">
+            <AlertTitle>No new documents</AlertTitle>
+            <AlertDescription>
+              Existing documents will be kept. Upload more only if needed, then
+              update the share.
+            </AlertDescription>
+          </Alert>
         ) : (
           <Alert variant="destructive" className="mt-5">
             <AlertTitle>0 document uploaded</AlertTitle>
@@ -94,14 +147,12 @@ export const Documents = () => {
       </div>
       <StepperModalFooter>
         <StepperPrev>Back</StepperPrev>
-        <DialogClose asChild>
-          <Button
-            disabled={documentsList.length === 0}
-            onClick={handleComplete}
-          >
-            Submit
-          </Button>
-        </DialogClose>
+        <Button
+          disabled={submitting || (!isEdit && documentsList.length === 0)}
+          onClick={handleComplete}
+        >
+          {isEdit ? "Update share" : "Submit"}
+        </Button>
       </StepperModalFooter>
     </div>
   );
