@@ -164,7 +164,7 @@ describe("CapTableMatrix", () => {
       locale: "pt-BR",
       rows: fullyDilutedFixture.rows.map((row) => ({
         ...row,
-        invested: { ...row.invested, currency: "BRL" },
+        invested: row.invested && { ...row.invested, currency: "BRL" },
       })),
     };
     const cells = rowCells(render(<CapTableMatrix view={brl} />), "Sample Ventures I, L.P.",

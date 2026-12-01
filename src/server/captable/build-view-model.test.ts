@@ -306,9 +306,11 @@ describe("buildCapTableViewModel", () => {
         investments: [{ stakeholderId: "__scenario_new_money__", amount: D("5000000") }],
       }),
     );
-    expect(view.convertibles.assumptions[0]?.type === "text" && view.convertibles.assumptions[0].value).toBe(
-      'Saved round "Series A draft": pre-money 20000000 USD, new money 5000000 USD; pool unchanged',
-    );
+    expect(view.convertibles.assumptions[0]).toMatchObject({
+      type: "text",
+      value:
+        'Saved round "Series A draft": pre-money 20000000 USD, new money 5000000 USD; pool unchanged',
+    });
   });
 
   test("without a cap or scenario, instruments are listed but not converted", () => {
