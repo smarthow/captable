@@ -19,7 +19,7 @@ const EmptyOverview = ({ firstName, publicCompanyId }: EmptyOverviewProps) => {
         </span>
       }
     >
-      <Button size="lg">
+      <Button size="lg" asChild>
         <Link href={`/${publicCompanyId}/stakeholders`}>
           Let{`'`}s get started
           <RiArrowRightLine className="ml-5 inline-block h-4 w-5" />

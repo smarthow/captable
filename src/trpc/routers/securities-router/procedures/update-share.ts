@@ -4,6 +4,8 @@ import { checkMembership } from "@/server/auth";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodUpdateShareMutationSchema } from "../schema";
 
+class ShareUpdateError extends Error {}
+
 export const updateShareProcedure = withAuth
   .input(ZodUpdateShareMutationSchema)
   .mutation(async ({ ctx, input }) => {
@@ -18,6 +20,25 @@ export const updateShareProcedure = withAuth
           session: ctx.session,
           tx,
         });
+
+        // Tenant isolation: never link a share to another company's
+        // stakeholder or share class.
+        const [stakeholder, shareClass] = await Promise.all([
+          tx.stakeholder.findFirst({
+            where: { id: input.stakeholderId, companyId },
+            select: { id: true },
+          }),
+          tx.shareClass.findFirst({
+            where: { id: input.shareClassId, companyId },
+            select: { id: true },
+          }),
+        ]);
+
+        if (!stakeholder || !shareClass) {
+          throw new ShareUpdateError(
+            "The selected stakeholder or share class was not found.",
+          );
+        }
 
         const data = {
           stakeholderId: input.stakeholderId,
@@ -68,7 +89,7 @@ export const updateShareProcedure = withAuth
         await Audit.create(
           {
             action: "share.updated",
-            companyId: user.companyId,
+            companyId,
             actor: { type: "user", id: user.id },
             context: {
               userAgent,
@@ -86,6 +107,9 @@ export const updateShareProcedure = withAuth
         message: "🎉 Successfully updated the share",
       };
     } catch (error) {
+      if (error instanceof ShareUpdateError) {
+        return { success: false, message: error.message };
+      }
       console.error("Error updating share: ", error);
       return {
         success: false,

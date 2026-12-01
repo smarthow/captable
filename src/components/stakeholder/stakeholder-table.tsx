@@ -186,79 +186,79 @@ export const columns: ColumnDef<Stakeholder[number]>[] = [
   {
     id: "actions",
     enableHiding: false,
-    cell: ({ row }) => {
-      const singleStakeholder = row.original;
-      // eslint-disable-next-line react-hooks/rules-of-hooks
-      const router = useRouter();
-      const deleteStakeholderMutation =
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        api.stakeholder.deleteStakeholder.useMutation({
-          onSuccess: ({ success, message }) => {
-            if (success) {
-              toast.success(message);
-            } else {
-              toast.error(message);
-            }
-            router.refresh();
-          },
-          onError: () => {
-            toast.error("Failed removing the investor. Please try again.");
-          },
-        });
-
-      const handleDeleteStakeholder = async () => {
-        if (
-          !window.confirm(
-            `Remove ${singleStakeholder.name}? This can't be undone.`,
-          )
-        ) {
-          return;
-        }
-        await deleteStakeholderMutation.mutateAsync({
-          id: singleStakeholder.id,
-        });
-      };
-
-      return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <RiMore2Fill className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-
-            <Allow action="update" subject="stakeholder">
-              <DropdownMenuItem
-                onSelect={() => {
-                  pushModal("UpdateSingleStakeholderModal", {
-                    title: "Update stakeholder",
-                    subtitle: "Edit the stakeholder details",
-                    stakeholder: singleStakeholder,
-                  });
-                }}
-              >
-                Edit
-              </DropdownMenuItem>
-            </Allow>
-
-            <Allow action="update" subject="stakeholder">
-              <DropdownMenuItem
-                onSelect={handleDeleteStakeholder}
-                className="text-red-500"
-              >
-                Delete
-              </DropdownMenuItem>
-            </Allow>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      );
-    },
+    cell: ({ row }) => <StakeholderActionsCell stakeholder={row.original} />,
   },
 ];
+
+type Stakeholder = StakeholderTableType["stakeholders"][number];
+
+const StakeholderActionsCell = ({
+  stakeholder,
+}: {
+  stakeholder: Stakeholder;
+}) => {
+  const router = useRouter();
+  const deleteStakeholderMutation =
+    api.stakeholder.deleteStakeholder.useMutation({
+      onSuccess: ({ success, message }) => {
+        if (success) {
+          toast.success(message);
+          router.refresh();
+        } else {
+          toast.error(message);
+        }
+      },
+      onError: () => {
+        toast.error("Failed removing the stakeholder. Please try again.");
+      },
+    });
+
+  const handleDeleteStakeholder = async () => {
+    if (!window.confirm(`Remove ${stakeholder.name}? This can't be undone.`)) {
+      return;
+    }
+    await deleteStakeholderMutation.mutateAsync({ id: stakeholder.id });
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-8 w-8 p-0">
+          <span className="sr-only">Open menu</span>
+          <RiMore2Fill className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+
+        <Allow action="update" subject="stakeholder">
+          <DropdownMenuItem
+            onSelect={() => {
+              pushModal("UpdateSingleStakeholderModal", {
+                title: "Update stakeholder",
+                subtitle: "Edit the stakeholder details",
+                stakeholder,
+              });
+            }}
+          >
+            Edit
+          </DropdownMenuItem>
+        </Allow>
+
+        <Allow action="delete" subject="stakeholder">
+          <DropdownMenuItem
+            onSelect={handleDeleteStakeholder}
+            disabled={deleteStakeholderMutation.isLoading}
+            className="text-red-500"
+          >
+            {deleteStakeholderMutation.isLoading ? "Deleting..." : "Delete"}
+          </DropdownMenuItem>
+        </Allow>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
 
 const StakeholderTable = ({ stakeholders }: StakeholderTableType) => {
   const [sorting, setSorting] = React.useState<SortingState>([]);

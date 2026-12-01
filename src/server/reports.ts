@@ -1,7 +1,7 @@
 import { dayjsExt } from "@/common/dayjs";
 import { CapTableTemplate } from "@/pdf-templates/captable-template";
 import { renderToBuffer } from "@react-pdf/renderer";
-import Papa from "papaparse";
+import { toCsv } from "@/lib/csv";
 import { type CapTable, getCapTable } from "./captable";
 import { db } from "./db";
 
@@ -127,7 +127,7 @@ const generateCapTableCsv = async (
   ]);
 
   return {
-    body: Papa.unparse({ fields, data }),
+    body: toCsv(fields, data),
     contentType: "text/csv",
     filename: `captable-${stamp()}.csv`,
   };
@@ -225,7 +225,7 @@ const generateSecuritiesLedgerCsv = async (
   ];
 
   return {
-    body: Papa.unparse({ fields, data }),
+    body: toCsv(fields, data),
     contentType: "text/csv",
     filename: `securities-ledger-${stamp()}.csv`,
   };
@@ -281,7 +281,7 @@ const generateStakeholdersCsv = async (
   ]);
 
   return {
-    body: Papa.unparse({ fields, data }),
+    body: toCsv(fields, data),
     contentType: "text/csv",
     filename: `stakeholders-${stamp()}.csv`,
   };

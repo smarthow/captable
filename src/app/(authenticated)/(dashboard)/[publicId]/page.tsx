@@ -3,6 +3,8 @@ import DonutCard from "@/components/dashboard/overview/donut-card";
 import EmptyOverview from "@/components/dashboard/overview/empty";
 import SummaryTable from "@/components/dashboard/overview/summary-table";
 import OverviewCard from "@/components/dashboard/overview/top-card";
+import { UnAuthorizedState } from "@/components/ui/un-authorized-state";
+import { serverAccessControl } from "@/lib/rbac/access-control";
 import { withServerComponentSession } from "@/server/auth";
 import { getOverviewData } from "@/server/overview";
 import type { Metadata } from "next";
@@ -16,6 +18,15 @@ const OverviewPage = async ({
 }: {
   params: { publicId: string };
 }) => {
+  const { allow } = await serverAccessControl();
+
+  // The overview is derived from cap-table data; gate it like the cap table.
+  const canView = allow(true, ["stakeholder", "read"]);
+
+  if (!canView) {
+    return <UnAuthorizedState />;
+  }
+
   const session = await withServerComponentSession();
   const companyId = session?.user?.companyId;
   const firstName = session?.user?.name?.split(" ")[0];

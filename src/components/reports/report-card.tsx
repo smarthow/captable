@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { RiFileDownloadLine } from "@remixicon/react";
+import type { TReportType } from "@/server/reports";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -16,7 +17,7 @@ type ReportCardProps = {
   title: string;
   description: string;
   format: "PDF" | "CSV";
-  type: string;
+  type: TReportType;
 };
 
 const ReportCard = ({ title, description, format, type }: ReportCardProps) => {

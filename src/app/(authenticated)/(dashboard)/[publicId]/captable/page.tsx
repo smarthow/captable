@@ -40,7 +40,7 @@ const CaptablePage = async ({
         title="Your cap table is empty"
         subtitle="Issue shares, grant options or record fundraising to see your ownership breakdown."
       >
-        <Button size="lg">
+        <Button size="lg" asChild>
           <Link href={`/${publicId}/securities/shares`}>Issue shares</Link>
         </Button>
       </EmptyState>

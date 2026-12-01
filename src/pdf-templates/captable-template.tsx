@@ -3,17 +3,11 @@ import type { CapTable } from "@/server/captable";
 
 import {
   Document,
-  Font,
   Page,
   StyleSheet,
   Text,
   View,
 } from "@react-pdf/renderer";
-
-Font.register({
-  family: "Oswald",
-  src: "https://fonts.gstatic.com/s/oswald/v13/Y_TKV6o8WovbUd3m_X9aAA.ttf",
-});
 
 const styles = StyleSheet.create({
   body: {
@@ -30,7 +24,8 @@ const styles = StyleSheet.create({
   headerText: {
     fontSize: 16,
     textAlign: "right",
-    fontFamily: "Oswald",
+    // Built-in PDF font: no network fetch needed at render time
+    fontFamily: "Helvetica-Bold",
   },
   companyName: {
     fontSize: 14,
@@ -130,11 +125,11 @@ export function CapTableTemplate({
 }: CapTableTemplateProps) {
   const { shareClasses, rows, pool, totals, convertibles, summary } = capTable;
 
-  // Matrix column widths: stakeholder, relationship, one per class, options, FD, %
+  // Matrix column widths: stakeholder, relationship, one per class, options, FD
   const matrixFontSize = shareClasses.length > 6 ? 7 : 9;
   const nameWidth = 18;
   const relationshipWidth = 12;
-  const numericColumns = shareClasses.length + 3;
+  const numericColumns = shareClasses.length + 2;
   const numericWidth = (100 - nameWidth - relationshipWidth) / numericColumns;
   const nw = `${nameWidth}%`;
   const rw = `${relationshipWidth}%`;

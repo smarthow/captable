@@ -42,7 +42,7 @@ export type UpdateStakeholderMutationType = z.infer<
 >;
 
 export const ZodDeleteStakeholderMutationSchema = z.object({
-  id: z.string(),
+  id: z.string().trim().min(1, "Stakeholder id is required"),
 });
 
 export type TypeZodDeleteStakeholderMutationSchema = z.infer<

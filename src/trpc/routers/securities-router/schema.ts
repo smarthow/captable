@@ -85,7 +85,7 @@ export type TypeZodDeleteShareMutationSchema = z.infer<
 >;
 
 export const ZodUpdateShareMutationSchema = ZodAddShareMutationSchema.extend({
-  id: z.string(),
+  id: z.string().trim().min(1, "Share id is required"),
 });
 
 export type TypeZodUpdateShareMutationSchema = z.infer<
