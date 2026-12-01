@@ -16,8 +16,10 @@ describe("buildCompanyPreset", () => {
       p.shareClasses.map((c) => [c.name, c.parValue, c.authorizedShares]),
     ).toEqual([["Common Stock", "0.00001", "10000000"]]);
     expect(
-      p.settings.instrumentTemplates.filter((t) => t.enabled).map((t) => t.key),
-    ).toEqual(["safe-post-money", "safe-pre-money", "convertible-note"]);
+      p.settings.instrumentTemplates
+        .filter((t) => t.enabled)
+        .map((t) => t.code),
+    ).toEqual(["POST_MONEY_SAFE", "PRE_MONEY_SAFE", "CONVERTIBLE_NOTE"]);
     expect(p.settings.vestingTemplates[0]).toMatchObject({
       vestingMonths: 48,
       cliffMonths: 12,
@@ -30,8 +32,10 @@ describe("buildCompanyPreset", () => {
     const p = buildCompanyPreset(US_DE_PRESET, "LLC");
     expect(p.equityUnit).toBe("UNIT");
     expect(
-      p.settings.instrumentTemplates.filter((t) => t.enabled).map((t) => t.key),
-    ).toEqual(["convertible-note"]);
+      p.settings.instrumentTemplates
+        .filter((t) => t.enabled)
+        .map((t) => t.code),
+    ).toEqual(["CONVERTIBLE_NOTE"]);
   });
 
   test("BR Ltda: BRL, pt-BR, quotas with nominal value", () => {
