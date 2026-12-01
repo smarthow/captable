@@ -74,6 +74,33 @@ export const _delete = withAuthApiV1
         });
       }
 
+      // Securities and ledger rows reference stakeholders with
+      // onDelete: Restrict; answer 409 instead of surfacing a Prisma error.
+      const held = await tx.stakeholder.findUnique({
+        where: { id: stakeholder.id },
+        select: {
+          _count: {
+            select: {
+              shares: true,
+              options: true,
+              safes: true,
+              convertibleNotes: true,
+              investments: true,
+              securityTransactionsFrom: true,
+              securityTransactionsTo: true,
+            },
+          },
+        },
+      });
+      const counts = Object.values(held?._count ?? {});
+      if (counts.some((n) => n > 0)) {
+        throw new ApiError({
+          code: "NOT_UNIQUE",
+          message:
+            "Stakeholder holds securities or has ledger history; cancel or transfer them before deleting.",
+        });
+      }
+
       await tx.stakeholder.delete({
         where: {
           id: stakeholder.id,

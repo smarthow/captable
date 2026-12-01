@@ -76,11 +76,20 @@ export function formatNumber(value: number | bigint): string {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
-export function formatCurrency(value: number, currency: "USD") {
+/**
+ * Format money for display. Accepts exact decimal strings (as returned for
+ * Decimal fields), which Intl formats without going through a float.
+ */
+export function formatCurrency(
+  value: number | bigint | string,
+  currency = "USD",
+) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: currency,
-  }).format(value);
+    currency,
+    // Intl.NumberFormat formats numeric strings exactly (ES2023); TS lib
+    // typings predate that, hence the cast.
+  }).format(value as number);
 }
 
 export function camelCase(value: string) {
