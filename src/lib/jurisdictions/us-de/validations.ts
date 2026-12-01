@@ -37,7 +37,9 @@ export interface ClassCapacity {
  * of incorporation (8 Del. C. § 102(a)(4), § 161). Reserved pool shares and
  * shares needed for conversion must also fit within the authorized amount.
  */
-export function validateAuthorizedShares(classes: ClassCapacity[]): RuleIssue[] {
+export function validateAuthorizedShares(
+  classes: ClassCapacity[],
+): RuleIssue[] {
   const issues: RuleIssue[] = [];
   for (const c of classes) {
     const required =
@@ -98,7 +100,9 @@ export function validateParValue(input: {
       code: `${P}.par_value_precision`,
       severity: "error",
       subjectId: input.classId,
-      message: `${input.name}: par value ${par.toString()} has more than ${MAX_PAR_VALUE_DECIMALS} decimal places.`,
+      message: `${
+        input.name
+      }: par value ${par.toString()} has more than ${MAX_PAR_VALUE_DECIMALS} decimal places.`,
       params: {
         className: input.name,
         parValue: par.toString(),
@@ -107,13 +111,15 @@ export function validateParValue(input: {
     });
   }
 
-  if (input.issuePricePerShare && input.issuePricePerShare.lessThan(par)) {
+  if (input.issuePricePerShare?.lessThan(par)) {
     issues.push({
       code: `${P}.issue_price_below_par`,
       severity: "error",
       subjectId: input.classId,
       reference: "8 Del. C. § 153(a)",
-      message: `${input.name}: shares with par value cannot be issued for less than par (${par.toString()}).`,
+      message: `${
+        input.name
+      }: shares with par value cannot be issued for less than par (${par.toString()}).`,
       params: {
         className: input.name,
         parValue: par.toString(),
@@ -158,7 +164,11 @@ export function validatePreferredRequiresRestatedCharter(input: {
       severity: "error",
       subjectId: input.classId,
       reference: "8 Del. C. §§ 102(a)(4), 151, 242, 245",
-      message: `${input.name}: preferred stock must be authorized by an amended and restated certificate of incorporation effective on or before ${isoDate(input.issueDate)}.`,
+      message: `${
+        input.name
+      }: preferred stock must be authorized by an amended and restated certificate of incorporation effective on or before ${isoDate(
+        input.issueDate,
+      )}.`,
       params: { className: input.name, issueDate: isoDate(input.issueDate) },
     },
   ];
@@ -180,7 +190,9 @@ export interface Valuation409A {
 export const VALUATION_409A_VALIDITY_MONTHS = 12;
 
 export function valuationExpiry(v: Valuation409A): Date {
-  return v.expiresAt ?? addMonths(v.effectiveDate, VALUATION_409A_VALIDITY_MONTHS);
+  return (
+    v.expiresAt ?? addMonths(v.effectiveDate, VALUATION_409A_VALIDITY_MONTHS)
+  );
 }
 
 /**
@@ -193,8 +205,7 @@ export function currentValuation(
   return (
     valuations
       .filter((v) => compareDates(v.effectiveDate, asOf) <= 0)
-      .sort((a, b) => compareDates(b.effectiveDate, a.effectiveDate))[0] ??
-    null
+      .sort((a, b) => compareDates(b.effectiveDate, a.effectiveDate))[0] ?? null
   );
 }
 
@@ -214,7 +225,9 @@ export function validateOptionExercisePrice(input: {
         severity: "error",
         subjectId: input.grantId,
         reference: "IRC § 409A; Treas. Reg. § 1.409A-1(b)(5)(iv)(B)",
-        message: `No 409A valuation is effective on the grant date ${isoDate(input.grantDate)}.`,
+        message: `No 409A valuation is effective on the grant date ${isoDate(
+          input.grantDate,
+        )}.`,
         params: { grantDate: isoDate(input.grantDate) },
       },
     ];
@@ -228,7 +241,11 @@ export function validateOptionExercisePrice(input: {
       severity: "error",
       subjectId: input.grantId,
       reference: "Treas. Reg. § 1.409A-1(b)(5)(iv)(B)(2)",
-      message: `The 409A valuation from ${isoDate(v.effectiveDate)} expired on ${isoDate(expiry)}; obtain a new valuation before granting.`,
+      message: `The 409A valuation from ${isoDate(
+        v.effectiveDate,
+      )} expired on ${isoDate(
+        expiry,
+      )}; obtain a new valuation before granting.`,
       params: {
         valuationDate: isoDate(v.effectiveDate),
         expiresAt: isoDate(expiry),

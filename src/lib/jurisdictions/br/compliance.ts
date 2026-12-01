@@ -1,8 +1,8 @@
 import {
   type ComplianceEvent,
-  complianceEvent,
   addDays,
   compareDates,
+  complianceEvent,
   toUtcDate,
 } from "../shared/rules";
 
@@ -36,7 +36,10 @@ export interface BrComplianceInput {
  * Accounts must be approved within the four months following the fiscal
  * year end (Código Civil art. 1.078; Lei 6.404/76 art. 132).
  */
-export function annualMeetingDueDate(asOf: Date, fiscalYearEndMonth = 12): Date {
+export function annualMeetingDueDate(
+  asOf: Date,
+  fiscalYearEndMonth = 12,
+): Date {
   const d = toUtcDate(asOf);
   for (const year of [d.getUTCFullYear() - 1, d.getUTCFullYear()]) {
     // Last day of the 4th month after fiscal year end.
@@ -54,7 +57,9 @@ export function juntaRegistrationDeadline(signedAt: Date): Date {
   return addDays(signedAt, 30);
 }
 
-export function brComplianceEvents(input: BrComplianceInput): ComplianceEvent[] {
+export function brComplianceEvents(
+  input: BrComplianceInput,
+): ComplianceEvent[] {
   const events: ComplianceEvent[] = [
     complianceEvent({
       asOf: input.asOf,
@@ -79,13 +84,13 @@ export function brComplianceEvents(input: BrComplianceInput): ComplianceEvent[] 
     events.push(
       complianceEvent({
         asOf: input.asOf,
-      code: `${P}.junta_registration`,
-      title: `Registro na Junta Comercial – ${act.title}`,
-      dueDate: juntaRegistrationDeadline(act.signedAt),
-      relatedId: act.actId,
-      reference: "Lei 8.934/94 art. 36",
-      description:
-        "File within 30 days of signature so the act takes effect from its signature date.",
+        code: `${P}.junta_registration`,
+        title: `Registro na Junta Comercial – ${act.title}`,
+        dueDate: juntaRegistrationDeadline(act.signedAt),
+        relatedId: act.actId,
+        reference: "Lei 8.934/94 art. 36",
+        description:
+          "File within 30 days of signature so the act takes effect from its signature date.",
       }),
     );
   }
@@ -95,11 +100,11 @@ export function brComplianceEvents(input: BrComplianceInput): ComplianceEvent[] 
     events.push(
       complianceEvent({
         asOf: input.asOf,
-      code: `${P}.convertible_maturity`,
-      title: `Vencimento – ${c.title}`,
-      dueDate: c.maturityDate,
-      relatedId: c.instrumentId,
-      description: "Convertible instrument reaches maturity.",
+        code: `${P}.convertible_maturity`,
+        title: `Vencimento – ${c.title}`,
+        dueDate: c.maturityDate,
+        relatedId: c.instrumentId,
+        description: "Convertible instrument reaches maturity.",
       }),
     );
   }
