@@ -31,9 +31,7 @@ export const vestingTemplateSchema = z.object({
   vestingMonths: z.number().int().min(0),
   cliffMonths: z.number().int().min(0),
   frequencyMonths: z.number().int().min(1),
-  acceleration: z
-    .enum(["NONE", "SINGLE_TRIGGER", "DOUBLE_TRIGGER"])
-    .optional(),
+  acceleration: z.enum(["NONE", "SINGLE_TRIGGER", "DOUBLE_TRIGGER"]).optional(),
 }) satisfies z.ZodType<VestingTemplate>;
 
 export const instrumentTemplateSchema = z.object({

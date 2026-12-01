@@ -18,8 +18,20 @@ export const STANDARD_VESTING_TEMPLATE: VestingTemplate = {
 };
 
 export const CORE_INSTRUMENT_TEMPLATES: readonly InstrumentTemplate[] = [
-  { code: "POST_MONEY_SAFE", name: "Post-money SAFE", kind: "SAFE", method: "POST_MONEY_SAFE", enabled: true },
-  { code: "PRE_MONEY_SAFE", name: "Pre-money SAFE", kind: "SAFE", method: "PRE_MONEY_SAFE", enabled: false },
+  {
+    code: "POST_MONEY_SAFE",
+    name: "Post-money SAFE",
+    kind: "SAFE",
+    method: "POST_MONEY_SAFE",
+    enabled: true,
+  },
+  {
+    code: "PRE_MONEY_SAFE",
+    name: "Pre-money SAFE",
+    kind: "SAFE",
+    method: "PRE_MONEY_SAFE",
+    enabled: false,
+  },
   {
     code: "CONVERTIBLE_NOTE",
     name: "Convertible note",
@@ -68,12 +80,16 @@ export const genericPack: JurisdictionPack = {
       const issues = validateTransactionStructure(subject.transaction);
       const tx = subject.transaction;
       const issuesShares =
-        tx.type === "ISSUANCE" && (tx.kind === "SHARE" || tx.kind === "WARRANT") && tx.shareClassId;
+        tx.type === "ISSUANCE" &&
+        (tx.kind === "SHARE" || tx.kind === "WARRANT") &&
+        tx.shareClassId;
       if (issuesShares && tx.shareClassId) {
         issues.push(
           ...checkAuthorizedShares({
             shareClasses: ctx.shareClasses,
-            proposed: [{ shareClassId: tx.shareClassId, quantity: tx.quantity }],
+            proposed: [
+              { shareClassId: tx.shareClassId, quantity: tx.quantity },
+            ],
           }),
         );
       }
@@ -102,7 +118,8 @@ export const genericPack: JurisdictionPack = {
           title: daysLeft < 0 ? "Valuation expired" : "Valuation expiring soon",
           dueDate: expiresAt,
           severity: daysLeft < 0 ? "error" : "warning",
-          description: "Refresh the fair-market valuation before granting new equity.",
+          description:
+            "Refresh the fair-market valuation before granting new equity.",
           ...(valuation?.id ? { refs: [valuation.id] } : {}),
         });
       }

@@ -7,8 +7,8 @@
  * need to use are documented accordingly near the end.
  */
 
-import { TRPCError, initTRPC } from "@trpc/server";
 import { superjson } from "@/lib/superjson";
+import { TRPCError, initTRPC } from "@trpc/server";
 import { ZodError } from "zod";
 
 import { isSentryEnabled } from "@/constants/sentry";

@@ -1,8 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import {
-  CreateShareSchema,
-  toShareResponse,
-} from "../../schema/shares";
+import { CreateShareSchema, toShareResponse } from "../../schema/shares";
 
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
 

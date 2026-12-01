@@ -4,7 +4,9 @@ import type { LedgerEntry } from "./types";
 let seq = 0n;
 
 /** Build a POSTED ledger entry with sensible defaults (test helper). */
-export function entry(partial: Partial<LedgerEntry> & Pick<LedgerEntry, "type" | "kind">): LedgerEntry {
+export function entry(
+  partial: Partial<LedgerEntry> & Pick<LedgerEntry, "type" | "kind">,
+): LedgerEntry {
   seq += 1n;
   return {
     id: `tx_${seq}`,

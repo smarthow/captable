@@ -283,7 +283,11 @@ export interface ProFormaRoundResult {
   poolIncrease: bigint;
   postMoneyAvailablePool: bigint;
   conversions: ConversionResult[];
-  newInvestorShares: Array<{ stakeholderId: string; shares: bigint; amount: Decimal }>;
+  newInvestorShares: Array<{
+    stakeholderId: string;
+    shares: bigint;
+    amount: Decimal;
+  }>;
   postMoneyFullyDilutedShares: bigint;
   postMoneyValuation: Decimal;
   /** Present when `existingHoldings` was given. */
