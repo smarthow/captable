@@ -4,37 +4,31 @@ import {
   ZodAddShareMutationSchema,
 } from "./schema";
 
-describe("vesting & cliff duration fields (months)", () => {
-  const schemas = [
-    ["share", ZodAddShareMutationSchema.pick({ cliffMonths: true, vestingMonths: true })],
-    ["option", ZodAddOptionMutationSchema.pick({ cliffMonths: true, vestingMonths: true })],
-  ] as const;
+const monthFields = { cliffMonths: true, vestingMonths: true } as const;
 
-  for (const [name, schema] of schemas) {
-    test(`${name}: accepts whole months`, () => {
-      expect(schema.parse({ cliffMonths: 12, vestingMonths: 48 })).toEqual({
-        cliffMonths: 12,
-        vestingMonths: 48,
-      });
-    });
+const schemas = [
+  { name: "share", schema: ZodAddShareMutationSchema.pick(monthFields) },
+  { name: "option", schema: ZodAddOptionMutationSchema.pick(monthFields) },
+];
 
-    test(`${name}: coerces numeric strings from form inputs`, () => {
-      expect(schema.parse({ cliffMonths: "6", vestingMonths: "36" })).toEqual({
-        cliffMonths: 6,
-        vestingMonths: 36,
-      });
-    });
+describe.each(schemas)("$name vesting & cliff (months)", ({ schema }) => {
+  const isValid = (input: unknown) => schema.safeParse(input).success;
 
-    test(`${name}: rejects negative months`, () => {
-      expect(
-        schema.safeParse({ cliffMonths: -1, vestingMonths: 48 }).success,
-      ).toBe(false);
-    });
+  test("accepts whole months", () => {
+    const input = { cliffMonths: 12, vestingMonths: 48 };
+    expect(schema.parse(input)).toEqual(input);
+  });
 
-    test(`${name}: rejects fractional months`, () => {
-      expect(
-        schema.safeParse({ cliffMonths: 12, vestingMonths: 1.5 }).success,
-      ).toBe(false);
-    });
-  }
+  test("coerces numeric strings from form inputs", () => {
+    const parsed = schema.parse({ cliffMonths: "6", vestingMonths: "36" });
+    expect(parsed).toEqual({ cliffMonths: 6, vestingMonths: 36 });
+  });
+
+  test("rejects negative months", () => {
+    expect(isValid({ cliffMonths: -1, vestingMonths: 48 })).toBe(false);
+  });
+
+  test("rejects fractional months", () => {
+    expect(isValid({ cliffMonths: 12, vestingMonths: 1.5 })).toBe(false);
+  });
 });
