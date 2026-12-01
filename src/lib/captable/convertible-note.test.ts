@@ -15,8 +15,8 @@ describe("maturityAlert", () => {
   const at = (iso: string, status: ConvertibleNoteStatus = "ACTIVE") =>
     maturityAlert({ maturityDate, status, asOf: d(iso) });
 
-  it("is null outside the 60-day window", () => {
-    expect(at("2025-12-31")).toBeNull(); // 60 days → in window
+  it("starts alerting exactly 60 days before maturity", () => {
+    expect(at("2025-12-31")).toEqual({ level: "DUE_60", daysToMaturity: 60 });
     expect(at("2025-12-30")).toBeNull(); // 61 days
   });
 
