@@ -1,6 +1,6 @@
 import { expect, test as setup } from "@playwright/test";
 import { allScenarios } from "./fixtures/scenarios";
-import { e2ePassword } from "./seed";
+import { e2ePassword } from "./seed/index";
 import { authFile, companyPath } from "./support/scenario";
 
 for (const scenario of allScenarios) {
