@@ -38,7 +38,9 @@ export const fixedDecimal = (value: string): DecimalLike => {
       const intPart = digits.slice(0, intLen).replace(/^0+(?=\d)/, "");
       const fracPart = digits.slice(intLen);
       const isZero = /^[0]*$/.test(intPart + fracPart);
-      return `${sign && !isZero ? "-" : ""}${intPart}${decimalPlaces > 0 ? `.${fracPart}` : ""}`;
+      return `${sign && !isZero ? "-" : ""}${intPart}${
+        decimalPlaces > 0 ? `.${fracPart}` : ""
+      }`;
     },
   };
 };

@@ -21,9 +21,7 @@ export const escapeCsv = (text: string) =>
   /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 
 const cell = (text: string, column?: ReportColumn) =>
-  escapeCsv(
-    !column || column.type === "text" ? neutralizeFormula(text) : text,
-  );
+  escapeCsv(!column || column.type === "text" ? neutralizeFormula(text) : text);
 
 const tableLines = (table: ReportTable) => {
   const lines = [table.columns.map((c) => cell(columnHeader(c))).join(",")];
@@ -59,5 +57,5 @@ export const renderCsv = (doc: ReportDocument): string => {
     });
   }
 
-  return `﻿${lines.join("\r\n")}\r\n`;
+  return `\uFEFF${lines.join("\r\n")}\r\n`;
 };

@@ -1,9 +1,9 @@
+import type { ReportCapTable, ReportDataSource } from "./data-source";
 /**
  * Test helpers for report definitions (core and jurisdiction packs).
  * Data is entirely fictional. Not imported by application code.
  */
 import { fixedDecimal } from "./fixed-decimal";
-import type { ReportDataSource } from "./data-source";
 import { assertValidDocument } from "./format";
 import { renderReport } from "./render";
 import type {
@@ -73,7 +73,7 @@ export const createFixtureDataSource = (
       createdAt: d("2024-06-01"),
     },
   ],
-  capTable: async ({ asOf, view }) => ({
+  capTable: async ({ asOf, view }): Promise<ReportCapTable> => ({
     asOf,
     view,
     currency: "USD",
@@ -158,7 +158,8 @@ const MAGIC: Record<ReportFormat, (body: RenderedReport["body"]) => boolean> = {
   pdf: (body) =>
     typeof body !== "string" &&
     new TextDecoder().decode(body.slice(0, 5)) === "%PDF-",
-  xlsx: (body) => typeof body !== "string" && body[0] === 0x50 && body[1] === 0x4b,
+  xlsx: (body) =>
+    typeof body !== "string" && body[0] === 0x50 && body[1] === 0x4b,
   csv: (body) => typeof body === "string",
 };
 
@@ -178,12 +179,21 @@ export const assertReportContract = async (
   const doc = await definition.build(ctx, resolvedParams);
   assertValidDocument(doc);
   if (doc.companyName !== ctx.company.name) {
-    throw new Error(`Report "${definition.id}" must set companyName from ctx.company`);
+    throw new Error(
+      `Report "${definition.id}" must set companyName from ctx.company`,
+    );
   }
   for (const format of definition.formats) {
-    const rendered = await renderReport(definition.id, doc, format, ctx.company.locale);
+    const rendered = await renderReport(
+      definition.id,
+      doc,
+      format,
+      ctx.company.locale,
+    );
     if (!MAGIC[format](rendered.body)) {
-      throw new Error(`Report "${definition.id}" did not render valid ${format}`);
+      throw new Error(
+        `Report "${definition.id}" did not render valid ${format}`,
+      );
     }
   }
   return doc;

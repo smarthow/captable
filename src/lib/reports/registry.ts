@@ -49,9 +49,16 @@ const assertDefinition = (
       `Core report id "${definition.id}" must not contain "." (reserved for pack prefixes)`,
     );
   }
-  if (packCode !== null && !definition.id.startsWith(packReportPrefix(packCode))) {
+  if (
+    packCode !== null &&
+    !definition.id.startsWith(packReportPrefix(packCode))
+  ) {
     throw new ReportRegistryError(
-      `Report "${definition.id}" of pack ${packCode} must be prefixed with "${packReportPrefix(packCode)}"`,
+      `Report "${
+        definition.id
+      }" of pack ${packCode} must be prefixed with "${packReportPrefix(
+        packCode,
+      )}"`,
     );
   }
 };
@@ -129,8 +136,14 @@ const asOfSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "asOf must be YYYY-MM-DD")
   .transform((value, ctx) => {
     const date = new Date(`${value}T23:59:59.999Z`);
-    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid asOf date" });
+    if (
+      Number.isNaN(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== value
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid asOf date",
+      });
       return z.NEVER;
     }
     return date;
@@ -160,7 +173,9 @@ export const parseReportRequest = <TParams>(
   ) {
     return {
       ok: false,
-      error: `Unsupported format "${format}". Supported: ${definition.formats.join(", ")}`,
+      error: `Unsupported format "${format}". Supported: ${definition.formats.join(
+        ", ",
+      )}`,
     };
   }
 
@@ -169,7 +184,10 @@ export const parseReportRequest = <TParams>(
   if (rawAsOf && definition.supportsAsOf) {
     const parsed = asOfSchema.safeParse(rawAsOf);
     if (!parsed.success) {
-      return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid asOf" };
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid asOf",
+      };
     }
     asOf = parsed.data < now ? parsed.data : now;
   }
@@ -180,15 +198,27 @@ export const parseReportRequest = <TParams>(
   }
 
   if (!definition.params) {
-    return { ok: true, format: format as ReportFormat, asOf, params: {} as TParams };
+    return {
+      ok: true,
+      format: format as ReportFormat,
+      asOf,
+      params: {} as TParams,
+    };
   }
   const parsed = definition.params.safeParse(rest);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     return {
       ok: false,
-      error: issue ? `${issue.path.join(".") || "params"}: ${issue.message}` : "Invalid parameters",
+      error: issue
+        ? `${issue.path.join(".") || "params"}: ${issue.message}`
+        : "Invalid parameters",
     };
   }
-  return { ok: true, format: format as ReportFormat, asOf, params: parsed.data };
+  return {
+    ok: true,
+    format: format as ReportFormat,
+    asOf,
+    params: parsed.data,
+  };
 };

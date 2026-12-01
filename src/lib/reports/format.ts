@@ -112,7 +112,10 @@ export const assertValidDocument = (doc: ReportDocument) => {
         );
       }
     }
-    for (const row of [...table.rows, ...(table.totals ? [table.totals] : [])]) {
+    for (const row of [
+      ...table.rows,
+      ...(table.totals ? [table.totals] : []),
+    ]) {
       for (const column of table.columns) {
         const value = row[column.key];
         if (typeof value === "number") {
@@ -129,7 +132,7 @@ export const assertValidDocument = (doc: ReportDocument) => {
 export const slugify = (input: string) =>
   input
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
@@ -139,4 +142,5 @@ export const reportFilename = (
   reportId: string,
   doc: Pick<ReportDocument, "asOf" | "generatedAt">,
   extension: string,
-) => `${slugify(reportId)}-${isoDate(doc.asOf ?? doc.generatedAt)}.${extension}`;
+) =>
+  `${slugify(reportId)}-${isoDate(doc.asOf ?? doc.generatedAt)}.${extension}`;

@@ -28,6 +28,10 @@ export const renderReport = async (
     case "csv":
       return { body: renderCsv(doc), contentType: CONTENT_TYPES.csv, filename };
     case "xlsx":
-      return { body: renderXlsx(doc), contentType: CONTENT_TYPES.xlsx, filename };
+      return {
+        body: renderXlsx(doc),
+        contentType: CONTENT_TYPES.xlsx,
+        filename,
+      };
   }
 };

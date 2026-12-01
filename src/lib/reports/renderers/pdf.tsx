@@ -86,7 +86,10 @@ export const columnWidths = (columns: ReportColumn[]) => {
   return weights.map((w) => `${((w / total) * 100).toFixed(3)}%`);
 };
 
-const PdfTable = ({ table, locale }: { table: ReportTable; locale: string }) => {
+const PdfTable = ({
+  table,
+  locale,
+}: { table: ReportTable; locale: string }) => {
   const widths = columnWidths(table.columns);
   const align = (column: ReportColumn) =>
     isNumericColumn(column) ? styles.right : {};
@@ -162,7 +165,8 @@ export const ReportPdf = ({
           ) : null}
           <Text style={styles.meta}>
             {doc.asOf ? `As of ${dateFmt.format(doc.asOf)} · ` : ""}
-            Generated {doc.generatedAt.toISOString().replace("T", " ").slice(0, 16)} UTC
+            Generated{" "}
+            {doc.generatedAt.toISOString().replace("T", " ").slice(0, 16)} UTC
           </Text>
         </View>
 

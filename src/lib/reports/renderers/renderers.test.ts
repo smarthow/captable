@@ -1,9 +1,15 @@
-import { fixedDecimal } from "../fixed-decimal";
 import { describe, expect, it } from "vitest";
+import { fixedDecimal } from "../fixed-decimal";
 import type { ReportDocument } from "../types";
 import { escapeCsv, neutralizeFormula, renderCsv } from "./csv";
 import { renderPdf } from "./pdf";
-import { columnLetter, escapeXml, excelSerial, renderXlsx, sheetNames } from "./xlsx";
+import {
+  columnLetter,
+  escapeXml,
+  excelSerial,
+  renderXlsx,
+  sheetNames,
+} from "./xlsx";
 import { crc32, createZip } from "./zip";
 
 const doc = (): ReportDocument => ({
@@ -23,10 +29,27 @@ const doc = (): ReportDocument => ({
         { key: "date", header: "Issued", type: "date" },
       ],
       rows: [
-        { name: "Jane Founder", shares: 8_000_000n, pct: fixedDecimal("80"), amount: fixedDecimal("80"), date: new Date("2024-01-02T00:00:00Z") },
-        { name: '=HYPERLINK("x"), "Q"', shares: 2_000_000n, pct: fixedDecimal("20"), amount: fixedDecimal("1500000.5"), date: null },
+        {
+          name: "Jane Founder",
+          shares: 8_000_000n,
+          pct: fixedDecimal("80"),
+          amount: fixedDecimal("80"),
+          date: new Date("2024-01-02T00:00:00Z"),
+        },
+        {
+          name: '=HYPERLINK("x"), "Q"',
+          shares: 2_000_000n,
+          pct: fixedDecimal("20"),
+          amount: fixedDecimal("1500000.5"),
+          date: null,
+        },
       ],
-      totals: { name: "Total", shares: 10_000_000n, pct: fixedDecimal("100"), amount: fixedDecimal("1500080.5") },
+      totals: {
+        name: "Total",
+        shares: 10_000_000n,
+        pct: fixedDecimal("100"),
+        amount: fixedDecimal("1500080.5"),
+      },
     },
   ],
   notes: ["Fictional data."],
@@ -41,7 +64,9 @@ const readZip = (bytes: Uint8Array) => {
     const crc = view.getUint32(pos + 14, true);
     const size = view.getUint32(pos + 18, true);
     const nameLen = view.getUint16(pos + 26, true);
-    const name = new TextDecoder().decode(bytes.slice(pos + 30, pos + 30 + nameLen));
+    const name = new TextDecoder().decode(
+      bytes.slice(pos + 30, pos + 30 + nameLen),
+    );
     const data = bytes.slice(pos + 30 + nameLen, pos + 30 + nameLen + size);
     expect(crc32(data)).toBe(crc);
     files.set(name, new TextDecoder().decode(data));
@@ -60,7 +85,12 @@ describe("zip", () => {
   });
 
   it("writes readable entries", () => {
-    const files = readZip(createZip([{ path: "a.txt", data: "hello" }, { path: "dir/b.txt", data: "wörld" }]));
+    const files = readZip(
+      createZip([
+        { path: "a.txt", data: "hello" },
+        { path: "dir/b.txt", data: "wörld" },
+      ]),
+    );
     expect(files.get("a.txt")).toBe("hello");
     expect(files.get("dir/b.txt")).toBe("wörld");
   });
@@ -76,11 +106,13 @@ describe("csv", () => {
 
   it("renders a single table with BOM, CRLF, raw values and totals", () => {
     const csv = renderCsv(doc());
-    expect(csv.startsWith("﻿")).toBe(true);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
     const lines = csv.slice(1).trimEnd().split("\r\n");
     expect(lines[0]).toBe("Stakeholder,Shares,FD %,Invested (USD),Issued");
     expect(lines[1]).toBe("Jane Founder,8000000,80.00,80.00,2024-01-02");
-    expect(lines[2]).toBe(`"'=HYPERLINK(""x""), ""Q""",2000000,20.00,1500000.50,`);
+    expect(lines[2]).toBe(
+      `"'=HYPERLINK(""x""), ""Q""",2000000,20.00,1500000.50,`,
+    );
     expect(lines[3]).toBe("Total,10000000,100.00,1500080.50,");
   });
 
@@ -92,9 +124,18 @@ describe("csv", () => {
 
   it("sections multi-table reports", () => {
     const d = doc();
-    d.tables.push({ title: "Classes", columns: [{ key: "n", header: "Class", type: "text" }], rows: [{ n: "Common" }] });
+    d.tables.push({
+      title: "Classes",
+      columns: [{ key: "n", header: "Class", type: "text" }],
+      rows: [{ n: "Common" }],
+    });
     const lines = renderCsv(d).slice(1).split("\r\n");
-    expect(lines.slice(0, 4)).toEqual(["Cap table", "As of 2025-12-31", "", "Holdings"]);
+    expect(lines.slice(0, 4)).toEqual([
+      "Cap table",
+      "As of 2025-12-31",
+      "",
+      "Holdings",
+    ]);
     expect(lines).toContain("Classes");
     expect(lines).toContain("Common");
   });
@@ -108,8 +149,18 @@ describe("xlsx", () => {
     expect(columnLetter(701)).toBe("ZZ");
     expect(excelSerial(new Date("1900-03-01T00:00:00Z"))).toBe(61);
     expect(excelSerial(new Date("2025-12-31T23:59:59Z"))).toBe(46022);
-    expect(escapeXml('<a href="x">&\u0001</a>')).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;");
-    expect(sheetNames(["Summary", "a/b:c", "summary", "x".repeat(40), "x".repeat(40)])).toEqual([
+    expect(escapeXml('<a href="x">&\u0001</a>')).toBe(
+      "&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;",
+    );
+    expect(
+      sheetNames([
+        "Summary",
+        "a/b:c",
+        "summary",
+        "x".repeat(40),
+        "x".repeat(40),
+      ]),
+    ).toEqual([
       "Summary",
       "a b c",
       "summary (2)",
@@ -164,7 +215,11 @@ describe("pdf", () => {
     const d = doc();
     d.tables.push({
       title: "Wide",
-      columns: Array.from({ length: 9 }, (_, i) => ({ key: `c${i}`, header: `C${i}`, type: "shares" as const })),
+      columns: Array.from({ length: 9 }, (_, i) => ({
+        key: `c${i}`,
+        header: `C${i}`,
+        type: "shares" as const,
+      })),
       rows: [],
     });
     const bytes = await renderPdf(d, "pt-BR");
