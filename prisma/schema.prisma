@@ -163,11 +163,11 @@ model Company {
 
   // Optional group structure (holding / subsidiaries). Companies without a
   // group leave these null. `ownershipPct` is the parent's ownership of this
-  // company, as a fraction in [0, 1].
+  // company, as a fraction in [0, 1]. Plain column (no @relation): Prisma's
+  // relationMode "prisma" cannot express self-relations on PostgreSQL; query
+  // subsidiaries with `where: { parentCompanyId }`.
   parentCompanyId String?
-  parentCompany   Company?  @relation("CompanyGroup", fields: [parentCompanyId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  subsidiaries    Company[] @relation("CompanyGroup")
-  ownershipPct    Decimal?  @db.Decimal(38, 18)
+  ownershipPct    Decimal? @db.Decimal(38, 18)
 
   settings             CompanySettings?
   securityTransactions SecurityTransaction[]
@@ -1181,15 +1181,14 @@ model SecurityTransaction {
   /// Certificate cancelled by this row (transfers, cancellations, repurchases).
   cancelledCertificateNumber String?
 
-  /// Row this one reverses (at most one reversal per row).
-  reversalOfId String?              @unique
-  reversalOf   SecurityTransaction? @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  reversedBy   SecurityTransaction? @relation("LedgerReversal")
+  /// Row this one reverses (at most one reversal per row). Plain column (no
+  /// @relation): relationMode "prisma" cannot express self-relations on
+  /// PostgreSQL; ledger services validate the reference in the same transaction.
+  reversalOfId String? @unique
 
-  /// Links derived rows (e.g. shares issued by an EXERCISE or CONVERSION) to their origin.
+  /// Links derived rows (e.g. shares issued by an EXERCISE or CONVERSION) to
+  /// their origin. Plain column, like reversalOfId.
   parentTransactionId String?
-  parentTransaction   SecurityTransaction?  @relation("LedgerParent", fields: [parentTransactionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  childTransactions   SecurityTransaction[] @relation("LedgerParent")
 
   documentId String?
   document   Document? @relation(fields: [documentId], references: [id], onDelete: Restrict)
