@@ -48,6 +48,12 @@ export const AuditSchema = z.object({
     "safe.signed",
     "safe.deleted",
 
+    "convertibleNote.created",
+    "convertibleNote.updated",
+    "convertibleNote.deleted",
+    "convertibleNote.status-changed",
+    "convertibleNote.converted",
+
     "documentShare.created",
 
     "password.updated",
@@ -104,6 +110,7 @@ export const AuditSchema = z.object({
         "role",
         "template",
         "passkey",
+        "convertibleNote",
       ]),
       id: z.string().optional().nullable(),
     }),

@@ -23,6 +23,8 @@ import type {
 } from "./types";
 
 export * from "./types";
+export * from "./interest";
+export * from "./convertible-note";
 export {
   Decimal,
   type DecimalLike,

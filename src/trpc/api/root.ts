@@ -7,6 +7,8 @@ import { billingRouter } from "../routers/billing-router/router";
 import { bucketRouter } from "../routers/bucket-router/router";
 import { commonRouter } from "../routers/common/router";
 import { companyRouter } from "../routers/company-router/router";
+import { conversionPreviewRouter } from "../routers/conversion-preview/router";
+import { convertibleNoteRouter } from "../routers/convertible-note/router";
 import { dataRoomRouter } from "../routers/data-room-router/router";
 import { documentRouter } from "../routers/document-router/router";
 import { documentShareRouter } from "../routers/document-share-router/router";
@@ -44,6 +46,8 @@ export const appRouter = createTRPCRouter({
   stakeholder: stakeholderRouter,
   securities: securitiesRouter,
   safe: safeRouter,
+  convertibleNote: convertibleNoteRouter,
+  conversionPreview: conversionPreviewRouter,
   update: updateRouter,
   auth: authRouter,
   dataRoom: dataRoomRouter,
