@@ -6,7 +6,7 @@ export const parseStrakeholdersCSV = async (csvFile: File) => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
-    reader.onload = (event) => {
+    reader.onload = function (event) {
       const csvData = event.target?.result as string;
       const parsed: ParseResult<string[]> = Papa.parse(csvData, {
         skipEmptyLines: true,
@@ -72,7 +72,7 @@ export const parseStrakeholdersCSV = async (csvFile: File) => {
       resolve(mappedCSV);
     };
 
-    reader.onerror = () => {
+    reader.onerror = function () {
       reject(new Error("Error reading the file"));
     };
 
