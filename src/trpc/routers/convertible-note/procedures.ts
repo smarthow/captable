@@ -93,8 +93,9 @@ export const getConvertibleNoteTemplatesProcedure = withAuth
     ]);
     return {
       // Rates in template defaults are fractions; the form works in percent.
-      templates: templates.map(({ defaults, ...t }) => ({
-        ...t,
+      templates: templates.map(({ code, name, defaults }) => ({
+        code,
+        name,
         defaults: {
           conversionCap: defaults?.valuationCap ?? null,
           discountRatePct: defaults?.discountRate
@@ -176,7 +177,7 @@ export const updateConvertibleNoteProcedure = withAuth
           id: true,
           publicId: true,
           status: true,
-          instrumentTemplateKey: true,
+          instrumentTemplateCode: true,
         },
       });
       if (!existing) notFound();
@@ -191,7 +192,7 @@ export const updateConvertibleNoteProcedure = withAuth
         tx,
         companyId,
         input.note,
-        existing.instrumentTemplateKey,
+        existing.instrumentTemplateCode,
       );
       await tx.convertibleNote.update({
         where: { id: existing.id },

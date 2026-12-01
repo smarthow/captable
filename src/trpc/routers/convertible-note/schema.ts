@@ -30,8 +30,8 @@ const ZodOptionalDate = z
 
 export const ZodConvertibleNoteFieldsSchema = z
   .object({
-    /** Key of an enabled CompanySettings.instrumentTemplates entry. */
-    instrumentTemplateKey: z.string().min(1, "Select an instrument"),
+    /** Code of an enabled CompanySettings.instrumentTemplates entry. */
+    instrumentTemplateCode: z.string().min(1, "Select an instrument"),
     stakeholderId: z.string().min(1, "Select an investor"),
     capital: ZodDecimalString.refine((v) => Number(v) > 0, {
       message: "Capital must be greater than zero",

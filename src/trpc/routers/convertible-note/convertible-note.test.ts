@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { InstrumentKind, InstrumentTemplate } from "@/lib/captable";
+import type { InstrumentTemplate, SecurityKind } from "@/lib/captable";
 import { convertibleNoteTemplates, findNoteTemplate } from "./instrument-types";
 import { fractionToPercent, percentToFraction } from "./rates";
 import { ZodConvertibleNoteFieldsSchema } from "./schema";
@@ -10,7 +10,7 @@ import {
 } from "./serialize";
 
 const validNote = {
-  instrumentTemplateKey: "convertible-note",
+  instrumentTemplateCode: "CONVERTIBLE_NOTE",
   stakeholderId: "sh_1",
   capital: "250000.50",
   currency: "usd",
@@ -70,34 +70,44 @@ describe("ZodConvertibleNoteFieldsSchema", () => {
 
 describe("convertibleNoteTemplates", () => {
   const tpl = (
-    key: string,
-    kind: InstrumentKind,
+    code: string,
+    kind: SecurityKind,
     enabled = true,
-    label = key.toUpperCase(),
-  ): InstrumentTemplate => ({ key, kind, label, enabled });
+    name = code,
+  ): InstrumentTemplate => ({
+    code,
+    name,
+    kind,
+    method: kind === "SAFE" ? "POST_MONEY_SAFE" : "CONVERTIBLE_NOTE",
+    enabled,
+  });
 
-  it("returns only enabled debt-like kinds, skipping SAFE templates", () => {
+  it("returns only enabled CONVERTIBLE_NOTE-kind templates", () => {
     const options = convertibleNoteTemplates([
-      tpl("safe-post", "SAFE_POST_MONEY"),
-      tpl("mutuo", "BR_MUTUO", true, "Mútuo conversível"),
-      tpl("kiss", "KISS", false),
-      tpl("note", "CONVERTIBLE_NOTE"),
+      tpl("POST_MONEY_SAFE", "SAFE"),
+      tpl("BR_MUTUO_CONVERSIVEL", "CONVERTIBLE_NOTE", true, "Mútuo conversível"),
+      tpl("KISS", "CONVERTIBLE_NOTE", false),
+      tpl("CONVERTIBLE_NOTE", "CONVERTIBLE_NOTE"),
     ]);
-    expect(options.map((o) => [o.key, o.kind, o.label])).toEqual([
-      ["mutuo", "BR_MUTUO", "Mútuo conversível"],
-      ["note", "CONVERTIBLE_NOTE", "NOTE"],
+    expect(options.map((o) => [o.code, o.name, o.method])).toEqual([
+      ["BR_MUTUO_CONVERSIVEL", "Mútuo conversível", "CONVERTIBLE_NOTE"],
+      ["CONVERTIBLE_NOTE", "CONVERTIBLE_NOTE", "CONVERTIBLE_NOTE"],
     ]);
   });
 
-  it("offers nothing when no note kind is enabled", () => {
-    expect(convertibleNoteTemplates([tpl("safe", "SAFE_POST_MONEY")])).toEqual(
+  it("offers nothing when no note template is enabled", () => {
+    expect(convertibleNoteTemplates([tpl("POST_MONEY_SAFE", "SAFE")])).toEqual(
       [],
     );
   });
 
-  it("finds templates by key", () => {
-    const options = convertibleNoteTemplates([tpl("mutuo", "BR_MUTUO")]);
-    expect(findNoteTemplate(options, "mutuo")?.kind).toBe("BR_MUTUO");
+  it("finds templates by code", () => {
+    const options = convertibleNoteTemplates([
+      tpl("BR_MUTUO_CONVERSIVEL", "CONVERTIBLE_NOTE"),
+    ]);
+    expect(findNoteTemplate(options, "BR_MUTUO_CONVERSIVEL")?.code).toBe(
+      "BR_MUTUO_CONVERSIVEL",
+    );
     expect(findNoteTemplate(options, "missing")).toBeNull();
   });
 });
@@ -117,7 +127,7 @@ describe("serializeConvertibleNote", () => {
     publicId: "CN-01",
     status: "ACTIVE",
     type: "NOTE",
-    instrumentTemplateKey: "note",
+    instrumentTemplateCode: "CONVERTIBLE_NOTE",
     capital: "100000",
     currency: "EUR",
     conversionCap: "4000000",
@@ -173,7 +183,7 @@ describe("summarizeConvertibleNotes", () => {
     publicId: "CN-XX",
     status: "ACTIVE",
     type: "NOTE",
-    instrumentTemplateKey: null,
+    instrumentTemplateCode: null,
     capital: "1000",
     currency: "USD",
     conversionCap: null,

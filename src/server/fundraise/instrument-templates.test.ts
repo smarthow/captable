@@ -19,10 +19,16 @@ describe("effectiveInstrumentTemplates", () => {
     const templates = effectiveInstrumentTemplates({
       jurisdictionCode: "GENERIC",
       instrumentTemplates: [
-        { key: "mutuo", kind: "BR_MUTUO", label: "Mútuo", enabled: true },
-        { key: "bad", kind: "NOT_A_KIND", label: "Bad", enabled: true },
+        {
+          code: "BR_MUTUO_CONVERSIVEL",
+          name: "Mútuo conversível",
+          kind: "CONVERTIBLE_NOTE",
+          method: "CONVERTIBLE_NOTE",
+          enabled: true,
+        },
+        { code: "BAD", name: "Bad", kind: "NOPE", method: "NOPE", enabled: true },
       ],
     });
-    expect(templates.map((t) => t.key)).toEqual(["mutuo"]);
+    expect(templates.map((t) => t.code)).toEqual(["BR_MUTUO_CONVERSIVEL"]);
   });
 });

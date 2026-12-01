@@ -15,7 +15,7 @@ export const CONVERTIBLE_NOTE_SELECT = {
   publicId: true,
   status: true,
   type: true,
-  instrumentTemplateKey: true,
+  instrumentTemplateCode: true,
   capital: true,
   currency: true,
   conversionCap: true,
@@ -61,14 +61,14 @@ export async function toConvertibleNoteData(
   db: TPrismaOrTransaction,
   companyId: string,
   note: TypeZodConvertibleNoteFieldsSchema,
-  existingTemplateKey?: string | null,
+  existingTemplateCode?: string | null,
 ) {
   const template = findNoteTemplate(
     await getNoteTemplateOptions(db, companyId),
-    note.instrumentTemplateKey,
+    note.instrumentTemplateCode,
   );
   const keepsCurrent =
-    !!existingTemplateKey && existingTemplateKey === note.instrumentTemplateKey;
+    !!existingTemplateCode && existingTemplateCode === note.instrumentTemplateCode;
   if (!template && !keepsCurrent) {
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -96,7 +96,7 @@ export async function toConvertibleNoteData(
     stakeholder,
     data: {
       type: "NOTE" as const,
-      instrumentTemplateKey: note.instrumentTemplateKey,
+      instrumentTemplateCode: note.instrumentTemplateCode,
       stakeholderId: stakeholder.id,
       capital: new Prisma.Decimal(note.capital),
       currency: note.currency,

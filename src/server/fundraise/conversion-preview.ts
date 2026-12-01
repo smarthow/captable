@@ -4,9 +4,9 @@
  * load the rows; nothing here touches the database.
  */
 import {
+  type ConversionMethod,
   type ConversionResult,
   type ConvertibleInstrument,
-  type InstrumentKind,
   type InstrumentTemplate,
   convertInstrument,
 } from "@/lib/captable";
@@ -17,13 +17,13 @@ import {
   accruedInterest,
 } from "@/lib/captable/interest";
 
-export type TemplateRef = Pick<InstrumentTemplate, "key" | "kind">;
+export type TemplateRef = Pick<InstrumentTemplate, "code" | "method">;
 
 export interface SafeRowForConversion {
   id: string;
   stakeholderId: string;
   type: "PRE_MONEY" | "POST_MONEY";
-  instrumentTemplateKey: string | null;
+  instrumentTemplateCode: string | null;
   capital: DecimalLike;
   currency: string;
   valuationCap: DecimalLike | null;
@@ -34,7 +34,7 @@ export interface SafeRowForConversion {
 export interface NoteRowForConversion {
   id: string;
   stakeholderId: string;
-  instrumentTemplateKey: string | null;
+  instrumentTemplateCode: string | null;
   capital: DecimalLike;
   currency: string;
   conversionCap: DecimalLike | null;
@@ -47,24 +47,25 @@ export interface NoteRowForConversion {
   settledAt: Date | null;
 }
 
-function kindFromTemplate(
+/** Conversion method of the instrument's template, if it is still known. */
+function methodFromTemplate(
   templates: readonly TemplateRef[],
-  key: string | null,
-): InstrumentKind | null {
-  return (key && templates.find((t) => t.key === key)?.kind) || null;
+  code: string | null,
+): ConversionMethod | null {
+  return (code && templates.find((t) => t.code === code)?.method) || null;
 }
 
 export function safeToInstrument(
   safe: SafeRowForConversion,
   templates: readonly TemplateRef[],
 ): ConvertibleInstrument {
-  const kind =
-    kindFromTemplate(templates, safe.instrumentTemplateKey) ??
-    (safe.type === "PRE_MONEY" ? "SAFE_PRE_MONEY" : "SAFE_POST_MONEY");
+  const method =
+    methodFromTemplate(templates, safe.instrumentTemplateCode) ??
+    (safe.type === "PRE_MONEY" ? "PRE_MONEY_SAFE" : "POST_MONEY_SAFE");
   return {
     id: safe.id,
     stakeholderId: safe.stakeholderId,
-    kind,
+    method,
     principal: toDecimal(safe.capital),
     currency: safe.currency,
     issueDate: safe.issueDate,
@@ -92,8 +93,8 @@ export function noteToInstrument(
   return {
     id: note.id,
     stakeholderId: note.stakeholderId,
-    kind:
-      kindFromTemplate(templates, note.instrumentTemplateKey) ??
+    method:
+      methodFromTemplate(templates, note.instrumentTemplateCode) ??
       "CONVERTIBLE_NOTE",
     principal: toDecimal(note.capital),
     currency: note.currency,

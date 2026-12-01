@@ -12,7 +12,7 @@ const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const note: NoteRowForConversion = {
   id: "cn_1",
   stakeholderId: "sh_1",
-  instrumentTemplateKey: "mutuo",
+  instrumentTemplateCode: "BR_MUTUO_CONVERSIVEL",
   capital: "100000",
   currency: "BRL",
   conversionCap: "4000000",
@@ -29,7 +29,7 @@ const safe: SafeRowForConversion = {
   id: "safe_1",
   stakeholderId: "sh_2",
   type: "POST_MONEY",
-  instrumentTemplateKey: null,
+  instrumentTemplateCode: null,
   capital: "500000",
   currency: "USD",
   valuationCap: "10000000",
@@ -41,17 +41,17 @@ describe("noteToInstrument", () => {
   it("adds interest accrued up to the conversion date", () => {
     const i = noteToInstrument(
       note,
-      [{ key: "mutuo", kind: "BR_MUTUO" }],
+      [{ code: "BR_MUTUO_CONVERSIVEL", method: "CONVERTIBLE_NOTE" }],
       d("2026-01-01"),
     );
-    expect(i.kind).toBe("BR_MUTUO");
+    expect(i.method).toBe("CONVERTIBLE_NOTE");
     expect(i.accruedInterest?.toFixed(2)).toBe("8000.00");
     expect(i.valuationCap?.toString()).toBe("4000000");
     expect(i.discountRate?.toString()).toBe("0.2");
   });
 
   it("falls back to CONVERTIBLE_NOTE when the template is unknown", () => {
-    expect(noteToInstrument(note, [], d("2026-01-01")).kind).toBe(
+    expect(noteToInstrument(note, [], d("2026-01-01")).method).toBe(
       "CONVERTIBLE_NOTE",
     );
   });
@@ -67,10 +67,10 @@ describe("noteToInstrument", () => {
 });
 
 describe("safeToInstrument", () => {
-  it("maps SAFE type to kind when no template is set", () => {
-    expect(safeToInstrument(safe, []).kind).toBe("SAFE_POST_MONEY");
-    expect(safeToInstrument({ ...safe, type: "PRE_MONEY" }, []).kind).toBe(
-      "SAFE_PRE_MONEY",
+  it("maps SAFE type to a method when no template is set", () => {
+    expect(safeToInstrument(safe, []).method).toBe("POST_MONEY_SAFE");
+    expect(safeToInstrument({ ...safe, type: "PRE_MONEY" }, []).method).toBe(
+      "PRE_MONEY_SAFE",
     );
     expect(safeToInstrument(safe, []).accruedInterest).toBeNull();
   });

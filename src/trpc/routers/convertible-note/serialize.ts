@@ -22,7 +22,7 @@ export interface ConvertibleNoteRow {
   publicId: string;
   status: ConvertibleNoteStatus;
   type: string;
-  instrumentTemplateKey: string | null;
+  instrumentTemplateCode: string | null;
   capital: DecimalValue;
   currency: string;
   conversionCap: DecimalValue | null;
