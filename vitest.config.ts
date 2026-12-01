@@ -1,21 +1,20 @@
-import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
     alias: {
-      "@/prisma": fileURLToPath(new URL("./prisma", import.meta.url)),
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Mirrors the `paths` in tsconfig.json (most specific first).
+      "@/prisma": path.resolve(__dirname, "prisma"),
+      "@": path.resolve(__dirname, "src"),
     },
   },
+  // tsconfig uses `jsx: preserve` for Next; component tests need a JSX transform.
   esbuild: {
     jsx: "automatic",
   },
   test: {
-    environment: "node",
+    include: ["src/**/*.test.{ts,tsx}"],
     env: { SKIP_ENV_VALIDATION: "1" },
-    // Unit tests only; Playwright specs (e2e/**, *.spec.ts) run separately.
-    include: ["**/*.test.{ts,tsx}"],
-    exclude: ["**/node_modules/**", "**/.next/**", "e2e/**"],
   },
 });
