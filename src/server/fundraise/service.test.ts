@@ -95,9 +95,11 @@ function fakeDb() {
     investment: { create: vi.fn(async () => ({ id: "inv-1" })) },
     bucket: { findFirst: vi.fn(async () => ({ id: "b1" })) },
     document: { create: vi.fn() },
-    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
   };
-  return db;
+  // Added after the literal so `db` has a type before it is referenced.
+  return Object.assign(db, {
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  });
 }
 
 const round = {
