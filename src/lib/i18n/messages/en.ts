@@ -1,0 +1,133 @@
+/**
+ * English messages for the company configuration screens and jurisdiction
+ * pack output. Keys are flat; `{name}` placeholders are interpolated.
+ */
+export const en = {
+  // Corporate structure settings
+  "corporateStructure.title": "Corporate structure",
+  "corporateStructure.description":
+    "Jurisdiction, entity type, currency, language, modules and templates used across the cap table.",
+  "corporateStructure.save": "Save changes",
+  "corporateStructure.saved": "Corporate structure updated",
+  "corporateStructure.saveError": "Could not update the corporate structure",
+  "corporateStructure.noPermission":
+    "You do not have permission to change company settings.",
+
+  "corporateStructure.jurisdiction.title": "Jurisdiction",
+  "corporateStructure.jurisdiction.description":
+    "Rules, reports and deadlines come from the jurisdiction pack.",
+  "corporateStructure.jurisdiction.label": "Jurisdiction",
+  "corporateStructure.entityType.label": "Entity type",
+  "corporateStructure.jurisdiction.changeWarning":
+    "Changing the jurisdiction or entity type changes validations and reports. Existing securities are kept.",
+
+  "corporateStructure.currency.label": "Functional currency",
+  "corporateStructure.currency.help":
+    "ISO 4217 currency used for the cap table and reports.",
+  "corporateStructure.locale.label": "Language and formats",
+
+  "corporateStructure.modules.title": "Modules",
+  "corporateStructure.modules.description":
+    "Turn off modules your company does not use.",
+  "module.captable": "Cap table",
+  "module.securities": "Securities",
+  "module.fundraise": "Fundraise",
+  "module.transactions": "Transactions",
+  "module.reports": "Reports",
+
+  "corporateStructure.instruments.title": "Instrument templates",
+  "corporateStructure.instruments.description":
+    "Convertible instruments available when recording investments.",
+  "corporateStructure.vesting.title": "Vesting templates",
+  "corporateStructure.vesting.description":
+    "Market default: 48 months with a 12-month cliff.",
+  "corporateStructure.vesting.summary":
+    "{months} months, {cliff}-month cliff, every {frequency} month(s)",
+  "corporateStructure.vesting.add": "Add template",
+  "corporateStructure.vesting.name": "Name",
+  "corporateStructure.vesting.months": "Total months",
+  "corporateStructure.vesting.cliff": "Cliff (months)",
+  "corporateStructure.vesting.frequency": "Frequency (months)",
+  "corporateStructure.vesting.acceleration": "Acceleration",
+  "acceleration.NONE": "None",
+  "acceleration.SINGLE_TRIGGER": "Single trigger",
+  "acceleration.DOUBLE_TRIGGER": "Double trigger",
+  "common.remove": "Remove",
+
+  "corporateStructure.group.title": "Group structure",
+  "corporateStructure.group.description":
+    "Optional. Link this company to a parent company, e.g. a US holding with a Brazilian subsidiary.",
+  "corporateStructure.group.parent": "Parent company",
+  "corporateStructure.group.none": "No parent company",
+  "corporateStructure.group.ownership": "Parent ownership (%)",
+
+  // Onboarding
+  "onboarding.jurisdiction.title": "Where is the company incorporated?",
+  "onboarding.jurisdiction.description":
+    "We pre-configure share classes, instruments and vesting for you. You can change everything later.",
+  "onboarding.preset.shareClasses": "Share classes",
+  "onboarding.preset.instruments": "Instruments",
+  "onboarding.preset.vesting": "Vesting",
+
+  // Jurisdictions and entity types
+  "jurisdiction.GENERIC": "Other / generic",
+  "jurisdiction.US-DE": "United States – Delaware",
+  "jurisdiction.BR": "Brazil",
+  "entityType.C_CORP": "C corporation",
+  "entityType.LLC": "Limited liability company (LLC)",
+  "entityType.LTDA": "Sociedade limitada (Ltda)",
+  "entityType.SA": "Sociedade anônima (S.A.)",
+  "entityType.CORPORATION": "Corporation",
+  "entityType.PARTNERSHIP": "Partnership",
+  "entityType.OTHER": "Other",
+  "equityUnit.SHARE": "shares",
+  "equityUnit.QUOTA": "quotas",
+  "equityUnit.UNIT": "units",
+
+  // Pack validation issues
+  "us-de.authorized_shares_exceeded":
+    "{className}: issued, reserved and as-converted shares ({required}) exceed the {authorized} authorized shares.",
+  "us-de.par_value_negative": "{className}: par value cannot be negative.",
+  "us-de.par_value_precision":
+    "{className}: par value {parValue} has more than {maxDecimals} decimal places.",
+  "us-de.issue_price_below_par":
+    "{className}: shares cannot be issued below par ({parValue}).",
+  "us-de.preferred_requires_restated_charter":
+    "{className}: preferred stock requires an amended and restated charter effective by {issueDate}.",
+  "us-de.409a_missing": "No 409A valuation is effective on {grantDate}.",
+  "us-de.409a_expired":
+    "The 409A valuation from {valuationDate} expired on {expiresAt}.",
+  "us-de.exercise_price_below_fmv":
+    "Exercise price {exercisePrice} is below the minimum {minimum} (409A FMV {fmv}).",
+  "br.quota_nominal_value_required":
+    "{className}: quotas must have a positive nominal value.",
+  "br.capital_social_mismatch":
+    "Subscribed capital ({subscribed}) differs from the declared capital social ({declared}).",
+  "br.paid_in_negative": "Paid-in capital cannot be negative.",
+  "br.paid_in_exceeds_capital":
+    "Paid-in capital ({paidIn}) exceeds the capital social ({declared}).",
+  "br.non_voting_preferred_limit":
+    "Non-voting preferred shares ({nonVoting}) exceed 50% of all shares ({total}).",
+  "br.authorized_capital_exceeded":
+    "Subscribed capital ({subscribed}) exceeds the authorized capital ({authorized}).",
+  "br.anjo_principal_required": "The angel contribution must be greater than zero.",
+  "br.anjo_remuneration_term":
+    "Angel investors may be remunerated for at most 84 months (7 years).",
+  "br.anjo_redemption_lock":
+    "Redemption is only allowed at least 24 months after the contribution.",
+  "br.ptax_date_outside_year_end":
+    "PTAX date {date} is not in December {year}.",
+  "br.tax_residence_unknown":
+    "{name} has no tax residence and was excluded from the report.",
+
+  // Compliance events
+  "us-de.83b_election": "83(b) election",
+  "us-de.annual_report_franchise_tax": "Delaware annual report and franchise tax",
+  "us-de.llc_annual_tax": "Delaware LLC annual tax",
+  "us-de.form_d": "Form D filing",
+  "br.annual_meeting": "Annual meeting (approval of accounts)",
+  "br.junta_registration": "Junta Comercial registration",
+  "br.convertible_maturity": "Convertible maturity",
+} as const;
+
+export type MessageKey = keyof typeof en;
