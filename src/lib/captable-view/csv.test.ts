@@ -65,7 +65,7 @@ describe("capTableToCsv", () => {
       "Total,,7000000,1500000,400000,0,750000,10250000,1,",
     );
     expect(lines).toContain(
-      "Total invested (all-time, as of date),1500100.00 USD",
+      '"Total invested (all-time, as of date)",1500100.00 USD',
     );
     expect(lines).toContain(
       "Series Seed Preferred,PREFERRED,1600000,1500000,0,100000,near-limit",
@@ -77,7 +77,7 @@ describe("capTableToCsv", () => {
       ...fullyDilutedFixture,
       totals: { ...fullyDilutedFixture.totals, invested: null },
     });
-    expect(rows(csv)).toContain("Total invested (all-time, as of date),");
+    expect(rows(csv)).toContain('"Total invested (all-time, as of date)",');
   });
 
   test("raw values keep full precision (no float rounding)", () => {
@@ -148,7 +148,7 @@ describe("capTableToCsv", () => {
       "Stakeholder,Relationship,Options,Warrants,Convertibles (as-converted),Total shares,Ownership,Invested (USD)",
     );
     expect(lines).toContain("Total,,0,0,0,0,0,");
-    expect(lines).toContain("Total invested (all-time, as of date),0 USD");
+    expect(lines).toContain('"Total invested (all-time, as of date)",0 USD');
     expect(lines.join("\n")).not.toContain("Convertibles (pro forma)");
   });
 
