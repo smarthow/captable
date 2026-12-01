@@ -17,6 +17,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Matcher ignores _next/static, _next/image, or favicon.ico
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Matcher ignores _next/static, _next/image, favicon.ico and the health
+  // probe (polled by the deploy script and uptime monitors).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health).*)"],
 };
