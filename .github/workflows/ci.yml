@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint & typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SKIP_ENV_VALIDATION: "1"
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.1.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.11.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint (biome, no auto-fix)
+        run: pnpm exec biome check ./src
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+
+  build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build runner image (same Dockerfile as the VPS)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/selfhost/Dockerfile.selfhost
+          target: runner
+          push: false
+          tags: captable-ci:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
