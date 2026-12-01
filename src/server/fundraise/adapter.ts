@@ -32,6 +32,10 @@ import type { TPrismaOrTransaction } from "@/server/db";
 export const engine = { modelPricedRound, ownershipFractions };
 
 export type CompanyFundraiseSettings = {
+  /** False when the company has no CompanySettings row (pack defaults apply). */
+  configured: boolean;
+  charterAmendedAndRestated: boolean;
+  charterEffectiveDate: Date | null;
   jurisdictionCode: string;
   entityType: string;
   functionalCurrency: string;
@@ -52,6 +56,8 @@ export async function loadSettings(
       functionalCurrency: true,
       locale: true,
       instrumentTemplates: true,
+      charterAmendedAndRestated: true,
+      charterEffectiveDate: true,
     },
   });
   const pack = getPack(settings?.jurisdictionCode);
@@ -59,6 +65,9 @@ export async function loadSettings(
     settings?.instrumentTemplates ?? [],
   );
   return {
+    configured: settings !== null,
+    charterAmendedAndRestated: settings?.charterAmendedAndRestated ?? false,
+    charterEffectiveDate: settings?.charterEffectiveDate ?? null,
     jurisdictionCode: pack.code,
     entityType: settings?.entityType ?? pack.defaults.entityType,
     functionalCurrency:
@@ -113,6 +122,7 @@ export async function loadPackContext(
         classType: true,
         initialSharesAuthorized: true,
         parValue: true,
+        authorizedInCharter: true,
       },
     }),
     db.valuation.findFirst({
@@ -145,9 +155,7 @@ export async function loadPackContext(
     entityType: settings.entityType,
     functionalCurrency: settings.functionalCurrency,
     poolReserved,
-    // Charter facts have no source in the schema yet: packs treat
-    // `undefined` as unknown (e.g. US-DE asks to confirm the A&R charter).
-    charter: undefined,
+    charter: buildCharter(settings, classes),
     convertibles: [
       ...safes.map((s) => ({
         id: s.id,
@@ -187,6 +195,29 @@ export async function loadPackContext(
           fmvPerShare: toDecimal(valuation.fmvPerShare),
         }
       : null,
+  };
+}
+
+/**
+ * Charter facts for pack rules (e.g. US-DE: issuing a class the charter does
+ * not authorize needs an amended & restated charter). Without a settings row
+ * the facts are unknown, so `undefined` is passed and packs fall back to
+ * asking the user to confirm.
+ */
+export function buildCharter(
+  settings: Pick<
+    CompanyFundraiseSettings,
+    "configured" | "charterAmendedAndRestated" | "charterEffectiveDate"
+  >,
+  classes: ReadonlyArray<{ id: string; authorizedInCharter: boolean }>,
+): PackCompanyContext["charter"] {
+  if (!settings.configured) return undefined;
+  return {
+    amendedAndRestated: settings.charterAmendedAndRestated,
+    effectiveDate: settings.charterEffectiveDate,
+    authorizedClassIds: classes
+      .filter((c) => c.authorizedInCharter)
+      .map((c) => c.id),
   };
 }
 
