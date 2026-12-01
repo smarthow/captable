@@ -3,7 +3,7 @@
 import { Audit } from "@/server/audit";
 import { getServerAuthSession } from "@/server/auth";
 import { db } from "@/server/db";
-import { oauthConfig } from "@/server/oauth";
+import { getOAuthConfig } from "@/server/oauth";
 import {
   approveAuthorization,
   denyAuthorization,
@@ -23,7 +23,7 @@ export type ConsentResult = { redirectUrl: string } | { error: string };
 async function revalidate(query: string) {
   const result = await validateAuthorizationRequest(
     db,
-    oauthConfig,
+    getOAuthConfig(),
     new URLSearchParams(query),
   );
   if (!result.ok) {
@@ -49,7 +49,7 @@ export async function approveConsent(input: {
   try {
     const { redirectUrl, grantId } = await approveAuthorization(
       db,
-      oauthConfig,
+      getOAuthConfig(),
       {
         request: v.request,
         userId: session.user.id,
@@ -88,5 +88,5 @@ export async function denyConsent(input: {
 }): Promise<ConsentResult> {
   const v = await revalidate(input.query);
   if ("error" in v) return { error: v.error ?? "Invalid request" };
-  return { redirectUrl: denyAuthorization(oauthConfig, v.request) };
+  return { redirectUrl: denyAuthorization(getOAuthConfig(), v.request) };
 }

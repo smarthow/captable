@@ -1,7 +1,7 @@
 import { CaptableLogo } from "@/components/common/logo";
 import { getServerAuthSession } from "@/server/auth";
 import { db } from "@/server/db";
-import { oauthConfig } from "@/server/oauth";
+import { getOAuthConfig } from "@/server/oauth";
 import { validateAuthorizationRequest } from "@/server/oauth/authorize";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -61,7 +61,11 @@ export default async function AuthorizePage({
   searchParams: SearchParams;
 }) {
   const query = toQuery(searchParams);
-  const result = await validateAuthorizationRequest(db, oauthConfig, query);
+  const result = await validateAuthorizationRequest(
+    db,
+    getOAuthConfig(),
+    query,
+  );
 
   if (!result.ok) {
     if (result.redirect) redirect(result.url);
