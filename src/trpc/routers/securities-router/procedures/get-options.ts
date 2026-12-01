@@ -1,3 +1,4 @@
+import { decimalsToStrings } from "@/lib/captable/serialize";
 import { checkMembership } from "@/server/auth";
 import { withAuth } from "@/trpc/api/trpc";
 
@@ -58,6 +59,6 @@ export const getOptionsProcedure = withAuth.query(
       return option;
     });
 
-    return { data };
+    return { data: decimalsToStrings(data) };
   },
 );

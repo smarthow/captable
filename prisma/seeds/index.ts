@@ -38,6 +38,14 @@ const seed = async () => {
 const nuke = async () => {
   console.log("🚀 Nuking database records".yellow);
   return db.$transaction(async (db) => {
+    // Dev-only: lift the ledger append-only trigger for this transaction.
+    await db.$executeRaw`SELECT set_config('captable.ledger_purge', 'on', true)`;
+    await db.securityTransaction.deleteMany();
+    await db.investment.deleteMany();
+    await db.share.deleteMany();
+    await db.option.deleteMany();
+    await db.safe.deleteMany();
+    await db.convertibleNote.deleteMany();
     await db.user.deleteMany();
     await db.member.deleteMany();
     await db.company.deleteMany();
