@@ -86,7 +86,7 @@ export const capTableToCsv = (view: CapTableViewModel): string => {
         ...dilutiveColumns(row),
         row.total,
         row.ownership,
-        row.invested.amount,
+        row.invested?.amount,
       ]),
     );
   }
@@ -115,7 +115,7 @@ export const capTableToCsv = (view: CapTableViewModel): string => {
       ...dilutiveColumns(view.totals),
       view.totals.total,
       view.totals.ownership,
-      view.totals.invested.amount,
+      view.totals.invested?.amount,
     ]),
   );
 

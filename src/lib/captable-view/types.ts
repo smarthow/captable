@@ -70,7 +70,8 @@ export type CapTableHolderRow = {
   convertibles: ShareCount;
   total: ShareCount;
   ownership: FractionString;
-  invested: Money;
+  /** Cash paid for shares, when the engine provides it. */
+  invested: Money | null;
 };
 
 export type ConvertibleAssumptionValue =
@@ -139,7 +140,7 @@ export type CapTableViewModel = {
     total: ShareCount;
     /** Engine-computed sum of ownership: "1" whenever total > 0, else "0". */
     ownership: FractionString;
-    invested: Money;
+    invested: Money | null;
   };
   convertibles: ConvertiblesProForma;
   warnings: CapTableWarning[];

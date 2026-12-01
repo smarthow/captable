@@ -94,7 +94,9 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
               )}
               <NumericCell>{formatShares(row.total, locale)}</NumericCell>
               <NumericCell>{formatPercent(row.ownership, locale)}</NumericCell>
-              <NumericCell>{formatMoney(row.invested, locale)}</NumericCell>
+              <NumericCell>
+                {row.invested ? formatMoney(row.invested, locale) : "—"}
+              </NumericCell>
             </TableRow>
           ))}
 
@@ -131,7 +133,9 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
             )}
             <NumericCell>{formatShares(totals.total, locale)}</NumericCell>
             <NumericCell>{formatPercent(totals.ownership, locale)}</NumericCell>
-            <NumericCell>{formatMoney(totals.invested, locale)}</NumericCell>
+            <NumericCell>
+              {totals.invested ? formatMoney(totals.invested, locale) : "—"}
+            </NumericCell>
           </TableRow>
         </TableFooter>
       </Table>

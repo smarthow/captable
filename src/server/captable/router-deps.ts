@@ -1,31 +1,32 @@
+import { authorize } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import type { CapTableRouterDeps } from "@/trpc/routers/captable-router/router";
 import { TRPCError } from "@trpc/server";
+import { buildCapTableViewModel } from "./build-view-model";
+import { loadCapTableInputs } from "./load-inputs";
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
-/**
- * Production dependencies of the `captable` tRPC router.
- *
- * PENDING W3 CONTRACT: `authorizeRead` must delegate to
- * `authorize(actor, "captable", "read", companyId)` and `loadView` to the
- * engine in `src/lib/captable` + the jurisdiction pack hook. Until that
- * contract merges both fail closed.
- */
+/** Production dependencies of the `captable` tRPC router. */
 export const capTableRouterDeps: CapTableRouterDeps = {
-  authorizeRead: async () => {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Cap table permissions are not configured yet.",
-    });
+  authorizeRead: async (ctx, companyId) => {
+    const result = await authorize(
+      { type: "user", userId: ctx.session.user.id },
+      "captable",
+      "read",
+      companyId,
+      { tx: ctx.db },
+    );
+    if (!result.allowed) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to view this cap table.",
+      });
+    }
   },
 
-  loadView: async () => {
-    throw new TRPCError({
-      code: "NOT_IMPLEMENTED",
-      message: "Cap table engine is not available yet.",
-    });
-  },
+  loadView: async (args) =>
+    buildCapTableViewModel(await loadCapTableInputs(args)),
 
   auditExport: async (ctx, { companyId, asOf, mode }) => {
     await Audit.create(
