@@ -57,11 +57,11 @@ export const ShareSchema = z
       example: 0,
     }),
 
-    cliffMonths: z.number().openapi({
+    cliffMonths: z.number().int().min(0).openapi({
       description: "Vesting cliff in months",
       example: 12,
     }),
-    vestingMonths: z.number().openapi({
+    vestingMonths: z.number().int().min(0).openapi({
       description: "Total vesting period in months",
       example: 48,
     }),

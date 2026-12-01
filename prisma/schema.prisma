@@ -690,7 +690,7 @@ model Share {
   debtCancelled       Float? // Amount of debt cancelled
   otherContributions  Float? // Other contributions
 
-  cliffMonths   Int @default(0) // vesting cliff in months; 0 means immediate vesting
+  cliffMonths   Int @default(0) // vesting cliff in months; 0 means no cliff
   vestingMonths Int @default(0) // total vesting period in months; 0 means immediate vesting
 
   companyLegends ShareLegendsEnum[] @default([])
@@ -742,7 +742,7 @@ model Option {
 
   type         OptionTypeEnum
   status       OptionStatusEnum @default(DRAFT)
-  cliffMonths   Int              @default(0) // vesting cliff in months; 0 means immediate vesting
+  cliffMonths   Int              @default(0) // vesting cliff in months; 0 means no cliff
   vestingMonths Int              @default(0) // total vesting period in months; 0 means immediate vesting
 
   issueDate         DateTime

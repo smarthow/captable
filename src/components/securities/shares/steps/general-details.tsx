@@ -59,8 +59,8 @@ const formSchema = z.object({
   certificateId: z.string(),
   status: z.nativeEnum(SecuritiesStatusEnum),
   quantity: z.coerce.number().min(0),
-  cliffMonths: z.coerce.number().min(0),
-  vestingMonths: z.coerce.number().min(0),
+  cliffMonths: z.coerce.number().int().min(0),
+  vestingMonths: z.coerce.number().int().min(0),
   companyLegends: z.nativeEnum(ShareLegendsEnum).array(),
   pricePerShare: z.coerce.number().min(0),
 });

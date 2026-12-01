@@ -32,8 +32,8 @@ import { EmptySelect } from "../../shared/EmptySelect";
 
 const formSchema = z.object({
   equityPlanId: z.string(),
-  cliffMonths: z.coerce.number().min(0),
-  vestingMonths: z.coerce.number().min(0),
+  cliffMonths: z.coerce.number().int().min(0),
+  vestingMonths: z.coerce.number().int().min(0),
   exercisePrice: z.coerce.number(),
   stakeholderId: z.string(),
 });
