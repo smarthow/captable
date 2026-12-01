@@ -60,11 +60,11 @@ describe("ownershipFractions", () => {
 describe("buildCapTable", () => {
   const plans: EquityPlanInput[] = [{ id: "plan", shareClassId: "common", reserved: 1_000n }];
   const ledger = [
-    entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "founder", shareClassId: "common", quantity: 8_000n }),
-    entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "angel", shareClassId: "preferred", quantity: 1_000n }),
-    entry({ type: "ISSUANCE", kind: "OPTION", stakeholderId: "emp", equityPlanId: "plan", optionId: "o1", quantity: 400n }),
-    entry({ type: "ISSUANCE", kind: "WARRANT", stakeholderId: "bank", shareClassId: "preferred", quantity: 100n }),
-    entry({ type: "ISSUANCE", kind: "SAFE", stakeholderId: "safe-inv", safeId: "s1", amount: d("50000") }),
+    entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "founder", shareClassId: "common", quantity: 8_000n }),
+    entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "angel", shareClassId: "preferred", quantity: 1_000n }),
+    entry({ type: "ISSUANCE", kind: "OPTION", toStakeholderId: "emp", equityPlanId: "plan", optionId: "o1", quantity: 400n }),
+    entry({ type: "ISSUANCE", kind: "WARRANT", toStakeholderId: "bank", shareClassId: "preferred", quantity: 100n }),
+    entry({ type: "ISSUANCE", kind: "SAFE", toStakeholderId: "safe-inv", safeId: "s1", amount: d("50000") }),
   ];
   const snapshot = positionsAsOf(ledger, date("2025-12-31"), { equityPlans: plans });
   const conversions: ConversionResult[] = [

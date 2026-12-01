@@ -1,82 +1,51 @@
 import {
-  Decimal,
+  type Decimal,
   ONE,
+  ZERO,
   bigintToDecimal,
   floorToBigInt,
   toDecimal,
   toDecimalOrNull,
 } from "./decimal";
-import type {
-  ConversionContext,
-  ConversionResult,
-  ConvertibleInstrument,
-  InterestCompounding,
-  InterestTerms,
+import {
+  type ConversionContext,
+  type ConversionResult,
+  type ConvertibleInstrument,
+  conversionMethodFor,
 } from "./types";
 
-const DAY_MS = 86_400_000;
-const PERIODS_PER_YEAR: Record<Exclude<InterestCompounding, "CONTINUOUSLY">, number> = {
-  DAILY: 365,
-  MONTHLY: 12,
-  SEMI_ANNUALLY: 2,
-  ANNUALLY: 1,
-};
-
-/**
- * Interest accrued on `principal` from `from` to `to` using ACT/365 whole days.
- * SIMPLE: P·r·t. COMPOUND: P·((1 + r/n)^(n·t) − 1), or P·(e^(r·t) − 1) when
- * compounding continuously. Returns 0 when `to <= from`.
- */
-export function accruedInterest(
-  principal: Decimal,
-  terms: InterestTerms,
-  from: Date,
-  to: Date,
-): Decimal {
-  const days = Math.floor((to.getTime() - from.getTime()) / DAY_MS);
-  if (days <= 0) return new Decimal(0);
-  const years = new Decimal(days).div(365);
-  const rate = toDecimal(terms.rate);
-  const p = toDecimal(principal);
-
-  if (terms.method === "SIMPLE") return p.mul(rate).mul(years);
-
-  const compounding = terms.compounding ?? "ANNUALLY";
-  if (compounding === "CONTINUOUSLY") {
-    return p.mul(rate.mul(years).exp().minus(1));
-  }
-  const n = PERIODS_PER_YEAR[compounding];
-  return p.mul(ONE.plus(rate.div(n)).pow(years.mul(n)).minus(1));
-}
-
 /** Re-wrap every decimal so foreign decimal.js copies (e.g. Prisma's) are safe to use. */
-export function normalizeInstrument(c: ConvertibleInstrument): ConvertibleInstrument {
+export function normalizeInstrument(
+  c: ConvertibleInstrument,
+): ConvertibleInstrument {
   return {
     ...c,
     principal: toDecimal(c.principal),
     valuationCap: toDecimalOrNull(c.valuationCap),
     discountRate: toDecimalOrNull(c.discountRate),
-    interest: c.interest ? { ...c.interest, rate: toDecimal(c.interest.rate) } : null,
+    accruedInterest: toDecimalOrNull(c.accruedInterest),
   };
 }
 
 /**
  * Resolve MFN terms: the holder may adopt the best cap (lowest) and best
- * discount (highest) among instruments issued after it. Returns the
- * instrument with those terms applied (method becomes POST_MONEY_SAFE).
+ * discount (highest) among non-MFN instruments issued after it. The result
+ * converts as a post-money SAFE.
  */
 export function resolveMfnTerms(
   instrument: ConvertibleInstrument,
   peers: readonly ConvertibleInstrument[] = [],
 ): { instrument: ConvertibleInstrument; sourceIds: string[] } {
-  if (instrument.method !== "MFN_SAFE") return { instrument, sourceIds: [] };
+  if (conversionMethodFor(instrument.kind) !== "MFN_SAFE") {
+    return { instrument, sourceIds: [] };
+  }
   let cap: Decimal | null = instrument.valuationCap ?? null;
   let discount: Decimal | null = instrument.discountRate ?? null;
   const sourceIds: string[] = [];
   for (const peer of peers) {
     if (peer.id === instrument.id) continue;
     if (peer.issueDate.getTime() <= instrument.issueDate.getTime()) continue;
-    if (peer.method === "MFN_SAFE") continue;
+    if (conversionMethodFor(peer.kind) === "MFN_SAFE") continue;
     if (peer.valuationCap && (!cap || peer.valuationCap.lt(cap))) {
       cap = peer.valuationCap;
       sourceIds.push(peer.id);
@@ -87,7 +56,12 @@ export function resolveMfnTerms(
     }
   }
   return {
-    instrument: { ...instrument, method: "POST_MONEY_SAFE", valuationCap: cap, discountRate: discount },
+    instrument: {
+      ...instrument,
+      kind: "SAFE_POST_MONEY",
+      valuationCap: cap,
+      discountRate: discount,
+    },
     sourceIds,
   };
 }
@@ -104,34 +78,33 @@ export function conversionPrice(
   companyCapitalization: Decimal,
 ): ConversionPrice {
   let best: ConversionPrice = { price: roundPrice, basis: "ROUND_PRICE" };
-  if (instrument.discountRate && instrument.discountRate.gt(0)) {
+  if (instrument.discountRate?.gt(0)) {
     const d = roundPrice.mul(ONE.minus(instrument.discountRate));
     if (d.lt(best.price)) best = { price: d, basis: "DISCOUNT" };
   }
   if (instrument.valuationCap && companyCapitalization.gt(0)) {
-    const c = new Decimal(instrument.valuationCap.toString()).div(companyCapitalization);
+    const c = toDecimal(instrument.valuationCap).div(companyCapitalization);
     if (c.lte(best.price)) best = { price: c, basis: "CAP" };
   }
   return best;
 }
 
-/** Principal plus interest accrued up to the conversion date. */
-export function conversionAmount(
-  instrument: ConvertibleInstrument,
-  conversionDate: Date,
-): Decimal {
-  const principal = toDecimal(instrument.principal);
-  if (!instrument.interest) return principal;
-  return principal.plus(
-    accruedInterest(principal, instrument.interest, instrument.issueDate, conversionDate),
-  );
+/** Principal plus the caller-supplied accrued interest. */
+export function conversionAmount(instrument: ConvertibleInstrument): Decimal {
+  const interest = instrument.accruedInterest
+    ? toDecimal(instrument.accruedInterest)
+    : ZERO;
+  if (interest.isNegative()) {
+    throw new RangeError("accruedInterest cannot be negative");
+  }
+  return toDecimal(instrument.principal).plus(interest);
 }
 
 /**
  * Convert one instrument at an equity financing. The holder gets the lower of
  * the cap price (valuationCap / companyCapitalization) and the discount price
  * (roundPrice × (1 − discount)), or the round price when neither applies.
- * Shares are rounded down.
+ * Principal + accruedInterest converts; shares are rounded down.
  */
 export function convertInstrument(
   rawInput: ConvertibleInstrument,
@@ -142,9 +115,11 @@ export function convertInstrument(
     input,
     context.peers?.map(normalizeInstrument),
   );
-  const amount = conversionAmount(instrument, context.conversionDate);
-  const roundPrice = new Decimal(context.roundPricePerShare.toString());
-  if (roundPrice.lte(0)) throw new RangeError("roundPricePerShare must be positive");
+  const amount = conversionAmount(instrument);
+  const roundPrice = toDecimal(context.roundPricePerShare);
+  if (roundPrice.lte(0)) {
+    throw new RangeError("roundPricePerShare must be positive");
+  }
 
   const { price, basis } = conversionPrice(
     instrument,
@@ -153,16 +128,16 @@ export function convertInstrument(
   );
 
   const assumptions: string[] = [];
-  if (input.method === "MFN_SAFE") {
+  if (conversionMethodFor(input.kind) === "MFN_SAFE") {
     assumptions.push(
       sourceIds.length
         ? `MFN SAFE ${input.id} adopts terms from ${sourceIds.join(", ")}.`
         : `MFN SAFE ${input.id} has no later instrument with better terms; converts at the round price.`,
     );
   }
-  if (instrument.interest && amount.gt(instrument.principal.toString())) {
+  if (instrument.accruedInterest?.gt(0)) {
     assumptions.push(
-      `Interest on ${input.id} accrued ${instrument.interest.method.toLowerCase()} through ${context.conversionDate.toISOString().slice(0, 10)}.`,
+      `${input.id} converts principal plus ${instrument.accruedInterest.toFixed()} accrued interest as of ${context.conversionDate.toISOString().slice(0, 10)}.`,
     );
   }
 
@@ -176,4 +151,3 @@ export function convertInstrument(
     assumptions,
   };
 }
-

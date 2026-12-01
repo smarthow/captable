@@ -1,69 +1,51 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, test } from "vitest";
 import {
-  accruedInterest,
   conversionAmount,
   convertInstrument,
   resolveMfnTerms,
 } from "./conversion";
 import { d, date } from "./test-utils";
-import type { ConvertibleInstrument } from "./types";
+import { type ConvertibleInstrument, conversionMethodFor } from "./types";
 
 const base: ConvertibleInstrument = {
   id: "i1",
   stakeholderId: "inv",
-  method: "POST_MONEY_SAFE",
+  kind: "SAFE_POST_MONEY",
   principal: d("100000"),
   currency: "USD",
   issueDate: date("2024-01-01"),
 };
 
-describe("accruedInterest (ACT/365)", () => {
-  const P = d("100000");
-  const from = date("2024-01-01");
-  const oneYear = date("2024-12-31"); // 365 days (2024 is a leap year)
+const ctx = {
+  conversionDate: date("2025-01-01"),
+  roundPricePerShare: d("2"),
+  companyCapitalization: 10_000_000n,
+};
 
-  test("simple", () => {
-    expect(accruedInterest(P, { rate: d("0.08"), method: "SIMPLE" }, from, oneYear).toString()).toBe("8000");
-    // 730 days = 2 years
-    expect(accruedInterest(P, { rate: d("0.05"), method: "SIMPLE" }, from, date("2025-12-31")).toString()).toBe("10000");
+describe("conversionMethodFor", () => {
+  test("maps every instrument kind", () => {
+    expect(conversionMethodFor("SAFE_POST_MONEY")).toBe("POST_MONEY_SAFE");
+    expect(conversionMethodFor("SAFE_PRE_MONEY")).toBe("PRE_MONEY_SAFE");
+    expect(conversionMethodFor("SAFE_MFN")).toBe("MFN_SAFE");
+    for (const k of ["CONVERTIBLE_NOTE", "KISS", "BR_MUTUO", "BR_INVESTIMENTO_ANJO"] as const) {
+      expect(conversionMethodFor(k)).toBe("CONVERTIBLE_NOTE");
+    }
+  });
+});
+
+describe("conversionAmount", () => {
+  test("principal plus accrued interest", () => {
+    expect(conversionAmount({ ...base, accruedInterest: d("8000") }).toString()).toBe("108000");
+    expect(conversionAmount(base).toString()).toBe("100000");
   });
 
-  test("compound annually over 2 years: P((1+r)^2 - 1)", () => {
-    expect(
-      accruedInterest(P, { rate: d("0.1"), method: "COMPOUND", compounding: "ANNUALLY" }, from, date("2025-12-31")).toString(),
-    ).toBe("21000");
-  });
-
-  test("compound monthly / semi-annually / daily / continuously over 1 year", () => {
-    const at = (compounding: "MONTHLY" | "SEMI_ANNUALLY" | "DAILY" | "CONTINUOUSLY") =>
-      accruedInterest(P, { rate: d("0.12"), method: "COMPOUND", compounding }, from, oneYear).toDecimalPlaces(6).toString();
-    expect(at("MONTHLY")).toBe("12682.503013"); // 100000 * (1.01^12 - 1)
-    expect(at("SEMI_ANNUALLY")).toBe("12360"); // 100000 * (1.06^2 - 1)
-    expect(at("DAILY")).toBe("12747.461564");
-    expect(at("CONTINUOUSLY")).toBe("12749.685158"); // 100000 * (e^0.12 - 1)
-  });
-
-  test("defaults to annual compounding; zero or negative periods accrue nothing", () => {
-    expect(accruedInterest(P, { rate: d("0.1"), method: "COMPOUND" }, from, oneYear).toString()).toBe("10000");
-    expect(accruedInterest(P, { rate: d("0.1"), method: "SIMPLE" }, oneYear, from).toString()).toBe("0");
-    expect(accruedInterest(P, { rate: d("0"), method: "SIMPLE" }, from, oneYear).toString()).toBe("0");
-  });
-
-  test("accepts Prisma decimals", () => {
-    expect(
-      accruedInterest(new Prisma.Decimal("1000") as never, { rate: new Prisma.Decimal("0.1") as never, method: "SIMPLE" }, from, oneYear).toString(),
-    ).toBe("100");
+  test("negative interest is rejected", () => {
+    expect(() => conversionAmount({ ...base, accruedInterest: d("-1") })).toThrow(RangeError);
   });
 });
 
 describe("convertInstrument", () => {
-  const ctx = {
-    conversionDate: date("2025-01-01"),
-    roundPricePerShare: d("2"),
-    companyCapitalization: 10_000_000n,
-  };
-
   test("cap wins when cap price is lower", () => {
     // cap price = 10M / 10M = 1.00 < round price 2.00
     const r = convertInstrument({ ...base, valuationCap: d("10000000") }, ctx);
@@ -72,7 +54,7 @@ describe("convertInstrument", () => {
   });
 
   test("discount wins when discount price is lower", () => {
-    // cap price = 30M/10M = 3.00; discount price = 2 * 0.8 = 1.60
+    // cap price = 30M/10M = 3.00; discount price = 2 × 0.8 = 1.60
     const r = convertInstrument({ ...base, valuationCap: d("30000000"), discountRate: d("0.2") }, ctx);
     expect(r.priceBasis).toBe("DISCOUNT");
     expect(r.conversionPrice.toString()).toBe("1.6");
@@ -89,19 +71,22 @@ describe("convertInstrument", () => {
     expect(r.priceBasis).toBe("CAP");
   });
 
-  test("convertible note converts principal plus accrued interest", () => {
-    const note: ConvertibleInstrument = {
-      ...base,
-      method: "CONVERTIBLE_NOTE",
-      issueDate: date("2024-01-01"),
-      discountRate: d("0.2"),
-      interest: { rate: d("0.08"), method: "SIMPLE" },
-    };
-    const r = convertInstrument(note, { ...ctx, conversionDate: date("2024-12-31") });
+  test("note converts principal plus accrued interest", () => {
+    const r = convertInstrument(
+      { ...base, kind: "CONVERTIBLE_NOTE", discountRate: d("0.2"), accruedInterest: d("8000") },
+      { ...ctx, conversionDate: date("2024-12-31") },
+    );
     expect(r.conversionAmount.toString()).toBe("108000");
     expect(r.shares).toBe(67_500n); // 108000 / 1.60
-    expect(r.assumptions[0]).toMatch(/Interest on i1 accrued simple through 2024-12-31/);
-    expect(conversionAmount(note, date("2024-12-31")).toString()).toBe("108000");
+    expect(r.assumptions[0]).toBe("i1 converts principal plus 8000 accrued interest as of 2024-12-31.");
+  });
+
+  test("accepts Prisma decimals (different decimal.js copy)", () => {
+    const r = convertInstrument(
+      { ...base, principal: new Prisma.Decimal("100000") as never, valuationCap: new Prisma.Decimal("10000000") as never },
+      { ...ctx, roundPricePerShare: new Prisma.Decimal("2") as never },
+    );
+    expect(r.shares).toBe(100_000n);
   });
 
   test("non-positive round price is rejected", () => {
@@ -114,7 +99,7 @@ describe("convertInstrument", () => {
 });
 
 describe("MFN", () => {
-  const mfn: ConvertibleInstrument = { ...base, id: "mfn", method: "MFN_SAFE", issueDate: date("2024-01-01") };
+  const mfn: ConvertibleInstrument = { ...base, id: "mfn", kind: "SAFE_MFN", issueDate: date("2024-01-01") };
   const earlier: ConvertibleInstrument = { ...base, id: "early", valuationCap: d("1000000"), issueDate: date("2023-06-01") };
   const laterCap: ConvertibleInstrument = { ...base, id: "later-cap", valuationCap: d("8000000"), issueDate: date("2024-06-01") };
   const laterBetterCap: ConvertibleInstrument = { ...base, id: "later-cap2", valuationCap: d("6000000"), issueDate: date("2024-07-01") };
@@ -123,7 +108,7 @@ describe("MFN", () => {
 
   test("adopts best later cap and discount, ignores earlier and other MFNs", () => {
     const { instrument, sourceIds } = resolveMfnTerms(mfn, [mfn, earlier, laterCap, laterBetterCap, laterDiscount, otherMfn]);
-    expect(instrument.method).toBe("POST_MONEY_SAFE");
+    expect(instrument.kind).toBe("SAFE_POST_MONEY");
     expect(instrument.valuationCap?.toString()).toBe("6000000");
     expect(instrument.discountRate?.toString()).toBe("0.15");
     expect(sourceIds).toEqual(["later-cap", "later-cap2", "later-disc"]);
@@ -134,12 +119,12 @@ describe("MFN", () => {
   });
 
   test("conversion records MFN assumption; no better terms converts at round price", () => {
-    const ctx = { conversionDate: date("2025-01-01"), roundPricePerShare: d("1"), companyCapitalization: 10_000_000n };
-    const withPeers = convertInstrument(mfn, { ...ctx, peers: [laterBetterCap] });
+    const c = { ...ctx, roundPricePerShare: d("1") };
+    const withPeers = convertInstrument(mfn, { ...c, peers: [laterBetterCap] });
     expect(withPeers.priceBasis).toBe("CAP");
     expect(withPeers.conversionPrice.toString()).toBe("0.6");
     expect(withPeers.assumptions[0]).toMatch(/adopts terms from later-cap2/);
-    const alone = convertInstrument(mfn, ctx);
+    const alone = convertInstrument(mfn, c);
     expect(alone.priceBasis).toBe("ROUND_PRICE");
     expect(alone.assumptions[0]).toMatch(/no later instrument/);
   });

@@ -172,11 +172,15 @@ export function positionsAsOf(
     }
   };
 
-  const requireHolder = (e: LedgerEntry): string => {
-    if (!e.stakeholderId) {
-      throw new LedgerIntegrityError(`${e.type} requires a stakeholder`, e.id);
+  const requireHolder = (
+    e: LedgerEntry,
+    side: "fromStakeholderId" | "toStakeholderId",
+  ): string => {
+    const holder = e[side];
+    if (!holder) {
+      throw new LedgerIntegrityError(`${e.type} requires ${side}`, e.id);
     }
-    return e.stakeholderId;
+    return holder;
   };
 
   const optionPool = (e: LedgerEntry): MutablePool | undefined =>
@@ -185,7 +189,7 @@ export function positionsAsOf(
   for (const e of effectiveEntries(ledger, asOf)) {
     switch (e.type) {
       case "ISSUANCE": {
-        const holder = requireHolder(e);
+        const holder = requireHolder(e, "toStakeholderId");
         const securityId = securityIdOf(e) ?? `tx:${e.id}`;
         if (isConvertible(e.kind)) {
           credit(e, holder, 0n, securityId, e.amount ?? ZERO);
@@ -200,10 +204,8 @@ export function positionsAsOf(
       }
 
       case "TRANSFER": {
-        const holder = requireHolder(e);
-        if (!e.counterpartyStakeholderId) {
-          throw new LedgerIntegrityError("TRANSFER requires a counterparty", e.id);
-        }
+        const holder = requireHolder(e, "fromStakeholderId");
+        const to = requireHolder(e, "toStakeholderId");
         if (isConvertible(e.kind)) {
           const securityId = securityIdOf(e);
           const from = securityId ? positions.get(keyOf(holder, e.kind, securityId)) : undefined;
@@ -211,10 +213,10 @@ export function positionsAsOf(
             throw new LedgerIntegrityError(`TRANSFER of unknown ${e.kind}`, e.id);
           }
           positions.delete(keyOf(holder, e.kind, from.securityId));
-          credit(e, e.counterpartyStakeholderId, 0n, from.securityId, from.principal);
+          credit(e, to, 0n, from.securityId, from.principal);
         } else {
           debit(e, holder, e.quantity);
-          credit(e, e.counterpartyStakeholderId, e.quantity, `tx:${e.id}`, null);
+          credit(e, to, e.quantity, `tx:${e.id}`, null);
         }
         break;
       }
@@ -222,7 +224,7 @@ export function positionsAsOf(
       case "CANCELLATION":
       case "REPURCHASE":
       case "CONVERSION": {
-        const holder = requireHolder(e);
+        const holder = requireHolder(e, "fromStakeholderId");
         if (isConvertible(e.kind)) {
           // Closing a convertible removes it entirely; any resulting shares are
           // a separate ISSUANCE entry linked by parentTransactionId.
@@ -246,7 +248,7 @@ export function positionsAsOf(
       }
 
       case "EXERCISE": {
-        const holder = requireHolder(e);
+        const holder = requireHolder(e, "fromStakeholderId");
         debit(e, holder, e.quantity);
         const pool = optionPool(e);
         if (pool) {

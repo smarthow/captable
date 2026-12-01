@@ -47,8 +47,8 @@ describe("effectiveEntries", () => {
 describe("positionsAsOf", () => {
   test("issuance, transfer and as-of dates", () => {
     const ledger = [
-      entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "a", shareClassId: "common", shareId: "cs1", quantity: 1_000n, effectiveDate: date("2025-01-01") }),
-      entry({ type: "TRANSFER", kind: "SHARE", stakeholderId: "a", counterpartyStakeholderId: "b", shareClassId: "common", shareId: "cs1", quantity: 400n, effectiveDate: date("2025-06-01") }),
+      entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "a", shareClassId: "common", shareId: "cs1", quantity: 1_000n, effectiveDate: date("2025-01-01") }),
+      entry({ type: "TRANSFER", kind: "SHARE", fromStakeholderId: "a", toStakeholderId: "b", shareClassId: "common", shareId: "cs1", quantity: 400n, effectiveDate: date("2025-06-01") }),
     ];
     const before = positionsAsOf(ledger, date("2025-05-31"));
     expect(qty(before, "a")).toBe(1_000n);
@@ -61,9 +61,9 @@ describe("positionsAsOf", () => {
 
   test("FIFO debit across lots when no security id is given", () => {
     const ledger = [
-      entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "a", shareClassId: "common", shareId: "cs1", quantity: 100n }),
-      entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "a", shareClassId: "common", shareId: "cs2", quantity: 100n }),
-      entry({ type: "REPURCHASE", kind: "SHARE", stakeholderId: "a", shareClassId: "common", quantity: 150n }),
+      entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "a", shareClassId: "common", shareId: "cs1", quantity: 100n }),
+      entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "a", shareClassId: "common", shareId: "cs2", quantity: 100n }),
+      entry({ type: "REPURCHASE", kind: "SHARE", fromStakeholderId: "a", shareClassId: "common", quantity: 150n }),
     ];
     const snap = positionsAsOf(ledger, date("2025-12-31"));
     expect(snap.positions.map((p) => [p.securityId, p.quantity])).toEqual([["cs2", 50n]]);
@@ -71,33 +71,33 @@ describe("positionsAsOf", () => {
 
   test("overdraft throws LedgerIntegrityError", () => {
     const ledger = [
-      entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "a", shareClassId: "common", quantity: 10n }),
-      entry({ type: "CANCELLATION", kind: "SHARE", stakeholderId: "a", shareClassId: "common", quantity: 11n }),
+      entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "a", shareClassId: "common", quantity: 10n }),
+      entry({ type: "CANCELLATION", kind: "SHARE", fromStakeholderId: "a", shareClassId: "common", quantity: 11n }),
     ];
     expect(() => positionsAsOf(ledger, date("2025-12-31"))).toThrow(LedgerIntegrityError);
   });
 
   test("missing stakeholder / counterparty / unknown plan throw", () => {
-    expect(() => positionsAsOf([entry({ type: "ISSUANCE", kind: "SHARE", quantity: 1n })], date("2025-12-31"))).toThrow(/requires a stakeholder/);
+    expect(() => positionsAsOf([entry({ type: "ISSUANCE", kind: "SHARE", quantity: 1n })], date("2025-12-31"))).toThrow(/requires toStakeholderId/);
     expect(() =>
       positionsAsOf(
         [
-          entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "a", quantity: 1n }),
-          entry({ type: "TRANSFER", kind: "SHARE", stakeholderId: "a", quantity: 1n }),
+          entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "a", quantity: 1n }),
+          entry({ type: "TRANSFER", kind: "SHARE", fromStakeholderId: "a", quantity: 1n }),
         ],
         date("2025-12-31"),
       ),
-    ).toThrow(/counterparty/);
+    ).toThrow(/requires toStakeholderId/);
     expect(() => positionsAsOf([entry({ type: "RETURN_TO_POOL", kind: "SHARE", equityPlanId: "nope", quantity: 1n })], date("2025-12-31"))).toThrow(/unknown equity plan/);
   });
 
   test("option lifecycle updates the pool", () => {
     const ledger = [
-      entry({ type: "ISSUANCE", kind: "OPTION", stakeholderId: "e1", equityPlanId: "plan", optionId: "o1", quantity: 300n }),
-      entry({ type: "ISSUANCE", kind: "OPTION", stakeholderId: "e2", equityPlanId: "plan", optionId: "o2", quantity: 200n }),
-      entry({ type: "EXERCISE", kind: "OPTION", stakeholderId: "e1", equityPlanId: "plan", optionId: "o1", quantity: 100n }),
-      entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "e1", shareClassId: "common", quantity: 100n }),
-      entry({ type: "CANCELLATION", kind: "OPTION", stakeholderId: "e2", equityPlanId: "plan", optionId: "o2", quantity: 200n }),
+      entry({ type: "ISSUANCE", kind: "OPTION", toStakeholderId: "e1", equityPlanId: "plan", optionId: "o1", quantity: 300n }),
+      entry({ type: "ISSUANCE", kind: "OPTION", toStakeholderId: "e2", equityPlanId: "plan", optionId: "o2", quantity: 200n }),
+      entry({ type: "EXERCISE", kind: "OPTION", fromStakeholderId: "e1", equityPlanId: "plan", optionId: "o1", quantity: 100n }),
+      entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "e1", shareClassId: "common", quantity: 100n }),
+      entry({ type: "CANCELLATION", kind: "OPTION", fromStakeholderId: "e2", equityPlanId: "plan", optionId: "o2", quantity: 200n }),
     ];
     const snap = positionsAsOf(ledger, date("2025-12-31"), { equityPlans: [plan] });
     expect(qty(snap, "e1", "OPTION")).toBe(200n);
@@ -112,8 +112,8 @@ describe("positionsAsOf", () => {
   test("RETIRE plans do not recycle cancelled options; RETURN_TO_POOL adds back", () => {
     const retirePlan: EquityPlanInput = { ...plan, cancellationBehavior: "RETIRE" };
     const ledger = [
-      entry({ type: "ISSUANCE", kind: "OPTION", stakeholderId: "e1", equityPlanId: "plan", optionId: "o1", quantity: 300n }),
-      entry({ type: "CANCELLATION", kind: "OPTION", stakeholderId: "e1", equityPlanId: "plan", optionId: "o1", quantity: 300n }),
+      entry({ type: "ISSUANCE", kind: "OPTION", toStakeholderId: "e1", equityPlanId: "plan", optionId: "o1", quantity: 300n }),
+      entry({ type: "CANCELLATION", kind: "OPTION", fromStakeholderId: "e1", equityPlanId: "plan", optionId: "o1", quantity: 300n }),
       entry({ type: "RETURN_TO_POOL", kind: "SHARE", equityPlanId: "plan", quantity: 50n }),
     ];
     const [pool] = positionsAsOf(ledger, date("2025-12-31"), { equityPlans: [retirePlan] }).pools;
@@ -123,10 +123,10 @@ describe("positionsAsOf", () => {
 
   test("convertibles carry principal, close on conversion/cancellation, and transfer whole", () => {
     const ledger = [
-      entry({ type: "ISSUANCE", kind: "SAFE", stakeholderId: "inv", safeId: "s1", amount: d("100000") }),
-      entry({ type: "ISSUANCE", kind: "CONVERTIBLE_NOTE", stakeholderId: "inv", convertibleNoteId: "n1", amount: d("50000"), effectiveDate: date("2025-02-01") }),
-      entry({ type: "TRANSFER", kind: "SAFE", stakeholderId: "inv", counterpartyStakeholderId: "inv2", safeId: "s1", effectiveDate: date("2025-03-01") }),
-      entry({ type: "CONVERSION", kind: "CONVERTIBLE_NOTE", stakeholderId: "inv", convertibleNoteId: "n1", effectiveDate: date("2025-04-01") }),
+      entry({ type: "ISSUANCE", kind: "SAFE", toStakeholderId: "inv", safeId: "s1", amount: d("100000") }),
+      entry({ type: "ISSUANCE", kind: "CONVERTIBLE_NOTE", toStakeholderId: "inv", convertibleNoteId: "n1", amount: d("50000"), effectiveDate: date("2025-02-01") }),
+      entry({ type: "TRANSFER", kind: "SAFE", fromStakeholderId: "inv", toStakeholderId: "inv2", safeId: "s1", effectiveDate: date("2025-03-01") }),
+      entry({ type: "CONVERSION", kind: "CONVERTIBLE_NOTE", fromStakeholderId: "inv", convertibleNoteId: "n1", effectiveDate: date("2025-04-01") }),
     ];
     const mid = positionsAsOf(ledger, date("2025-02-15"));
     expect(outstandingPrincipal(mid).get("USD")?.toString()).toBe("150000");
@@ -137,17 +137,17 @@ describe("positionsAsOf", () => {
   });
 
   test("closing or transferring an unknown convertible throws", () => {
-    expect(() => positionsAsOf([entry({ type: "CANCELLATION", kind: "SAFE", stakeholderId: "a", safeId: "x" })], date("2025-12-31"))).toThrow(LedgerIntegrityError);
+    expect(() => positionsAsOf([entry({ type: "CANCELLATION", kind: "SAFE", fromStakeholderId: "a", safeId: "x" })], date("2025-12-31"))).toThrow(LedgerIntegrityError);
     expect(() =>
-      positionsAsOf([entry({ type: "TRANSFER", kind: "SAFE", stakeholderId: "a", counterpartyStakeholderId: "b", safeId: "x" })], date("2025-12-31")),
+      positionsAsOf([entry({ type: "TRANSFER", kind: "SAFE", fromStakeholderId: "a", toStakeholderId: "b", safeId: "x" })], date("2025-12-31")),
     ).toThrow(LedgerIntegrityError);
   });
 
   test("split scales shares, options and pool of the class, rounding down per lot", () => {
     const ledger = [
-      entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "a", shareClassId: "common", quantity: 1_001n }),
-      entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "b", shareClassId: "preferred", quantity: 500n }),
-      entry({ type: "ISSUANCE", kind: "OPTION", stakeholderId: "e", equityPlanId: "plan", optionId: "o1", quantity: 100n }),
+      entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "a", shareClassId: "common", quantity: 1_001n }),
+      entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "b", shareClassId: "preferred", quantity: 500n }),
+      entry({ type: "ISSUANCE", kind: "OPTION", toStakeholderId: "e", equityPlanId: "plan", optionId: "o1", quantity: 100n }),
       entry({ type: "SPLIT", kind: "SHARE", shareClassId: "common", splitNumerator: 3n, splitDenominator: 2n, effectiveDate: date("2025-06-01") }),
     ];
     const snap = positionsAsOf(ledger, date("2025-12-31"), { equityPlans: [plan] });
@@ -163,9 +163,9 @@ describe("positionsAsOf", () => {
 
   test("investment-backed issuance gets a stable security id; warrants debit by class", () => {
     const ledger = [
-      entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "a", shareClassId: "pref", investmentId: "inv1", quantity: 10n }),
-      entry({ type: "ISSUANCE", kind: "WARRANT", stakeholderId: "a", shareClassId: "pref", quantity: 5n }),
-      entry({ type: "CANCELLATION", kind: "WARRANT", stakeholderId: "a", shareClassId: "pref", quantity: 2n }),
+      entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "a", shareClassId: "pref", investmentId: "inv1", quantity: 10n }),
+      entry({ type: "ISSUANCE", kind: "WARRANT", toStakeholderId: "a", shareClassId: "pref", quantity: 5n }),
+      entry({ type: "CANCELLATION", kind: "WARRANT", fromStakeholderId: "a", shareClassId: "pref", quantity: 2n }),
     ];
     const snap = positionsAsOf(ledger, date("2025-12-31"));
     expect(snap.positions.find((p) => p.kind === "SHARE")?.securityId).toBe("investment:inv1");
@@ -173,7 +173,7 @@ describe("positionsAsOf", () => {
   });
 
   test("pure: does not mutate input and is repeatable", () => {
-    const ledger = [entry({ type: "ISSUANCE", kind: "SHARE", stakeholderId: "a", shareClassId: "common", quantity: 10n })];
+    const ledger = [entry({ type: "ISSUANCE", kind: "SHARE", toStakeholderId: "a", shareClassId: "common", quantity: 10n })];
     const copy = structuredClone(ledger);
     const a = positionsAsOf(ledger, date("2025-12-31"));
     const b = positionsAsOf(ledger, date("2025-12-31"));

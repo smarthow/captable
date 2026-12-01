@@ -17,7 +17,7 @@ const round = (over: Partial<ProFormaRoundInput> = {}): ProFormaRoundInput => ({
 const safe = (over: Partial<ConvertibleInstrument>): ConvertibleInstrument => ({
   id: "safe",
   stakeholderId: "safe-inv",
-  method: "POST_MONEY_SAFE",
+  kind: "SAFE_POST_MONEY",
   principal: d("1000000"),
   currency: "USD",
   issueDate: date("2024-01-01"),
@@ -97,11 +97,11 @@ describe("modelPricedRound", () => {
         convertibles: [
           safe({
             id: "note",
-            method: "CONVERTIBLE_NOTE",
+            kind: "CONVERTIBLE_NOTE",
             principal: d("500000"),
             valuationCap: d("8000000"),
             discountRate: d("0.2"),
-            interest: { rate: d("0.08"), method: "SIMPLE" },
+            accruedInterest: d("40000"), // 8% simple for one year, computed by interest.ts (W6)
           }),
         ],
       }),
@@ -120,7 +120,7 @@ describe("modelPricedRound", () => {
         existingSharesAndGrants: 9_000_000n,
         existingAvailablePool: 0n,
         targetPoolPct: d("0.1"),
-        convertibles: [safe({ method: "PRE_MONEY_SAFE", valuationCap: d("5000000") })],
+        convertibles: [safe({ kind: "SAFE_PRE_MONEY", valuationCap: d("5000000") })],
       }),
     );
     const capitalization = 9_000_000n + r.poolIncrease;
@@ -141,7 +141,7 @@ describe("modelPricedRound", () => {
     const r = modelPricedRound(
       round({
         convertibles: [
-          safe({ id: "mfn", method: "MFN_SAFE", issueDate: date("2024-01-01"), principal: d("100000") }),
+          safe({ id: "mfn", kind: "SAFE_MFN", issueDate: date("2024-01-01"), principal: d("100000") }),
           safe({ id: "capped", valuationCap: d("5000000"), issueDate: date("2024-03-01"), principal: d("100000") }),
         ],
       }),
@@ -157,6 +157,39 @@ describe("modelPricedRound", () => {
     expect(tiny.pricePerShare.toString()).toBe("0.001234");
     const fixed = modelPricedRound(round({ preMoneyValuation: d("12345"), investments: [], priceScale: 5 }));
     expect(fixed.pricePerShare.toString()).toBe("0.00123");
+  });
+
+  test("post-round table with holders, conversions, investors and pool sums to 100%", () => {
+    const r = modelPricedRound(
+      round({
+        preMoneyValuation: d("20000000"),
+        investments: [{ stakeholderId: "lead", amount: d("5000000") }],
+        existingSharesAndGrants: 9_000_000n,
+        existingHoldings: [
+          { stakeholderId: "founder-a", shares: 6_000_000n },
+          { stakeholderId: "founder-b", shares: 3_000_000n },
+        ],
+        existingAvailablePool: 1_000_000n,
+        convertibles: [safe({ valuationCap: d("10000000") })],
+      }),
+    );
+    const table = r.postRoundTable ?? [];
+    expect(table.map((row) => [row.holderId, row.shares])).toEqual([
+      ["founder-a", 6_000_000n],
+      ["founder-b", 3_000_000n],
+      ["safe-inv", 1_111_111n],
+      ["lead", 2_777_777n],
+      ["__available_pool__", 1_000_000n],
+    ]);
+    expect(table.reduce((s, row) => s + row.shares, 0n)).toBe(r.postMoneyFullyDilutedShares);
+    expect(table.reduce((s, row) => s.plus(row.ownership), d(0)).toString()).toBe("1");
+  });
+
+  test("existingHoldings must reconcile", () => {
+    expect(() =>
+      modelPricedRound(round({ existingHoldings: [{ stakeholderId: "a", shares: 1n }] })),
+    ).toThrow(/must sum/);
+    expect(modelPricedRound(round()).postRoundTable).toBeUndefined();
   });
 
   test("invalid inputs", () => {
