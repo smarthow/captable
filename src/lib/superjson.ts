@@ -2,8 +2,8 @@ import superjson from "superjson";
 import { Decimal, isDecimalLike } from "./captable/decimal";
 
 /**
- * Serialize Decimal values (Prisma.Decimal or decimal.js) as strings over the
- * wire and revive them as decimal.js `Decimal` on the other side. Without this,
+ * Serialize Decimal values (Prisma.Decimal / engine Decimal) as exact strings
+ * over the wire and revive them as the engine `Decimal`. Without this,
  * superjson would turn Prisma decimals into plain objects.
  */
 superjson.registerCustom<Decimal, string>(

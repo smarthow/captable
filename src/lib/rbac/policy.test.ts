@@ -1,11 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ADMIN_PERMISSION, DEFAULT_PERMISSION } from "./constants";
-import {
-  type Actor,
-  decide,
-  isActionAllowed,
-  scopeAllows,
-} from "./policy";
+import { type Actor, decide, isActionAllowed, scopeAllows } from "./policy";
 import type { TPermission } from "./schema";
 import { SUBJECTS } from "./subjects";
 
@@ -76,16 +71,28 @@ describe("scopeAllows", () => {
   });
 
   test("aliases", () => {
-    expect(scopeAllows(["stakeholders:read"], "stakeholder", "read")).toBe(true);
-    expect(scopeAllows(["settings:read"], "company-settings", "read")).toBe(true);
+    expect(scopeAllows(["stakeholders:read"], "stakeholder", "read")).toBe(
+      true,
+    );
+    expect(scopeAllows(["settings:read"], "company-settings", "read")).toBe(
+      true,
+    );
   });
 
   test("subject with a hyphen and wildcard verb", () => {
-    expect(scopeAllows(["company-settings:*"], "company-settings", "update")).toBe(true);
+    expect(
+      scopeAllows(["company-settings:*"], "company-settings", "update"),
+    ).toBe(true);
   });
 
   test("unknown or malformed scopes grant nothing", () => {
-    expect(scopeAllows(["captable", ":read", "nope:read", "captable:admin"], "captable", "read")).toBe(false);
+    expect(
+      scopeAllows(
+        ["captable", ":read", "nope:read", "captable:admin"],
+        "captable",
+        "read",
+      ),
+    ).toBe(false);
   });
 
   test("scope for another subject does not leak", () => {
@@ -94,23 +101,41 @@ describe("scopeAllows", () => {
 });
 
 describe("decide", () => {
-  const perms: TPermission[] = [{ subject: "fundraise", actions: ["read", "create"] }];
+  const perms: TPermission[] = [
+    { subject: "fundraise", actions: ["read", "create"] },
+  ];
 
   test("user: role only", () => {
-    expect(decide(user, perms, "fundraise", "create")).toEqual({ allowed: true });
-    expect(decide(user, perms, "fundraise", "delete")).toEqual({ allowed: false, reason: "role" });
+    expect(decide(user, perms, "fundraise", "create")).toEqual({
+      allowed: true,
+    });
+    expect(decide(user, perms, "fundraise", "delete")).toEqual({
+      allowed: false,
+      reason: "role",
+    });
   });
 
   test("api-token: role only", () => {
-    expect(decide({ type: "api-token", userId: "u1" }, perms, "fundraise", "read")).toEqual({ allowed: true });
+    expect(
+      decide({ type: "api-token", userId: "u1" }, perms, "fundraise", "read"),
+    ).toEqual({ allowed: true });
   });
 
   test("delegated: scopes ∩ role", () => {
-    expect(decide(delegated(["fundraise:write"]), perms, "fundraise", "create")).toEqual({ allowed: true });
+    expect(
+      decide(delegated(["fundraise:write"]), perms, "fundraise", "create"),
+    ).toEqual({ allowed: true });
     // scope allows, role does not
-    expect(decide(delegated(["fundraise:write"]), perms, "fundraise", "delete")).toEqual({ allowed: false, reason: "role" });
+    expect(
+      decide(delegated(["fundraise:write"]), perms, "fundraise", "delete"),
+    ).toEqual({ allowed: false, reason: "role" });
     // role allows, scope does not
-    expect(decide(delegated(["fundraise:read"]), perms, "fundraise", "create")).toEqual({ allowed: false, reason: "scope" });
-    expect(decide(delegated([]), perms, "fundraise", "read")).toEqual({ allowed: false, reason: "scope" });
+    expect(
+      decide(delegated(["fundraise:read"]), perms, "fundraise", "create"),
+    ).toEqual({ allowed: false, reason: "scope" });
+    expect(decide(delegated([]), perms, "fundraise", "read")).toEqual({
+      allowed: false,
+      reason: "scope",
+    });
   });
 });

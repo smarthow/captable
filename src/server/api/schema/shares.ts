@@ -1,6 +1,6 @@
-import type { Share } from "@prisma/client";
 import { SecuritiesStatusEnum, ShareLegendsEnum } from "@/prisma/enums";
 import { z } from "@hono/zod-openapi";
+import type { Share } from "@prisma/client";
 
 /**
  * Money is exchanged as exact decimal strings (e.g. "1.25"). Numbers are still
@@ -167,7 +167,9 @@ export type UpdateShareSchemaType = z.infer<typeof UpdateShareSchema>;
 /** Serialize a Prisma `Share` into the public API shape (exact decimal strings). */
 export function toShareResponse(share: Share): ShareSchemaType {
   if (share.quantity > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new RangeError(`Share ${share.id} quantity exceeds the API's safe integer range`);
+    throw new RangeError(
+      `Share ${share.id} quantity exceeds the API's safe integer range`,
+    );
   }
   return {
     ...share,

@@ -7,22 +7,21 @@ import { Decimal } from "../captable/decimal";
 import { companySettingsSchema } from "../company-settings";
 import type {
   JurisdictionPack,
-  PackContext,
+  PackCompanyContext,
   PackValidationContext,
   ProposedTransaction,
   RoundDraft,
 } from "./types";
 
+// biome-ignore lint/suspicious/noExportsInTest: shared pack contract suite, imported by each pack test
 export const contractContext = (
-  overrides: Partial<PackContext> = {},
-): PackContext => ({
+  overrides: Partial<PackCompanyContext> = {},
+): PackCompanyContext => ({
   asOf: new Date("2026-01-01T00:00:00Z"),
   companyId: "company_test",
-  settings: {
-    jurisdictionCode: "TEST",
-    entityType: "CORPORATION",
-    functionalCurrency: "USD",
-  },
+  jurisdictionCode: "TEST",
+  entityType: "CORPORATION",
+  functionalCurrency: "USD",
   shareClasses: [
     {
       id: "class_common",
@@ -39,6 +38,7 @@ export const contractContext = (
   ...overrides,
 });
 
+// biome-ignore lint/suspicious/noExportsInTest: shared pack contract suite, imported by each pack test
 export const validShareIssuance = (
   overrides: Partial<ProposedTransaction> = {},
 ): ProposedTransaction => ({
@@ -55,7 +55,10 @@ export const validShareIssuance = (
   ...overrides,
 });
 
-export const validRoundDraft = (overrides: Partial<RoundDraft> = {}): RoundDraft => ({
+// biome-ignore lint/suspicious/noExportsInTest: shared pack contract suite, imported by each pack test
+export const validRoundDraft = (
+  overrides: Partial<RoundDraft> = {},
+): RoundDraft => ({
   shareClassId: "class_common",
   pricePerShare: new Decimal("1.25"),
   issuances: [{ shareClassId: "class_common", quantity: 100_000n }],
@@ -67,11 +70,14 @@ const txContext = (
   transaction: ProposedTransaction,
 ): PackValidationContext => ({
   ...contractContext({
-    settings: { jurisdictionCode: pack.code, entityType: pack.defaults.entityType, functionalCurrency: pack.defaults.functionalCurrency },
+    jurisdictionCode: pack.code,
+    entityType: pack.defaults.entityType,
+    functionalCurrency: pack.defaults.functionalCurrency,
   }),
   subject: { type: "transaction", transaction },
 });
 
+// biome-ignore lint/suspicious/noExportsInTest: shared pack contract suite, imported by each pack test
 export function runPackContract(pack: JurisdictionPack) {
   describe(`JurisdictionPack contract: ${pack.code}`, () => {
     test("has identity and semver version", () => {
@@ -101,11 +107,11 @@ export function runPackContract(pack: JurisdictionPack) {
       expect(pack.entityTypes.map((e) => e.code)).toContain(d.entityType);
     });
 
-    test("instrument types are unique and default templates use declared kinds", () => {
-      const kinds = pack.instrumentTypes.map((i) => i.kind);
-      expect(new Set(kinds).size).toBe(kinds.length);
+    test("instrument types are unique and default templates use declared codes", () => {
+      const codes = pack.instrumentTypes.map((i) => i.code);
+      expect(new Set(codes).size).toBe(codes.length);
       for (const t of pack.defaults.instrumentTemplates) {
-        expect(kinds).toContain(t.kind);
+        expect(codes).toContain(t.code);
       }
     });
 
@@ -121,7 +127,12 @@ export function runPackContract(pack: JurisdictionPack) {
 
     test("rejects structurally invalid transactions (core rules)", () => {
       const codes = pack
-        .validate(txContext(pack, validShareIssuance({ quantity: -1n, currency: "usd" })))
+        .validate(
+          txContext(
+            pack,
+            validShareIssuance({ quantity: -1n, currency: "usd" }),
+          ),
+        )
         .map((i) => i.code);
       expect(codes).toContain("core.negative_quantity");
       expect(codes).toContain("core.invalid_currency");
@@ -137,14 +148,26 @@ export function runPackContract(pack: JurisdictionPack) {
       const roundCodes = pack
         .validate({
           ...txContext(pack, validShareIssuance()),
-          subject: { type: "round", round: validRoundDraft({ issuances: [{ shareClassId: "class_common", quantity: tooMany }] }) },
+          subject: {
+            type: "round",
+            round: validRoundDraft({
+              issuances: [{ shareClassId: "class_common", quantity: tooMany }],
+            }),
+          },
         })
         .map((i) => i.code);
-      expect(roundCodes.some((c) => c.endsWith("authorized_exceeded"))).toBe(true);
+      expect(roundCodes.some((c) => c.endsWith("authorized_exceeded"))).toBe(
+        true,
+      );
     });
 
     test("issue codes are namespaced", () => {
-      const issues = pack.validate(txContext(pack, validShareIssuance({ quantity: 0n, toStakeholderId: null })));
+      const issues = pack.validate(
+        txContext(
+          pack,
+          validShareIssuance({ quantity: 0n, toStakeholderId: null }),
+        ),
+      );
       expect(issues.length).toBeGreaterThan(0);
       for (const issue of issues) {
         expect(issue.code).toMatch(/^[a-z0-9-]+\.[a-z0-9_]+$/);
@@ -152,7 +175,14 @@ export function runPackContract(pack: JurisdictionPack) {
     });
 
     test("complianceEvents is pure and returns dated, coded events", () => {
-      const ctx = contractContext({ latestValuation: { type: "X", effectiveDate: new Date("2025-01-01"), expiresAt: new Date("2025-12-01"), fmvPerShare: new Decimal(1) } });
+      const ctx = contractContext({
+        latestValuation: {
+          type: "X",
+          effectiveDate: new Date("2025-01-01"),
+          expiresAt: new Date("2025-12-01"),
+          fmvPerShare: new Decimal(1),
+        },
+      });
       const a = pack.complianceEvents(ctx);
       expect(a).toEqual(pack.complianceEvents(ctx));
       for (const e of a) {
@@ -161,9 +191,11 @@ export function runPackContract(pack: JurisdictionPack) {
       }
     });
 
-    test("report definitions are unique", () => {
-      const ids = pack.reports.map((r) => JSON.stringify(r));
+    test("report ids are unique and prefixed with the pack code", () => {
+      const ids = pack.reports.map((r) => r.id);
       expect(new Set(ids).size).toBe(ids.length);
+      for (const id of ids)
+        expect(id.startsWith(`${pack.code.toLowerCase()}.`)).toBe(true);
     });
   });
 }

@@ -36,7 +36,9 @@ export function registerPack(pack: JurisdictionPack): void {
 }
 
 /** Resolve a pack by code, falling back to GENERIC. */
-export function getPack(code: JurisdictionCode | null | undefined): JurisdictionPack {
+export function getPack(
+  code: JurisdictionCode | null | undefined,
+): JurisdictionPack {
   return (code && registry.get(code)) || genericPack;
 }
 

@@ -1,5 +1,5 @@
-import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { superjson } from "@/lib/superjson";
+import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 
 import { env } from "@/env";
 import type { AppRouter } from "@/trpc/api/root";

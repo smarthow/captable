@@ -965,10 +965,11 @@ model Safe {
   currency     String            @default("USD") @db.Char(3)
   safeTemplate SafeTemplateEnum?
   safeId       String?
-  /// `key` of the CompanySettings.instrumentTemplates entry this SAFE was created from.
-  instrumentTemplateKey String?
+  /// `code` of the CompanySettings.instrumentTemplates entry this SAFE was created from.
+  instrumentTemplateCode String?
 
   valuationCap    Decimal? @db.Decimal(38, 18)
+  /// Discount as a FRACTION (0.2 = 20%). UI forms convert percent <-> fraction.
   discountRate    Decimal? @db.Decimal(38, 18)
   mfn             Boolean  @default(false) // Most Favored Nation
   proRata         Boolean  @default(false) // Pro Rata Rights
@@ -1003,10 +1004,10 @@ enum ConvertibleStatusEnum {
   DRAFT
   ACTIVE
   PENDING
-  CONVERTED
-  REPAID
   EXPIRED
   CANCELLED
+  CONVERTED
+  REPAID
 }
 
 enum ConvertibleTypeEnum {
@@ -1042,14 +1043,16 @@ model ConvertibleNote {
   capital  Decimal               @db.Decimal(38, 18) // Amount of money invested, in `currency`
   /// ISO-4217 currency of capital / conversionCap.
   currency String                @default("USD") @db.Char(3)
-  /// `key` of the CompanySettings.instrumentTemplates entry this note was created from.
-  instrumentTemplateKey String?
+  /// `code` of the CompanySettings.instrumentTemplates entry this note was created from.
+  instrumentTemplateCode String?
 
   conversionCap   Decimal? @db.Decimal(38, 18)
+  /// Discount as a FRACTION (0.2 = 20%). UI forms convert percent <-> fraction.
   discountRate    Decimal? @db.Decimal(38, 18)
   mfn             Boolean? // Most Favored Nation
   additionalTerms String?
 
+  /// Annual interest rate as a FRACTION (0.08 = 8%). UI forms convert percent <-> fraction.
   interestRate            Decimal?                                @db.Decimal(38, 18)
   interestMethod          ConvertibleInterestMethodEnum?
   interestAccrual         ConvertibleInterestAccrualEnum?

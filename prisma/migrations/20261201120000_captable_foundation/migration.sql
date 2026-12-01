@@ -3,21 +3,26 @@
 --   * Share/Option quantity Int -> BIGINT
 --   * FX fields on Investment / Safe / ConvertibleNote, ConvertibleNote.maturityDate
 --   * CompanySettings, FundingRound, Valuation, Company group structure
---   * SecurityTransaction append-only ledger + ISSUANCE backfill + immutability trigger
+--   * SecurityTransaction append-only ledger + immutability trigger
+--   * ShareClass certificate numbering, ConvertibleNote lifecycle fields
 --
 -- Safe on existing data: only additive columns/tables and widening casts.
--- All backfills are idempotent (deterministic ids + ON CONFLICT DO NOTHING).
+-- No ledger backfill (production starts empty); new issuances write ledger
+-- rows in the same DB transaction.
 
 -- ---------------------------------------------------------------------------
 -- Enums
 -- ---------------------------------------------------------------------------
-CREATE TYPE "FundingRoundStatusEnum" AS ENUM ('SCENARIO', 'PLANNED', 'OPEN', 'CLOSED', 'CANCELLED');
+CREATE TYPE "FundingRoundStatusEnum" AS ENUM ('SCENARIO', 'DRAFT', 'CLOSED', 'CANCELLED');
 
 CREATE TYPE "SecurityTransactionTypeEnum" AS ENUM ('ISSUANCE', 'TRANSFER', 'CANCELLATION', 'REPURCHASE', 'EXERCISE', 'CONVERSION', 'SPLIT', 'RETURN_TO_POOL');
 
 CREATE TYPE "SecurityKindEnum" AS ENUM ('SHARE', 'OPTION', 'SAFE', 'CONVERTIBLE_NOTE', 'WARRANT');
 
 CREATE TYPE "SecurityTransactionStatusEnum" AS ENUM ('DRAFT', 'PENDING_APPROVAL', 'POSTED');
+
+ALTER TYPE "ConvertibleStatusEnum" ADD VALUE 'CONVERTED';
+ALTER TYPE "ConvertibleStatusEnum" ADD VALUE 'REPAID';
 
 -- ---------------------------------------------------------------------------
 -- Company group structure
@@ -85,7 +90,9 @@ ON CONFLICT ("companyId") DO NOTHING;
 -- float8 -> numeric keeps 15 significant digits, which drops binary noise
 -- (e.g. 0.1 stays 0.1) and never loses user-entered precision.
 -- ---------------------------------------------------------------------------
-ALTER TABLE "ShareClass" ADD COLUMN     "currency" CHAR(3) NOT NULL DEFAULT 'USD',
+ALTER TABLE "ShareClass" ADD COLUMN     "certificatePrefix" TEXT,
+ADD COLUMN     "currency" CHAR(3) NOT NULL DEFAULT 'USD',
+ADD COLUMN     "nextCertificateNumber" INTEGER NOT NULL DEFAULT 1,
 ALTER COLUMN "parValue" SET DATA TYPE DECIMAL(38,18),
 ALTER COLUMN "pricePerShare" SET DATA TYPE DECIMAL(38,18),
 ALTER COLUMN "liquidationPreferenceMultiple" SET DATA TYPE DECIMAL(38,18),
@@ -115,6 +122,7 @@ CREATE INDEX "Investment_fundingRoundId_idx" ON "Investment"("fundingRoundId");
 
 ALTER TABLE "Safe" ADD COLUMN     "currency" CHAR(3) NOT NULL DEFAULT 'USD',
 ADD COLUMN     "fxDate" TIMESTAMP(3),
+ADD COLUMN     "instrumentTemplateCode" TEXT,
 ADD COLUMN     "fxRate" DECIMAL(38,18),
 ADD COLUMN     "originalAmount" DECIMAL(38,18),
 ADD COLUMN     "originalCurrency" CHAR(3),
@@ -125,9 +133,11 @@ ALTER COLUMN "discountRate" SET DATA TYPE DECIMAL(38,18);
 ALTER TABLE "ConvertibleNote" ADD COLUMN     "currency" CHAR(3) NOT NULL DEFAULT 'USD',
 ADD COLUMN     "fxDate" TIMESTAMP(3),
 ADD COLUMN     "fxRate" DECIMAL(38,18),
+ADD COLUMN     "instrumentTemplateCode" TEXT,
 ADD COLUMN     "maturityDate" TIMESTAMP(3),
 ADD COLUMN     "originalAmount" DECIMAL(38,18),
 ADD COLUMN     "originalCurrency" CHAR(3),
+ADD COLUMN     "settledAt" TIMESTAMP(3),
 ALTER COLUMN "capital" SET DATA TYPE DECIMAL(38,18),
 ALTER COLUMN "conversionCap" SET DATA TYPE DECIMAL(38,18),
 ALTER COLUMN "discountRate" SET DATA TYPE DECIMAL(38,18),
@@ -148,17 +158,16 @@ CREATE TABLE "FundingRound" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "roundType" TEXT,
-    "status" "FundingRoundStatusEnum" NOT NULL DEFAULT 'PLANNED',
+    "status" "FundingRoundStatusEnum" NOT NULL DEFAULT 'DRAFT',
     "currency" CHAR(3) NOT NULL DEFAULT 'USD',
     "preMoneyValuation" DECIMAL(38,18),
-    "postMoneyValuation" DECIMAL(38,18),
-    "targetAmount" DECIMAL(38,18),
+    "newMoney" DECIMAL(38,18),
     "pricePerShare" DECIMAL(38,18),
-    "optionPoolTargetPct" DECIMAL(38,18),
-    "openDate" TIMESTAMP(3),
-    "closeDate" TIMESTAMP(3),
+    "targetPoolPct" DECIMAL(38,18),
+    "closingDate" TIMESTAMP(3),
+    "boardApprovalDate" TIMESTAMP(3),
     "notes" TEXT,
-    "model" JSONB,
+    "scenario" JSONB,
     "shareClassId" TEXT,
     "companyId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -170,6 +179,11 @@ CREATE TABLE "FundingRound" (
 CREATE INDEX "FundingRound_companyId_idx" ON "FundingRound"("companyId");
 
 CREATE INDEX "FundingRound_shareClassId_idx" ON "FundingRound"("shareClassId");
+
+-- Documents attached to a funding round
+ALTER TABLE "Document" ADD COLUMN     "fundingRoundId" TEXT;
+
+CREATE INDEX "Document_fundingRoundId_idx" ON "Document"("fundingRoundId");
 
 -- ---------------------------------------------------------------------------
 -- Valuation
@@ -215,8 +229,8 @@ CREATE TABLE "SecurityTransaction" (
     "splitNumerator" BIGINT,
     "splitDenominator" BIGINT,
     "companyId" TEXT NOT NULL,
-    "stakeholderId" TEXT,
-    "counterpartyStakeholderId" TEXT,
+    "fromStakeholderId" TEXT,
+    "toStakeholderId" TEXT,
     "shareClassId" TEXT,
     "equityPlanId" TEXT,
     "shareId" TEXT,
@@ -225,12 +239,14 @@ CREATE TABLE "SecurityTransaction" (
     "convertibleNoteId" TEXT,
     "investmentId" TEXT,
     "fundingRoundId" TEXT,
+    "certificateNumber" TEXT,
+    "cancelledCertificateNumber" TEXT,
     "reversalOfId" TEXT,
     "parentTransactionId" TEXT,
     "documentId" TEXT,
     "boardApprovalDate" TIMESTAMP(3),
+    "approvalDate" TIMESTAMP(3),
     "approvedById" TEXT,
-    "approvedAt" TIMESTAMP(3),
     "createdById" TEXT,
     "notes" TEXT,
     "metadata" JSONB NOT NULL DEFAULT '{}',
@@ -242,13 +258,17 @@ CREATE TABLE "SecurityTransaction" (
 
 CREATE UNIQUE INDEX "SecurityTransaction_reversalOfId_key" ON "SecurityTransaction"("reversalOfId");
 
-CREATE INDEX "SecurityTransaction_companyId_effectiveDate_idx" ON "SecurityTransaction"("companyId", "effectiveDate");
+CREATE UNIQUE INDEX "SecurityTransaction_companyId_certificateNumber_key" ON "SecurityTransaction"("companyId", "certificateNumber");
+
+CREATE INDEX "SecurityTransaction_companyId_effectiveDate_id_idx" ON "SecurityTransaction"("companyId", "effectiveDate", "id");
 
 CREATE INDEX "SecurityTransaction_companyId_type_idx" ON "SecurityTransaction"("companyId", "type");
 
-CREATE INDEX "SecurityTransaction_stakeholderId_idx" ON "SecurityTransaction"("stakeholderId");
+CREATE INDEX "SecurityTransaction_companyId_shareClassId_idx" ON "SecurityTransaction"("companyId", "shareClassId");
 
-CREATE INDEX "SecurityTransaction_counterpartyStakeholderId_idx" ON "SecurityTransaction"("counterpartyStakeholderId");
+CREATE INDEX "SecurityTransaction_fromStakeholderId_idx" ON "SecurityTransaction"("fromStakeholderId");
+
+CREATE INDEX "SecurityTransaction_toStakeholderId_idx" ON "SecurityTransaction"("toStakeholderId");
 
 CREATE INDEX "SecurityTransaction_shareClassId_idx" ON "SecurityTransaction"("shareClassId");
 
@@ -270,135 +290,20 @@ CREATE INDEX "SecurityTransaction_parentTransactionId_idx" ON "SecurityTransacti
 
 CREATE INDEX "SecurityTransaction_documentId_idx" ON "SecurityTransaction"("documentId");
 
--- ---------------------------------------------------------------------------
--- Ledger backfill. Ids are deterministic ('bf_<kind>_<event>_<sourceId>'),
--- so re-running is a no-op. Statuses map as:
---   DRAFT -> DRAFT, PENDING -> PENDING_APPROVAL, anything effective -> POSTED.
--- Terminal states of options/convertibles get a follow-up POSTED row.
--- ---------------------------------------------------------------------------
+CREATE INDEX "SecurityTransaction_approvedById_idx" ON "SecurityTransaction"("approvedById");
 
--- Shares
-INSERT INTO "SecurityTransaction" ("id", "type", "kind", "status", "effectiveDate", "quantity", "pricePerShare", "amount", "currency", "companyId", "stakeholderId", "shareClassId", "shareId", "boardApprovalDate", "notes", "metadata", "createdAt", "updatedAt")
-SELECT
-    'bf_share_iss_' || s."id", 'ISSUANCE', 'SHARE',
-    (CASE s."status"::text WHEN 'DRAFT' THEN 'DRAFT' WHEN 'PENDING' THEN 'PENDING_APPROVAL' ELSE 'POSTED' END)::"SecurityTransactionStatusEnum",
-    s."issueDate", s."quantity", s."pricePerShare", s."capitalContribution", s."currency",
-    s."companyId", s."stakeholderId", s."shareClassId", s."id", s."boardApprovalDate",
-    'Backfilled from existing share ' || s."certificateId",
-    jsonb_build_object('backfill', '20261201120000_captable_foundation'),
-    s."createdAt", CURRENT_TIMESTAMP
-FROM "Share" s
-ORDER BY s."issueDate", s."createdAt", s."id"
-ON CONFLICT ("id") DO NOTHING;
-
--- Investments (recorded share purchases)
-INSERT INTO "SecurityTransaction" ("id", "type", "kind", "status", "effectiveDate", "quantity", "amount", "currency", "companyId", "stakeholderId", "shareClassId", "investmentId", "notes", "metadata", "createdAt", "updatedAt")
-SELECT
-    'bf_inv_iss_' || i."id", 'ISSUANCE', 'SHARE', 'POSTED',
-    i."date", i."shares", i."amount", i."currency",
-    i."companyId", i."stakeholderId", i."shareClassId", i."id",
-    'Backfilled from existing investment',
-    jsonb_build_object('backfill', '20261201120000_captable_foundation'),
-    i."createdAt", CURRENT_TIMESTAMP
-FROM "Investment" i
-ORDER BY i."date", i."createdAt", i."id"
-ON CONFLICT ("id") DO NOTHING;
-
--- Options: grant
-INSERT INTO "SecurityTransaction" ("id", "type", "kind", "status", "effectiveDate", "quantity", "pricePerShare", "currency", "companyId", "stakeholderId", "equityPlanId", "optionId", "boardApprovalDate", "notes", "metadata", "createdAt", "updatedAt")
-SELECT
-    'bf_opt_iss_' || o."id", 'ISSUANCE', 'OPTION',
-    (CASE o."status"::text WHEN 'DRAFT' THEN 'DRAFT' ELSE 'POSTED' END)::"SecurityTransactionStatusEnum",
-    o."issueDate", o."quantity", o."exercisePrice", o."currency",
-    o."companyId", o."stakeholderId", o."equityPlanId", o."id", o."boardApprovalDate",
-    'Backfilled from existing option grant ' || o."grantId",
-    jsonb_build_object('backfill', '20261201120000_captable_foundation'),
-    o."createdAt", CURRENT_TIMESTAMP
-FROM "Option" o
-ORDER BY o."issueDate", o."createdAt", o."id"
-ON CONFLICT ("id") DO NOTHING;
-
--- Options: terminal states (exact event date unknown for CANCELLED/EXERCISED -> last update)
-INSERT INTO "SecurityTransaction" ("id", "type", "kind", "status", "effectiveDate", "quantity", "pricePerShare", "currency", "companyId", "stakeholderId", "equityPlanId", "optionId", "parentTransactionId", "notes", "metadata", "createdAt", "updatedAt")
-SELECT
-    'bf_opt_end_' || o."id",
-    (CASE o."status"::text WHEN 'EXERCISED' THEN 'EXERCISE' ELSE 'CANCELLATION' END)::"SecurityTransactionTypeEnum",
-    'OPTION', 'POSTED',
-    GREATEST(o."issueDate", CASE o."status"::text WHEN 'EXPIRED' THEN o."expirationDate" ELSE o."updatedAt" END),
-    o."quantity", o."exercisePrice", o."currency",
-    o."companyId", o."stakeholderId", o."equityPlanId", o."id", 'bf_opt_iss_' || o."id",
-    'Backfilled: option ' || lower(o."status"::text),
-    jsonb_build_object('backfill', '20261201120000_captable_foundation', 'reason', lower(o."status"::text), 'dateApproximate', o."status"::text <> 'EXPIRED'),
-    o."updatedAt", CURRENT_TIMESTAMP
-FROM "Option" o
-WHERE o."status"::text IN ('CANCELLED', 'EXPIRED', 'EXERCISED')
-ORDER BY o."issueDate", o."createdAt", o."id"
-ON CONFLICT ("id") DO NOTHING;
-
--- SAFEs: issuance (principal in amount, no shares until conversion)
-INSERT INTO "SecurityTransaction" ("id", "type", "kind", "status", "effectiveDate", "quantity", "amount", "currency", "companyId", "stakeholderId", "safeId", "boardApprovalDate", "notes", "metadata", "createdAt", "updatedAt")
-SELECT
-    'bf_safe_iss_' || s."id", 'ISSUANCE', 'SAFE',
-    (CASE s."status"::text WHEN 'DRAFT' THEN 'DRAFT' WHEN 'PENDING' THEN 'PENDING_APPROVAL' ELSE 'POSTED' END)::"SecurityTransactionStatusEnum",
-    s."issueDate", 0, s."capital", s."currency",
-    s."companyId", s."stakeholderId", s."id", s."boardApprovalDate",
-    'Backfilled from existing SAFE ' || s."publicId",
-    jsonb_build_object('backfill', '20261201120000_captable_foundation'),
-    s."createdAt", CURRENT_TIMESTAMP
-FROM "Safe" s
-ORDER BY s."issueDate", s."createdAt", s."id"
-ON CONFLICT ("id") DO NOTHING;
-
-INSERT INTO "SecurityTransaction" ("id", "type", "kind", "status", "effectiveDate", "quantity", "amount", "currency", "companyId", "stakeholderId", "safeId", "parentTransactionId", "notes", "metadata", "createdAt", "updatedAt")
-SELECT
-    'bf_safe_end_' || s."id", 'CANCELLATION', 'SAFE', 'POSTED',
-    GREATEST(s."issueDate", s."updatedAt"), 0, s."capital", s."currency",
-    s."companyId", s."stakeholderId", s."id", 'bf_safe_iss_' || s."id",
-    'Backfilled: SAFE ' || lower(s."status"::text),
-    jsonb_build_object('backfill', '20261201120000_captable_foundation', 'reason', lower(s."status"::text), 'dateApproximate', true),
-    s."updatedAt", CURRENT_TIMESTAMP
-FROM "Safe" s
-WHERE s."status"::text IN ('CANCELLED', 'EXPIRED')
-ORDER BY s."issueDate", s."createdAt", s."id"
-ON CONFLICT ("id") DO NOTHING;
-
--- Convertible notes
-INSERT INTO "SecurityTransaction" ("id", "type", "kind", "status", "effectiveDate", "quantity", "amount", "currency", "companyId", "stakeholderId", "convertibleNoteId", "boardApprovalDate", "notes", "metadata", "createdAt", "updatedAt")
-SELECT
-    'bf_note_iss_' || n."id", 'ISSUANCE', 'CONVERTIBLE_NOTE',
-    (CASE n."status"::text WHEN 'DRAFT' THEN 'DRAFT' WHEN 'PENDING' THEN 'PENDING_APPROVAL' ELSE 'POSTED' END)::"SecurityTransactionStatusEnum",
-    n."issueDate", 0, n."capital", n."currency",
-    n."companyId", n."stakeholderId", n."id", n."boardApprovalDate",
-    'Backfilled from existing convertible note ' || n."publicId",
-    jsonb_build_object('backfill', '20261201120000_captable_foundation'),
-    n."createdAt", CURRENT_TIMESTAMP
-FROM "ConvertibleNote" n
-ORDER BY n."issueDate", n."createdAt", n."id"
-ON CONFLICT ("id") DO NOTHING;
-
-INSERT INTO "SecurityTransaction" ("id", "type", "kind", "status", "effectiveDate", "quantity", "amount", "currency", "companyId", "stakeholderId", "convertibleNoteId", "parentTransactionId", "notes", "metadata", "createdAt", "updatedAt")
-SELECT
-    'bf_note_end_' || n."id", 'CANCELLATION', 'CONVERTIBLE_NOTE', 'POSTED',
-    GREATEST(n."issueDate", n."updatedAt"), 0, n."capital", n."currency",
-    n."companyId", n."stakeholderId", n."id", 'bf_note_iss_' || n."id",
-    'Backfilled: convertible note ' || lower(n."status"::text),
-    jsonb_build_object('backfill', '20261201120000_captable_foundation', 'reason', lower(n."status"::text), 'dateApproximate', true),
-    n."updatedAt", CURRENT_TIMESTAMP
-FROM "ConvertibleNote" n
-WHERE n."status"::text IN ('CANCELLED', 'EXPIRED')
-ORDER BY n."issueDate", n."createdAt", n."id"
-ON CONFLICT ("id") DO NOTHING;
+CREATE INDEX "SecurityTransaction_createdById_idx" ON "SecurityTransaction"("createdById");
 
 -- ---------------------------------------------------------------------------
 -- Append-only enforcement. POSTED rows are immutable except for annotation
--- columns (documentId, notes, metadata, approvedById, approvedAt, updatedAt).
+-- columns (documentId, notes, metadata, approvedById, approvalDate, updatedAt).
 -- Corrections must be posted as reversals. A transaction-local escape hatch
 -- (SET LOCAL captable.ledger_purge = 'on') exists only for tenant deletion and
 -- dev seeding; application code must never set it.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION "security_transaction_append_only"() RETURNS trigger AS $$
 DECLARE
-    annotation_cols text[] := ARRAY['documentId', 'notes', 'metadata', 'approvedById', 'approvedAt', 'updatedAt'];
+    annotation_cols text[] := ARRAY['documentId', 'notes', 'metadata', 'approvedById', 'approvalDate', 'updatedAt'];
 BEGIN
     IF current_setting('captable.ledger_purge', true) = 'on' THEN
         IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;

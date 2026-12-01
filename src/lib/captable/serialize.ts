@@ -1,8 +1,6 @@
-import type { Prisma } from "@prisma/client";
-import type { Decimal } from "decimal.js";
-import { isDecimalLike } from "./decimal";
+import { type Decimal, isDecimalLike } from "./decimal";
 
-type AnyDecimal = Decimal | Prisma.Decimal;
+type AnyDecimal = Decimal;
 
 /** `T` with every Decimal replaced by its exact string form. */
 export type DecimalsAsStrings<T> = T extends AnyDecimal

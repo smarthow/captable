@@ -1,10 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
 import { env } from "@/env";
-import type {
-  InstrumentTemplate,
-  VestingTemplate,
-} from "@/lib/captable/types";
+import type { InstrumentTemplate, VestingTemplate } from "@/lib/captable/types";
 import type { TTemplateFieldMetaType } from "@/trpc/routers/template-field-router/schema";
 import { pagination } from "prisma-extension-pagination";
 

@@ -49,7 +49,11 @@ export function checkAuthorizedShares(
       issues.push({
         code: "core.authorized_exceeded",
         severity: "error",
-        message: `${cls.name}: issued ${cls.issued} + reserved ${cls.reserved} + proposed ${proposed} = ${used} exceeds ${cls.authorizedShares} authorized by ${used - cls.authorizedShares}.`,
+        message: `${cls.name}: issued ${cls.issued} + reserved ${
+          cls.reserved
+        } + proposed ${proposed} = ${used} exceeds ${
+          cls.authorizedShares
+        } authorized by ${used - cls.authorizedShares}.`,
         params: {
           shareClassName: cls.name,
           issued: cls.issued.toString(),

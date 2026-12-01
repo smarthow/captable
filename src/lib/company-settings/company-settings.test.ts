@@ -16,18 +16,48 @@ describe("company settings schemas", () => {
 
   test("vesting template", () => {
     expect(
-      vestingTemplateSchema.safeParse({ id: "v", name: "4y", vestingMonths: 48, cliffMonths: 12, frequencyMonths: 1 }).success,
+      vestingTemplateSchema.safeParse({
+        id: "v",
+        name: "4y",
+        vestingMonths: 48,
+        cliffMonths: 12,
+        frequencyMonths: 1,
+      }).success,
     ).toBe(true);
     expect(
-      vestingTemplateSchema.safeParse({ id: "v", name: "bad", vestingMonths: 48, cliffMonths: 12, frequencyMonths: 0 }).success,
+      vestingTemplateSchema.safeParse({
+        id: "v",
+        name: "bad",
+        vestingMonths: 48,
+        cliffMonths: 12,
+        frequencyMonths: 0,
+      }).success,
     ).toBe(false);
   });
 
   test("instrument template defaults use decimal strings", () => {
-    const base = { code: "CN", name: "Note", kind: "CONVERTIBLE_NOTE", method: "CONVERTIBLE_NOTE", enabled: true };
-    expect(instrumentTemplateSchema.safeParse({ ...base, defaults: { interestRate: "0.08" } }).success).toBe(true);
-    expect(instrumentTemplateSchema.safeParse({ ...base, defaults: { interestRate: "8%" } }).success).toBe(false);
-    expect(instrumentTemplateSchema.safeParse({ ...base, method: "MAGIC" }).success).toBe(false);
+    const base = {
+      code: "CN",
+      name: "Note",
+      kind: "CONVERTIBLE_NOTE",
+      method: "CONVERTIBLE_NOTE",
+      enabled: true,
+    };
+    expect(
+      instrumentTemplateSchema.safeParse({
+        ...base,
+        defaults: { interestRate: "0.08" },
+      }).success,
+    ).toBe(true);
+    expect(
+      instrumentTemplateSchema.safeParse({
+        ...base,
+        defaults: { interestRate: "8%" },
+      }).success,
+    ).toBe(false);
+    expect(
+      instrumentTemplateSchema.safeParse({ ...base, method: "MAGIC" }).success,
+    ).toBe(false);
   });
 
   test("full settings and module toggle", () => {
@@ -43,7 +73,10 @@ describe("company settings schemas", () => {
     expect(isModuleEnabled(parsed.enabledModules, "reports")).toBe(true);
     expect(isModuleEnabled(parsed.enabledModules, "fundraise")).toBe(false);
     expect(
-      companySettingsSchema.safeParse({ ...parsed, enabledModules: ["billing"] }).success,
+      companySettingsSchema.safeParse({
+        ...parsed,
+        enabledModules: ["billing"],
+      }).success,
     ).toBe(false);
   });
 });

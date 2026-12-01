@@ -31,6 +31,8 @@ export {
   toDecimalOrNull,
 } from "./decimal";
 
+export { LedgerIntegrityError, effectiveEntries } from "./ledger";
+
 /** Key used for the unallocated pool in ownership maps and post-round tables. */
 export const POOL_KEY = "__available_pool__";
 
@@ -78,8 +80,8 @@ export function ownershipFractions(
 }
 
 /**
- * Convert one instrument at an equity financing using its kind's conversion
- * method (post-money SAFE, pre-money SAFE, MFN, note-like). Converts
+ * Convert one instrument at an equity financing using its `method`
+ * (post-money SAFE, pre-money SAFE, MFN, note-like). Converts
  * principal + `accruedInterest` (supplied by the caller). The holder gets the
  * lower of the cap price and the discount price; shares are rounded down.
  */

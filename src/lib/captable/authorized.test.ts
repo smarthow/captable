@@ -15,7 +15,12 @@ const common: ShareClassState = {
 
 describe("checkAuthorizedShares", () => {
   test("within authorized: no issues", () => {
-    expect(checkAuthorizedShares({ shareClasses: [common], proposed: [{ shareClassId: "common", quantity: 500_000n }] })).toEqual([]);
+    expect(
+      checkAuthorizedShares({
+        shareClasses: [common],
+        proposed: [{ shareClassId: "common", quantity: 500_000n }],
+      }),
+    ).toEqual([]);
   });
 
   test("exceeding authorized is a core error with the overage", () => {
@@ -26,14 +31,23 @@ describe("checkAuthorizedShares", () => {
         { shareClassId: "common", quantity: 200_000n },
       ],
     });
-    expect(issue).toMatchObject({ code: "core.authorized_exceeded", severity: "error", shareClassId: "common" });
+    expect(issue).toMatchObject({
+      code: "core.authorized_exceeded",
+      severity: "error",
+      shareClassId: "common",
+    });
     expect(issue?.message).toBe(
       "Common: issued 8000000 + reserved 1500000 + proposed 600000 = 10100000 exceeds 10000000 authorized by 100000.",
     );
   });
 
   test("already over-issued classes are flagged even with nothing proposed", () => {
-    expect(checkAuthorizedShares({ shareClasses: [{ ...common, issued: 9_000_000n }], proposed: [] })).toHaveLength(1);
+    expect(
+      checkAuthorizedShares({
+        shareClasses: [{ ...common, issued: 9_000_000n }],
+        proposed: [],
+      }),
+    ).toHaveLength(1);
   });
 
   test("unknown class and negative quantity", () => {
@@ -44,11 +58,17 @@ describe("checkAuthorizedShares", () => {
         { shareClassId: "common", quantity: -1n },
       ],
     }).map((i) => i.code);
-    expect(codes).toEqual(["core.unknown_share_class", "core.negative_quantity"]);
+    expect(codes).toEqual([
+      "core.unknown_share_class",
+      "core.negative_quantity",
+    ]);
   });
 
   test("pack hook receives the core issues and decides the result", () => {
-    const input = { shareClasses: [common], proposed: [{ shareClassId: "common", quantity: 1_000_000n }] };
+    const input = {
+      shareClasses: [common],
+      proposed: [{ shareClassId: "common", quantity: 1_000_000n }],
+    };
     const result = checkAuthorizedShares(input, {
       checkAuthorizedShares: (i, core) => {
         expect(i).toBe(input);
@@ -65,13 +85,17 @@ describe("checkAuthorizedShares", () => {
   });
 
   test("pack without hook keeps the core result", () => {
-    expect(checkAuthorizedShares({ shareClasses: [common], proposed: [] }, {})).toEqual([]);
+    expect(
+      checkAuthorizedShares({ shareClasses: [common], proposed: [] }, {}),
+    ).toEqual([]);
   });
 });
 
 describe("availableAuthorized", () => {
   test("never negative", () => {
-    const m = availableAuthorized({ shareClasses: [common, { ...common, id: "over", issued: 20_000_000n }] });
+    const m = availableAuthorized({
+      shareClasses: [common, { ...common, id: "over", issued: 20_000_000n }],
+    });
     expect(m.get("common")).toBe(500_000n);
     expect(m.get("over")).toBe(0n);
   });

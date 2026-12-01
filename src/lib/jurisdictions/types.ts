@@ -8,10 +8,9 @@
  * Packs never mutate anything: they validate, describe and suggest. The UI
  * renders whatever issues come back; it never re-implements pack rules.
  */
-import type { ReportDefinition } from "@/lib/reports/types";
+import type { AnyReportDefinition } from "@/lib/reports/types";
 import type { Decimal } from "../captable/decimal";
 import type {
-  InstrumentKind,
   InstrumentTemplate,
   LedgerEntry,
   SecurityKind,
@@ -28,7 +27,9 @@ export interface ValidationIssue {
   severity: ValidationSeverity;
   /** English fallback message; UIs may localize from `code` + `params`. */
   message: string;
-  params?: Record<string, string | number | boolean>;
+  params?: Record<string, string>;
+  /** Legal/regulatory reference, e.g. "DGCL §242", "LC 155/2016 art. 61-A". */
+  reference?: string;
   /** Optional pointer to the offending field. */
   field?: string;
   shareClassId?: string;
@@ -43,9 +44,10 @@ export interface EntityTypeDef {
 }
 
 export interface InstrumentTypeDef {
-  kind: InstrumentKind;
+  /** Instrument template code, e.g. "POST_MONEY_SAFE", "BR_MUTUO_CONVERSIVEL". */
+  code: string;
   label: string;
-  securityKind: SecurityKind;
+  kind: SecurityKind;
 }
 
 export interface ComplianceEvent {
@@ -55,6 +57,11 @@ export interface ComplianceEvent {
   dueDate: Date;
   severity: ValidationSeverity;
   description?: string;
+  /** Pack-defined category, e.g. "tax", "filing", "valuation". */
+  kind?: string;
+  params?: Record<string, string>;
+  /** Legal/regulatory reference. */
+  reference?: string;
   /** Related entity ids (share, option, valuation…). */
   refs?: string[];
 }
@@ -79,33 +86,80 @@ export interface ShareClassState {
 }
 
 /** Company snapshot passed to pack hooks. Built by the server from the DB + engine. */
-export interface PackContext {
+export interface PackCompanyContext {
   asOf: Date;
   companyId: string;
-  settings: {
-    jurisdictionCode: JurisdictionCode;
-    entityType: string;
-    functionalCurrency: string;
-  };
+  jurisdictionCode: JurisdictionCode;
+  entityType: string;
+  functionalCurrency: string;
   incorporationDate?: Date | null;
   shareClasses: readonly ShareClassState[];
   /** Total shares reserved across equity plans. */
-  poolReserved: bigint;
+  poolReserved?: bigint;
   /** Convertibles as-converted (FD), when known. */
   asConvertedOutstanding?: bigint;
+  /** As-converted shares per share class id. */
+  asConvertedByClass?: Readonly<Record<string, bigint>>;
   /** Latest FMV appraisal (409A or equivalent), if any. */
-  latestValuation?: {
-    id?: string;
-    type: string;
-    effectiveDate: Date;
-    expiresAt?: Date | null;
-    fmvPerShare: Decimal;
+  latestValuation?: PackValuation | null;
+  /** Valuation history, newest first. */
+  valuations?: readonly PackValuation[];
+  /** Charter / articles facts. */
+  charter?: {
+    amendedAndRestated?: boolean;
+    effectiveDate?: Date | null;
+    /** Share classes authorized in the charter. */
+    authorizedClassIds?: readonly string[];
   } | null;
-  /**
-   * Charter facts the pack may check, e.g. { "class:<shareClassId>": true }
-   * when a class is authorized in the charter / articles. Keys are pack-defined.
-   */
-  charterFlags?: Readonly<Record<string, boolean>>;
+  /** Restricted stock grants (e.g. for 83(b) deadlines). */
+  restrictedGrants?: ReadonlyArray<{
+    id: string;
+    stakeholderId: string;
+    grantDate: Date;
+    quantity: bigint;
+    hasVesting: boolean;
+  }>;
+  /** Securities offerings (e.g. for Form D). */
+  offerings?: ReadonlyArray<{
+    id: string;
+    firstSaleDate: Date;
+    amount: Decimal;
+    currency: string;
+    kind?: string;
+  }>;
+  /** Outstanding convertibles. */
+  convertibles?: ReadonlyArray<{
+    id: string;
+    stakeholderId: string;
+    kind: SecurityKind;
+    templateCode?: string | null;
+    principal: Decimal;
+    currency: string;
+    issueDate: Date;
+    maturityDate?: Date | null;
+  }>;
+  /** Corporate acts (board/shareholder approvals, contract amendments). */
+  corporateActs?: ReadonlyArray<{
+    id: string;
+    kind: string;
+    date: Date;
+    registeredAt?: Date | null;
+  }>;
+  /** Capital figures (e.g. BR capital social). */
+  capital?: {
+    declared: Decimal;
+    paidIn: Decimal;
+    authorized?: Decimal | null;
+    currency?: string;
+  } | null;
+}
+
+export interface PackValuation {
+  id?: string;
+  type: string;
+  effectiveDate: Date;
+  expiresAt?: Date | null;
+  fmvPerShare: Decimal;
 }
 
 /** A ledger entry being proposed (not yet posted). */
@@ -128,7 +182,7 @@ export type ValidationSubject =
   | { type: "transaction"; transaction: ProposedTransaction }
   | { type: "round"; round: RoundDraft };
 
-export interface PackValidationContext extends PackContext {
+export interface PackValidationContext extends PackCompanyContext {
   subject: ValidationSubject;
 }
 
@@ -171,8 +225,8 @@ export interface JurisdictionPack {
     coreIssues: readonly ValidationIssue[],
   ): ValidationIssue[];
 
-  /** Pack-specific reports (W8 owns the ReportDefinition type and the runner). */
-  reports: readonly ReportDefinition[];
-  complianceEvents(ctx: PackContext): ComplianceEvent[];
+  /** Pack reports (W8's ReportDefinition; ids prefixed "<pack-code-lowercase>."). */
+  reports: readonly AnyReportDefinition[];
+  complianceEvents(ctx: PackCompanyContext): ComplianceEvent[];
   documentTemplates: readonly DocumentTemplateDef[];
 }

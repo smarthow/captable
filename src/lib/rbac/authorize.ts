@@ -72,7 +72,13 @@ export async function authorize(
       status: "ACTIVE",
       isOnboarded: true,
     },
-    select: { id: true, userId: true, companyId: true, role: true, customRoleId: true },
+    select: {
+      id: true,
+      userId: true,
+      companyId: true,
+      role: true,
+      customRoleId: true,
+    },
   });
 
   if (!member) {

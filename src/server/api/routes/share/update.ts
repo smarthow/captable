@@ -3,8 +3,8 @@ import { ApiError } from "../../error";
 
 import {
   ShareSchema,
-  toShareResponse,
   UpdateShareSchema,
+  toShareResponse,
 } from "../../schema/shares";
 
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
