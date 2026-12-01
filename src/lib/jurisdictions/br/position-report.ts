@@ -23,6 +23,11 @@ export interface PositionStakeholder {
   name: string;
   /** ISO 3166-1 alpha-2 country of tax residence. */
   taxResidence: string | null;
+  /**
+   * Total acquisition cost in the functional currency, when it is only known
+   * per stakeholder (e.g. capital invested). Overrides the sum of holdings.
+   */
+  costBasis?: Decimal | null;
 }
 
 export interface PositionHolding {
@@ -30,8 +35,8 @@ export interface PositionHolding {
   className: string;
   /** Shares or quotas held on 31/12. */
   quantity: bigint;
-  /** Acquisition cost in the functional currency. */
-  costBasis: Decimal;
+  /** Acquisition cost in the functional currency, when known per class. */
+  costBasis?: Decimal | null;
 }
 
 export interface PositionReportInput {
@@ -48,8 +53,8 @@ export interface PositionReportInput {
 export interface PositionReportLine {
   className: string;
   quantity: string;
-  costBasis: string;
-  costBasisBrl: string;
+  costBasis: string | null;
+  costBasisBrl: string | null;
   fairValue: string | null;
   fairValueBrl: string | null;
 }
@@ -131,19 +136,21 @@ export function brYearEndPositionReport(
 
     let total = new Decimal(0);
     const lines = holdings.map((h) => {
-      total = total.plus(h.costBasis);
+      const cost = h.costBasis ?? null;
+      if (cost) total = total.plus(cost);
       const fvUnit = input.fairValuePerUnit?.[h.className];
       const fv = fvUnit ? fvUnit.times(h.quantity.toString()) : null;
       return {
         className: h.className,
         quantity: h.quantity.toString(),
-        costBasis: money(h.costBasis),
-        costBasisBrl: money(h.costBasis.times(rate)),
+        costBasis: cost ? money(cost) : null,
+        costBasisBrl: cost ? money(cost.times(rate)) : null,
         fairValue: fv ? money(fv) : null,
         fairValueBrl: fv ? money(fv.times(rate)) : null,
       };
     });
 
+    if (s.costBasis) total = s.costBasis;
     rows.push({
       stakeholderId: s.id,
       stakeholderName: s.name,
