@@ -55,8 +55,8 @@ export type ScenarioShareIssuance = {
   quantity: string;
   pricePerShare: Money;
   issueDate: string;
-  vestingYears: number;
-  cliffYears: number;
+  vestingMonths: number;
+  cliffMonths: number;
 };
 
 export type ScenarioEquityPlan = {
@@ -75,8 +75,8 @@ export type ScenarioOptionGrant = {
   exercisePrice: Money;
   type: "ISO" | "NSO" | "RSU";
   issueDate: string;
-  vestingYears: number;
-  cliffYears: number;
+  vestingMonths: number;
+  cliffMonths: number;
 };
 
 export type ScenarioSafe = {
@@ -283,8 +283,8 @@ const usStartup: Scenario = {
       quantity: "4500000",
       pricePerShare: usd("0.0001"),
       issueDate: "2024-03-05",
-      vestingYears: 4,
-      cliffYears: 1,
+      vestingMonths: 48,
+      cliffMonths: 12,
     },
     {
       certificateId: "CS-2",
@@ -293,8 +293,8 @@ const usStartup: Scenario = {
       quantity: "3500000",
       pricePerShare: usd("0.0001"),
       issueDate: "2024-03-05",
-      vestingYears: 4,
-      cliffYears: 1,
+      vestingMonths: 48,
+      cliffMonths: 12,
     },
   ],
   equityPlans: [
@@ -315,8 +315,8 @@ const usStartup: Scenario = {
       exercisePrice: usd("0.10"),
       type: "ISO",
       issueDate: "2024-06-01",
-      vestingYears: 4,
-      cliffYears: 1,
+      vestingMonths: 48,
+      cliffMonths: 12,
     },
     {
       grantId: "ES-2",
@@ -326,8 +326,8 @@ const usStartup: Scenario = {
       exercisePrice: usd("0.10"),
       type: "ISO",
       issueDate: "2024-09-01",
-      vestingYears: 4,
-      cliffYears: 1,
+      vestingMonths: 48,
+      cliffMonths: 12,
     },
   ],
   safes: [
@@ -439,8 +439,8 @@ const brLtda: Scenario = {
       quantity: "60000",
       pricePerShare: brl("1.00"),
       issueDate: "2023-08-14",
-      vestingYears: 0,
-      cliffYears: 0,
+      vestingMonths: 0,
+      cliffMonths: 0,
     },
     {
       certificateId: "Q-2",
@@ -449,8 +449,8 @@ const brLtda: Scenario = {
       quantity: "40000",
       pricePerShare: brl("1.00"),
       issueDate: "2023-08-14",
-      vestingYears: 0,
-      cliffYears: 0,
+      vestingMonths: 0,
+      cliffMonths: 0,
     },
   ],
   equityPlans: [],
@@ -540,8 +540,8 @@ const groupParent: Scenario = {
       quantity: "5200000",
       pricePerShare: usd("0.00001"),
       issueDate: "2026-11-12",
-      vestingYears: 0,
-      cliffYears: 0,
+      vestingMonths: 0,
+      cliffMonths: 0,
     },
     {
       certificateId: "CS-2",
@@ -550,8 +550,8 @@ const groupParent: Scenario = {
       quantity: "2800000",
       pricePerShare: usd("0.00001"),
       issueDate: "2026-11-12",
-      vestingYears: 0,
-      cliffYears: 0,
+      vestingMonths: 0,
+      cliffMonths: 0,
     },
   ],
   equityPlans: [],
@@ -617,8 +617,8 @@ const groupSubsidiary: Scenario = {
       quantity: "50000",
       pricePerShare: brl("1.00"),
       issueDate: "2026-11-12",
-      vestingYears: 0,
-      cliffYears: 0,
+      vestingMonths: 0,
+      cliffMonths: 0,
     },
   ],
   equityPlans: [],
