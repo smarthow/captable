@@ -7,22 +7,20 @@ import { Decimal } from "../captable/decimal";
 import { companySettingsSchema } from "../company-settings";
 import type {
   JurisdictionPack,
-  PackContext,
+  PackCompanyContext,
   PackValidationContext,
   ProposedTransaction,
   RoundDraft,
 } from "./types";
 
 export const contractContext = (
-  overrides: Partial<PackContext> = {},
-): PackContext => ({
+  overrides: Partial<PackCompanyContext> = {},
+): PackCompanyContext => ({
   asOf: new Date("2026-01-01T00:00:00Z"),
   companyId: "company_test",
-  settings: {
-    jurisdictionCode: "TEST",
-    entityType: "CORPORATION",
-    functionalCurrency: "USD",
-  },
+  jurisdictionCode: "TEST",
+  entityType: "CORPORATION",
+  functionalCurrency: "USD",
   shareClasses: [
     {
       id: "class_common",
@@ -67,7 +65,9 @@ const txContext = (
   transaction: ProposedTransaction,
 ): PackValidationContext => ({
   ...contractContext({
-    settings: { jurisdictionCode: pack.code, entityType: pack.defaults.entityType, functionalCurrency: pack.defaults.functionalCurrency },
+    jurisdictionCode: pack.code,
+    entityType: pack.defaults.entityType,
+    functionalCurrency: pack.defaults.functionalCurrency,
   }),
   subject: { type: "transaction", transaction },
 });
@@ -101,11 +101,11 @@ export function runPackContract(pack: JurisdictionPack) {
       expect(pack.entityTypes.map((e) => e.code)).toContain(d.entityType);
     });
 
-    test("instrument types are unique and default templates use declared kinds", () => {
-      const kinds = pack.instrumentTypes.map((i) => i.kind);
-      expect(new Set(kinds).size).toBe(kinds.length);
+    test("instrument types are unique and default templates use declared codes", () => {
+      const codes = pack.instrumentTypes.map((i) => i.code);
+      expect(new Set(codes).size).toBe(codes.length);
       for (const t of pack.defaults.instrumentTemplates) {
-        expect(kinds).toContain(t.kind);
+        expect(codes).toContain(t.code);
       }
     });
 
@@ -161,9 +161,10 @@ export function runPackContract(pack: JurisdictionPack) {
       }
     });
 
-    test("report definitions are unique", () => {
-      const ids = pack.reports.map((r) => JSON.stringify(r));
+    test("report ids are unique and prefixed with the pack code", () => {
+      const ids = pack.reports.map((r) => r.id);
       expect(new Set(ids).size).toBe(ids.length);
+      for (const id of ids) expect(id.startsWith(`${pack.code.toLowerCase()}.`)).toBe(true);
     });
   });
 }

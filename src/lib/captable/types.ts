@@ -4,7 +4,7 @@
  *
  * Conventions:
  *  - Share counts are `bigint`.
- *  - Money, prices and rates are `Decimal` (decimal.js). Rates are fractions
+ *  - Money, prices and rates are `Decimal` (from ./decimal). Rates are fractions
  *    (20% discount = 0.2; 8% interest = 0.08).
  *  - Every money value travels with an ISO-4217 `currency`.
  *
@@ -164,48 +164,34 @@ export interface BuildCapTableOptions {
 // Instruments & conversion
 // ---------------------------------------------------------------------------
 
+/** Conversion formulas implemented by the engine. */
+export const CONVERSION_METHODS = [
+  "POST_MONEY_SAFE",
+  "PRE_MONEY_SAFE",
+  "MFN_SAFE",
+  "CONVERTIBLE_NOTE",
+] as const;
+export type ConversionMethod = (typeof CONVERSION_METHODS)[number];
+
 /**
- * Instrument kinds a company can enable (CompanySettings.instrumentTemplates
- * `kind`). Each maps onto one conversion method (see `conversionMethodFor`).
+ * Well-known instrument template codes (CompanySettings.instrumentTemplates
+ * `code`). Packs may define more; each template declares its `method`.
  */
-export const INSTRUMENT_KINDS = [
-  "SAFE_POST_MONEY",
-  "SAFE_PRE_MONEY",
-  "SAFE_MFN",
+export const INSTRUMENT_TEMPLATE_CODES = [
+  "POST_MONEY_SAFE",
+  "PRE_MONEY_SAFE",
   "CONVERTIBLE_NOTE",
   "KISS",
-  "BR_MUTUO",
+  "BR_MUTUO_CONVERSIVEL",
   "BR_INVESTIMENTO_ANJO",
 ] as const;
-export type InstrumentKind = (typeof INSTRUMENT_KINDS)[number];
-
-/** Conversion formulas implemented by the engine. */
-export type ConversionMethod =
-  | "POST_MONEY_SAFE"
-  | "PRE_MONEY_SAFE"
-  | "MFN_SAFE"
-  | "CONVERTIBLE_NOTE";
-
-const CONVERSION_METHOD_BY_KIND: Record<InstrumentKind, ConversionMethod> = {
-  SAFE_POST_MONEY: "POST_MONEY_SAFE",
-  SAFE_PRE_MONEY: "PRE_MONEY_SAFE",
-  SAFE_MFN: "MFN_SAFE",
-  // Debt-like instruments: cap measured on pre-money capitalization,
-  // principal + accrued interest converts.
-  CONVERTIBLE_NOTE: "CONVERTIBLE_NOTE",
-  KISS: "CONVERTIBLE_NOTE",
-  BR_MUTUO: "CONVERTIBLE_NOTE",
-  BR_INVESTIMENTO_ANJO: "CONVERTIBLE_NOTE",
-};
-
-export function conversionMethodFor(kind: InstrumentKind): ConversionMethod {
-  return CONVERSION_METHOD_BY_KIND[kind];
-}
+export type InstrumentTemplateCode = (typeof INSTRUMENT_TEMPLATE_CODES)[number];
 
 export interface ConvertibleInstrument {
   id: string;
   stakeholderId: string;
-  kind: InstrumentKind;
+  /** Conversion formula, from the instrument's template (`InstrumentTemplate.method`). */
+  method: ConversionMethod;
   principal: Decimal;
   currency: string;
   issueDate: Date;
@@ -310,8 +296,8 @@ export interface ProFormaRoundResult {
 // ---------------------------------------------------------------------------
 
 export interface VestingTemplate {
-  key: string;
-  label: string;
+  id: string;
+  name: string;
   /** Total vesting period in months (e.g. 48). */
   vestingMonths: number;
   /** Cliff in months (e.g. 12). 0 = no cliff. */
@@ -322,10 +308,13 @@ export interface VestingTemplate {
 }
 
 export interface InstrumentTemplate {
-  /** Stable key referenced by Safe/ConvertibleNote.instrumentTemplateKey. */
-  key: string;
-  kind: InstrumentKind;
-  label: string;
+  /** Template code, e.g. "POST_MONEY_SAFE", "BR_MUTUO_CONVERSIVEL". Referenced by Safe/ConvertibleNote.instrumentTemplateCode. */
+  code: string;
+  name: string;
+  /** Ledger security kind the instrument is recorded as. */
+  kind: SecurityKind;
+  /** Conversion formula used by the engine. */
+  method: ConversionMethod;
   enabled: boolean;
   /** Default terms pre-filled in forms (decimal strings; rates as fractions). */
   defaults?: {

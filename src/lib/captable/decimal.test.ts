@@ -14,9 +14,21 @@ describe("toDecimal", () => {
     expect(toDecimal(0.1).toString()).toBe("0.1");
   });
 
-  test("returns the same instance for decimal.js", () => {
+  test("returns the same instance for engine decimals", () => {
     const d = new Decimal("1.5");
     expect(toDecimal(d)).toBe(d);
+  });
+
+  test("re-wraps Prisma decimals so math uses engine precision", () => {
+    const p = new Prisma.Decimal("1");
+    const d = toDecimal(p);
+    expect(d).not.toBe(p);
+    expect(d.constructor).toBe(Decimal);
+    expect(d.div(3).toString()).toBe(`0.${"3".repeat(50)}`);
+  });
+
+  test("engine precision is 50 significant digits", () => {
+    expect(new Decimal(1).div(3).toString()).toBe(`0.${"3".repeat(50)}`);
   });
 
   test("null-safe variant", () => {
@@ -27,7 +39,7 @@ describe("toDecimal", () => {
 });
 
 describe("isDecimalLike", () => {
-  test("detects both decimal.js and Prisma copies", () => {
+  test("detects engine and Prisma decimals", () => {
     expect(isDecimalLike(new Decimal(1))).toBe(true);
     expect(isDecimalLike(new Prisma.Decimal(1))).toBe(true);
   });
@@ -40,7 +52,7 @@ describe("isDecimalLike", () => {
 });
 
 describe("superjson Decimal transport", () => {
-  test("Prisma.Decimal round-trips as decimal.js Decimal without loss", () => {
+  test("Prisma.Decimal round-trips as Decimal without loss", () => {
     const payload = {
       price: new Prisma.Decimal("1234567890.123456789012345678"),
       nested: [{ fx: new Decimal("5.4321") }],

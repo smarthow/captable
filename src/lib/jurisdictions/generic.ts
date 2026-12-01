@@ -9,8 +9,8 @@ import type { ComplianceEvent, JurisdictionPack } from "./types";
 export const GENERIC_JURISDICTION_CODE = "GENERIC";
 
 export const STANDARD_VESTING_TEMPLATE: VestingTemplate = {
-  key: "standard-48-12",
-  label: "4 years, 1-year cliff, monthly",
+  id: "standard-48-12",
+  name: "4 years, 1-year cliff, monthly",
   vestingMonths: 48,
   cliffMonths: 12,
   frequencyMonths: 1,
@@ -18,13 +18,13 @@ export const STANDARD_VESTING_TEMPLATE: VestingTemplate = {
 };
 
 export const CORE_INSTRUMENT_TEMPLATES: readonly InstrumentTemplate[] = [
-  { key: "safe-post-money", kind: "SAFE_POST_MONEY", label: "Post-money SAFE", enabled: true },
-  { key: "safe-pre-money", kind: "SAFE_PRE_MONEY", label: "Pre-money SAFE", enabled: false },
-  { key: "safe-mfn", kind: "SAFE_MFN", label: "MFN SAFE", enabled: false },
+  { code: "POST_MONEY_SAFE", name: "Post-money SAFE", kind: "SAFE", method: "POST_MONEY_SAFE", enabled: true },
+  { code: "PRE_MONEY_SAFE", name: "Pre-money SAFE", kind: "SAFE", method: "PRE_MONEY_SAFE", enabled: false },
   {
-    key: "convertible-note",
+    code: "CONVERTIBLE_NOTE",
+    name: "Convertible note",
     kind: "CONVERTIBLE_NOTE",
-    label: "Convertible note",
+    method: "CONVERTIBLE_NOTE",
     enabled: true,
     defaults: { interestMethod: "SIMPLE", termMonths: 24 },
   },
@@ -48,12 +48,11 @@ export const genericPack: JurisdictionPack = {
     { code: "PARTNERSHIP", label: "Partnership", equityUnit: "UNIT" },
     { code: "OTHER", label: "Other", equityUnit: "SHARE" },
   ],
-  instrumentTypes: [
-    { kind: "SAFE_POST_MONEY", label: "Post-money SAFE", securityKind: "SAFE" },
-    { kind: "SAFE_PRE_MONEY", label: "Pre-money SAFE", securityKind: "SAFE" },
-    { kind: "SAFE_MFN", label: "MFN SAFE", securityKind: "SAFE" },
-    { kind: "CONVERTIBLE_NOTE", label: "Convertible note", securityKind: "CONVERTIBLE_NOTE" },
-  ],
+  instrumentTypes: CORE_INSTRUMENT_TEMPLATES.map(({ code, name, kind }) => ({
+    code,
+    label: name,
+    kind,
+  })),
   valuationTypes: ["INDEPENDENT_APPRAISAL", "BOARD_DETERMINATION"],
   defaults: {
     functionalCurrency: "USD",

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import {
-  INSTRUMENT_KINDS,
+  CONVERSION_METHODS,
   type InstrumentTemplate,
+  SECURITY_KINDS,
   type VestingTemplate,
 } from "../captable/types";
 
@@ -25,8 +26,8 @@ const decimalString = z
   .regex(/^-?\d+(\.\d+)?$/, "Must be a decimal number");
 
 export const vestingTemplateSchema = z.object({
-  key: z.string().min(1),
-  label: z.string().min(1),
+  id: z.string().min(1),
+  name: z.string().min(1),
   vestingMonths: z.number().int().min(0),
   cliffMonths: z.number().int().min(0),
   frequencyMonths: z.number().int().min(1),
@@ -36,9 +37,10 @@ export const vestingTemplateSchema = z.object({
 }) satisfies z.ZodType<VestingTemplate>;
 
 export const instrumentTemplateSchema = z.object({
-  key: z.string().min(1),
-  kind: z.enum(INSTRUMENT_KINDS),
-  label: z.string().min(1),
+  code: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.enum(SECURITY_KINDS),
+  method: z.enum(CONVERSION_METHODS),
   enabled: z.boolean(),
   defaults: z
     .object({
@@ -52,18 +54,18 @@ export const instrumentTemplateSchema = z.object({
     .optional(),
 }) satisfies z.ZodType<InstrumentTemplate>;
 
-/** CompanySettings.instrumentTemplates JSON (keys must be unique). */
+/** CompanySettings.instrumentTemplates JSON (codes must be unique). */
 export const instrumentTemplatesSchema = z
   .array(instrumentTemplateSchema)
-  .refine((ts) => new Set(ts.map((t) => t.key)).size === ts.length, {
-    message: "Instrument template keys must be unique",
+  .refine((ts) => new Set(ts.map((t) => t.code)).size === ts.length, {
+    message: "Instrument template codes must be unique",
   });
 
-/** CompanySettings.vestingTemplates JSON (keys must be unique). */
+/** CompanySettings.vestingTemplates JSON (ids must be unique). */
 export const vestingTemplatesSchema = z
   .array(vestingTemplateSchema)
-  .refine((ts) => new Set(ts.map((t) => t.key)).size === ts.length, {
-    message: "Vesting template keys must be unique",
+  .refine((ts) => new Set(ts.map((t) => t.id)).size === ts.length, {
+    message: "Vesting template ids must be unique",
   });
 
 /** ISO-4217 currency code. */
