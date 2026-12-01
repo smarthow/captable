@@ -1,54 +1,163 @@
 name: CI
 
+# PR quality gate. Job `name:`s are status-check names. "Lint & typecheck" and
+# "Docker build" are REQUIRED by branch protection on main — never rename them.
+# The other names are stable too (candidates for required checks).
+
 on:
   pull_request:
+  push:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  SKIP_ENV_VALIDATION: "1"
+  HUSKY: "0"
+  # Dummy values: nothing in lint/typecheck/test/build talks to real services.
+  DATABASE_URL: postgresql://captable:password@localhost:5432/captable
+  NEXTAUTH_URL: http://localhost:3000
+  NEXTAUTH_SECRET: ci-dummy-secret
+  NEXT_PUBLIC_BASE_URL: http://localhost:3000
+  EMAIL_FROM: "CI <ci@example.com>"
+  UPLOAD_ENDPOINT: http://localhost:9002
+  UPLOAD_REGION: us-east-1
+  UPLOAD_BUCKET_PUBLIC: captable-public-bucket
+  UPLOAD_BUCKET_PRIVATE: captable-private-bucket
+
 jobs:
   checks:
+    # Required status check on main — keep this name.
     name: Lint & typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      SKIP_ENV_VALIDATION: "1"
-      HUSKY: "0"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9.1.2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20.11.0
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # Upstream main has ~100 pre-existing biome errors (upstream only linted staged files via
-      # lint-staged), so CI lints the files changed by the PR, like the pre-commit hook does.
-      - name: Lint changed files (biome, no auto-fix)
+      - uses: ./.github/actions/setup
+      # Upstream main has ~100 pre-existing biome errors (upstream only linted
+      # staged files via lint-staged), so CI lints the files changed by the PR /
+      # push, like the pre-commit hook does. No auto-fix.
+      - name: Biome (changed files)
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            BASE_SHA=HEAD~1
+          fi
           mapfile -t files < <(git diff --name-only --diff-filter=ACMR "$BASE_SHA"...HEAD -- 'src/**' | grep -E '\.(ts|tsx|js|jsx|cjs|mjs|json)$' || true)
           if [ ${#files[@]} -eq 0 ]; then echo "no source files changed"; exit 0; fi
           printf '%s\n' "${files[@]}"
-          pnpm exec biome check --no-errors-on-unmatched "${files[@]}"
-      # next-env.d.ts is gitignored (next build generates it); recreate it so asset imports type-check.
-      - name: Typecheck
+          pnpm exec biome ci --no-errors-on-unmatched "${files[@]}"
+      # next-env.d.ts is gitignored (next build generates it); recreate it so
+      # asset imports type-check.
+      - name: tsc
         run: |
           printf '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\n' > next-env.d.ts
           pnpm exec tsc --noEmit
 
+  test:
+    name: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Vitest
+        run: pnpm vitest run
+
+  prisma-validate:
+    name: prisma-validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: prisma validate
+        run: pnpm prisma validate
+      - name: prisma format --check
+        run: |
+          pnpm prisma format
+          git diff --exit-code -- prisma/ || {
+            echo "::error::prisma/schema.prisma is not formatted. Run 'pnpm prisma format'."
+            exit 1
+          }
+
   build:
+    name: next-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Cache Next.js build
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'public/**', 'next.config.js') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - name: next build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: pnpm build
+
+  migrations:
+    name: migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: captable
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: captable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U captable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://captable:password@localhost:5432/captable
+      SHADOW_DATABASE_URL: postgresql://captable:password@localhost:5432/captable_shadow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Create shadow database
+        run: PGPASSWORD=password psql -h localhost -U captable -d captable -c 'CREATE DATABASE captable_shadow;'
+      - name: prisma migrate deploy
+        run: pnpm prisma migrate deploy
+      - name: Drift check (migrations vs schema.prisma)
+        run: |
+          pnpm prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "$SHADOW_DATABASE_URL" \
+            --exit-code \
+          || {
+            echo "::error::prisma/schema.prisma has changes not captured by a migration (or vice versa). Run 'pnpm db:migrate' and commit the migration."
+            exit 1
+          }
+      - name: Drift check (deployed database vs schema.prisma)
+        run: |
+          pnpm prisma migrate diff \
+            --from-url "$DATABASE_URL" \
+            --to-schema-datamodel prisma/schema.prisma \
+            --exit-code
+
+  docker:
+    # Required status check on main — keep this name.
     name: Docker build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -58,10 +167,90 @@ jobs:
       - name: Build runner image (same Dockerfile as the VPS)
         uses: docker/build-push-action@v6
         with:
+          push: false
           context: .
           file: deploy/selfhost/Dockerfile.selfhost
           target: runner
-          push: false
           tags: captable-ci:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Placeholder for Playwright end-to-end tests (owned by W9). Always reports a
+  # status so it can be a stable required check; it is a no-op until
+  # playwright.config.ts exists at the repo root.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: captable
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: captable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U captable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect Playwright config
+        id: detect
+        run: |
+          if [ -f playwright.config.ts ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::playwright.config.ts not found — skipping e2e."
+          fi
+      - if: steps.detect.outputs.enabled == 'true'
+        uses: ./.github/actions/setup
+      - name: Install Playwright browsers
+        if: steps.detect.outputs.enabled == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Migrate database
+        if: steps.detect.outputs.enabled == 'true'
+        run: pnpm prisma migrate deploy
+      - name: Run Playwright
+        if: steps.detect.outputs.enabled == 'true'
+        run: pnpm exec playwright test
+      - name: Upload Playwright report
+        if: steps.detect.outputs.enabled == 'true' && failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  # Placeholder for MCP conformance + docs drift checks (owned by W11). Always
+  # reports a status; each step is a no-op until the matching package.json
+  # script ("mcp:conformance", "docs:drift") exists.
+  mcp-conformance:
+    name: mcp-conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect scripts
+        id: detect
+        run: |
+          has() { jq -e --arg s "$1" '.scripts[$s] // empty' package.json >/dev/null; }
+          mcp=false; docs=false
+          has mcp:conformance && mcp=true
+          has docs:drift && docs=true
+          echo "mcp=$mcp" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          [ "$mcp" = true ] || echo "::notice::No 'mcp:conformance' script — skipping."
+          [ "$docs" = true ] || echo "::notice::No 'docs:drift' script — skipping."
+      - if: steps.detect.outputs.mcp == 'true' || steps.detect.outputs.docs == 'true'
+        uses: ./.github/actions/setup
+      - name: MCP conformance
+        if: steps.detect.outputs.mcp == 'true'
+        run: pnpm run mcp:conformance
+      - name: Docs drift
+        if: steps.detect.outputs.docs == 'true'
+        run: pnpm run docs:drift
