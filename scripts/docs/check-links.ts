@@ -27,7 +27,9 @@ export function slug(heading: string): string {
 
 function anchors(file: string): Set<string> {
   const text = readFileSync(file, "utf8").replace(/```[\s\S]*?```/g, "");
-  return new Set([...text.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => slug(m[1] ?? "")));
+  return new Set(
+    [...text.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => slug(m[1] ?? "")),
+  );
 }
 
 export function checkLinks(): string[] {
@@ -43,7 +45,12 @@ export function checkLinks(): string[] {
         errors.push(`${relative(ROOT, file)}: broken link ${href}`);
         continue;
       }
-      if (hash && existsSync(target) && /\.mdx?$/.test(target) && !anchors(target).has(hash)) {
+      if (
+        hash &&
+        existsSync(target) &&
+        /\.mdx?$/.test(target) &&
+        !anchors(target).has(hash)
+      ) {
         errors.push(`${relative(ROOT, file)}: missing anchor ${href}`);
       }
     }

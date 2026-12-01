@@ -14,7 +14,8 @@ import { TOOLS } from "../../src/server/mcp/tools";
 import { fieldTable } from "./zod-to-markdown";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const HEADER = "{/* GENERATED FILE — do not edit. Run `pnpm docs:generate`. Source: src/server/mcp/tools, src/lib/oauth/scopes.ts */}\n\n";
+const HEADER =
+  "{/* GENERATED FILE — do not edit. Run `pnpm docs:generate`. Source: src/server/mcp/tools, src/lib/oauth/scopes.ts */}\n\n";
 
 export function renderTools(): string {
   const out: string[] = [
@@ -26,7 +27,13 @@ export function renderTools(): string {
     "| --- | --- | --- | --- | --- | --- |",
     ...TOOLS.map(
       (t) =>
-        `| [\`${t.name}\`](#${t.name.replace(/_/g, "_")}) | \`${t.scope}\` | \`${t.permission.subject}:${t.permission.action}\` | ${t.annotations.readOnlyHint ? "yes" : "no"} | ${t.annotations.destructiveHint ? "yes" : "no"} | ${t.annotations.idempotentHint ? "yes" : "no"} |`,
+        `| [\`${t.name}\`](#${t.name.replace(/_/g, "_")}) | \`${
+          t.scope
+        }\` | \`${t.permission.subject}:${t.permission.action}\` | ${
+          t.annotations.readOnlyHint ? "yes" : "no"
+        } | ${t.annotations.destructiveHint ? "yes" : "no"} | ${
+          t.annotations.idempotentHint ? "yes" : "no"
+        } |`,
     ),
     "",
   ];
@@ -46,7 +53,12 @@ export function renderTools(): string {
     if (t.examples.length) {
       out.push("### Examples\n");
       for (const ex of t.examples) {
-        out.push(`**${ex.title}**\n`, "```json", JSON.stringify({ name: t.name, arguments: ex.input }, null, 2), "```\n");
+        out.push(
+          `**${ex.title}**\n`,
+          "```json",
+          JSON.stringify({ name: t.name, arguments: ex.input }, null, 2),
+          "```\n",
+        );
       }
     }
     out.push(
@@ -56,9 +68,19 @@ export function renderTools(): string {
       "| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |",
       `| HTTP 403 \`insufficient_scope\` | The token lacks \`${t.scope}\`; reconnect and grant it. |`,
       `| \`isError\` \`forbidden: …\` | The user's role does not grant \`${t.permission.subject}:${t.permission.action}\`. |`,
-      ...(Object.keys(t.input.shape).length ? ["| JSON-RPC `-32602` | Arguments do not match the input schema. |"] : []),
-      ...(t.name.startsWith("get_") ? ["| `isError` `not_found: …` | The id does not exist **in the connected company**. |"] : []),
-      ...("cursor" in t.input.shape ? ["| `isError` `invalid_argument: Invalid cursor` | The cursor was not produced by this tool. |"] : []),
+      ...(Object.keys(t.input.shape).length
+        ? ["| JSON-RPC `-32602` | Arguments do not match the input schema. |"]
+        : []),
+      ...(t.name.startsWith("get_")
+        ? [
+            "| `isError` `not_found: …` | The id does not exist **in the connected company**. |",
+          ]
+        : []),
+      ...("cursor" in t.input.shape
+        ? [
+            "| `isError` `invalid_argument: Invalid cursor` | The cursor was not produced by this tool. |",
+          ]
+        : []),
       "",
     );
   }
@@ -74,8 +96,12 @@ export function renderScopes(): string {
     "| Scope | Access | Grants | Tools |",
     "| --- | --- | --- | --- |",
     ...OAUTH_SCOPES.map((s) => {
-      const tools = TOOLS.filter((t) => t.scope === s.name).map((t) => `[\`${t.name}\`](./tools.mdx#${t.name})`);
-      return `| \`${s.name}\` | ${s.access} | ${s.description} | ${tools.join(", ") || "_none yet_"} |`;
+      const tools = TOOLS.filter((t) => t.scope === s.name).map(
+        (t) => `[\`${t.name}\`](./tools.mdx#${t.name})`,
+      );
+      return `| \`${s.name}\` | ${s.access} | ${s.description} | ${
+        tools.join(", ") || "_none yet_"
+      } |`;
     }),
   ];
   return `${out.join("\n")}\n`;
@@ -100,7 +126,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     }
     if (current === next) continue;
     if (check) {
-      console.error(`✘ ${rel} is out of date. Run \`pnpm docs:generate\` and commit the result.`);
+      console.error(
+        `✘ ${rel} is out of date. Run \`pnpm docs:generate\` and commit the result.`,
+      );
       stale++;
     } else {
       writeFileSync(path, next);

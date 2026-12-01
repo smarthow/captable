@@ -13,7 +13,13 @@ export interface FieldRow {
   description: string;
 }
 
-function unwrap(schema: z.ZodTypeAny): { inner: z.ZodTypeAny; optional: boolean; nullable: boolean; defaultValue?: unknown; description?: string } {
+function unwrap(schema: z.ZodTypeAny): {
+  inner: z.ZodTypeAny;
+  optional: boolean;
+  nullable: boolean;
+  defaultValue?: unknown;
+  description?: string;
+} {
   let s = schema;
   let optional = false;
   let nullable = false;
@@ -36,7 +42,13 @@ function unwrap(schema: z.ZodTypeAny): { inner: z.ZodTypeAny; optional: boolean;
       break;
     }
   }
-  return { inner: s, optional, nullable, defaultValue, description: description ?? s.description };
+  return {
+    inner: s,
+    optional,
+    nullable,
+    defaultValue,
+    description: description ?? s.description,
+  };
 }
 
 export function typeName(schema: z.ZodTypeAny): string {
@@ -48,23 +60,41 @@ export function typeName(schema: z.ZodTypeAny): string {
   } else if (inner instanceof z.ZodNumber) {
     t = inner._def.checks.some((c) => c.kind === "int") ? "integer" : "number";
   } else if (inner instanceof z.ZodBoolean) t = "boolean";
-  else if (inner instanceof z.ZodEnum) t = (inner.options as string[]).map((o) => `\`"${o}"\``).join(" \\| ");
-  else if (inner instanceof z.ZodLiteral) t = `\`${JSON.stringify(inner.value)}\``;
-  else if (inner instanceof z.ZodArray) t = `array of ${typeName(inner.element)}`;
+  else if (inner instanceof z.ZodEnum)
+    t = (inner.options as string[]).map((o) => `\`"${o}"\``).join(" \\| ");
+  else if (inner instanceof z.ZodLiteral)
+    t = `\`${JSON.stringify(inner.value)}\``;
+  else if (inner instanceof z.ZodArray)
+    t = `array of ${typeName(inner.element)}`;
   else if (inner instanceof z.ZodObject) t = "object";
-  else throw new Error(`zod-to-markdown: unsupported schema ${inner.constructor.name}`);
+  else
+    throw new Error(
+      `zod-to-markdown: unsupported schema ${inner.constructor.name}`,
+    );
   return nullable ? `${t} \\| null` : t;
 }
 
 export function fieldRows(schema: z.AnyZodObject, prefix = ""): FieldRow[] {
   const rows: FieldRow[] = [];
-  for (const [key, value] of Object.entries(schema.shape as Record<string, z.ZodTypeAny>)) {
+  for (const [key, value] of Object.entries(
+    schema.shape as Record<string, z.ZodTypeAny>,
+  )) {
     const path = prefix ? `${prefix}.${key}` : key;
     const { inner, optional, defaultValue, description } = unwrap(value);
-    const desc = [description, defaultValue !== undefined ? `Default: \`${JSON.stringify(defaultValue)}\`.` : undefined]
+    const desc = [
+      description,
+      defaultValue !== undefined
+        ? `Default: \`${JSON.stringify(defaultValue)}\`.`
+        : undefined,
+    ]
       .filter(Boolean)
       .join(" ");
-    rows.push({ path, type: typeName(value), required: !optional, description: desc });
+    rows.push({
+      path,
+      type: typeName(value),
+      required: !optional,
+      description: desc,
+    });
     if (inner instanceof z.ZodObject) rows.push(...fieldRows(inner, path));
     if (inner instanceof z.ZodArray) {
       const el = unwrap(inner.element).inner;
@@ -74,14 +104,23 @@ export function fieldRows(schema: z.AnyZodObject, prefix = ""): FieldRow[] {
   return rows;
 }
 
-const esc = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ").replace(/[<>{}]/g, (c) => `\\${c}`);
+const esc = (s: string) =>
+  s
+    .replace(/\|/g, "\\|")
+    .replace(/\n/g, " ")
+    .replace(/[<>{}]/g, (c) => `\\${c}`);
 
 export function fieldTable(schema: z.AnyZodObject): string {
   const rows = fieldRows(schema);
   if (rows.length === 0) return "_No parameters._\n";
-  return [
+  return `${[
     "| Field | Type | Required | Description |",
     "| --- | --- | --- | --- |",
-    ...rows.map((r) => `| \`${r.path}\` | ${r.type} | ${r.required ? "yes" : "no"} | ${esc(r.description)} |`),
-  ].join("\n") + "\n";
+    ...rows.map(
+      (r) =>
+        `| \`${r.path}\` | ${r.type} | ${r.required ? "yes" : "no"} | ${esc(
+          r.description,
+        )} |`,
+    ),
+  ].join("\n")}\n`;
 }
