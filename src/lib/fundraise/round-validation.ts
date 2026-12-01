@@ -1,6 +1,6 @@
 import type {
   JurisdictionPack,
-  PackContext,
+  PackCompanyContext,
   ProposedTransaction,
   RoundDraft,
 } from "@/lib/jurisdictions/types";
@@ -61,7 +61,7 @@ export function collectRoundIssues({
   round,
 }: {
   pack: Pick<JurisdictionPack, "code" | "validate">;
-  context: PackContext;
+  context: PackCompanyContext;
   round: RoundDraft;
 }): PackWarningView[] {
   const issues = pack.validate({

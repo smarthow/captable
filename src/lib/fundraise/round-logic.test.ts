@@ -1,6 +1,9 @@
 import { Decimal } from "@/lib/captable/decimal";
 import type { ProFormaRoundResult } from "@/lib/captable/types";
-import type { PackContext, ValidationIssue } from "@/lib/jurisdictions/types";
+import type {
+  PackCompanyContext,
+  ValidationIssue,
+} from "@/lib/jurisdictions/types";
 import { describe, expect, it, vi } from "vitest";
 import { buildIssuancePlan } from "./issuance-plan";
 import {
@@ -31,14 +34,12 @@ const plan = buildIssuancePlan(
   "USD",
 );
 
-const context: PackContext = {
+const context: PackCompanyContext = {
   companyId: "co",
   asOf: closingDate,
-  settings: {
-    jurisdictionCode: "TEST",
-    entityType: "CORPORATION",
-    functionalCurrency: "USD",
-  },
+  jurisdictionCode: "TEST",
+  entityType: "CORPORATION",
+  functionalCurrency: "USD",
   poolReserved: 0n,
   shareClasses: [
     {
@@ -166,7 +167,7 @@ const cap: PreRoundCapitalization = {
     {
       id: "safe-1",
       stakeholderId: "angel",
-      kind: "SAFE_POST_MONEY",
+      method: "POST_MONEY_SAFE",
       principal: new Decimal("500000"),
       currency: "USD",
       issueDate: new Date("2026-01-01"),
