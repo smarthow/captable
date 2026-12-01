@@ -15,8 +15,8 @@ export const ZodAddOptionMutationSchema = z.object({
   exercisePrice: z.coerce.number().min(0),
   type: z.nativeEnum(OptionTypeEnum),
   status: z.nativeEnum(OptionStatusEnum),
-  cliffYears: z.coerce.number().min(0),
-  vestingYears: z.coerce.number().min(0),
+  cliffMonths: z.coerce.number().int().min(0),
+  vestingMonths: z.coerce.number().int().min(0),
   issueDate: z.string().date(),
   expirationDate: z.string().date(),
   vestingStartDate: z.string().date(),
@@ -57,8 +57,8 @@ export const ZodAddShareMutationSchema = z.object({
   debtCancelled: z.coerce.number().min(0),
   otherContributions: z.coerce.number().min(0),
   status: z.nativeEnum(SecuritiesStatusEnum),
-  cliffYears: z.coerce.number().min(0),
-  vestingYears: z.coerce.number().min(0),
+  cliffMonths: z.coerce.number().int().min(0),
+  vestingMonths: z.coerce.number().int().min(0),
   companyLegends: z.nativeEnum(ShareLegendsEnum).array(),
   issueDate: z.string().date(),
   rule144Date: z.string().date(),
@@ -82,4 +82,12 @@ export const ZodDeleteShareMutationSchema = z.object({
 
 export type TypeZodDeleteShareMutationSchema = z.infer<
   typeof ZodDeleteShareMutationSchema
+>;
+
+export const ZodUpdateShareMutationSchema = ZodAddShareMutationSchema.extend({
+  id: z.string().trim().min(1, "Share id is required"),
+});
+
+export type TypeZodUpdateShareMutationSchema = z.infer<
+  typeof ZodUpdateShareMutationSchema
 >;
