@@ -1,12 +1,12 @@
 import { db } from "@/server/db";
 import { handleMcpRequest } from "@/server/mcp/http";
-import { oauthConfig } from "@/server/oauth";
+import { getOAuthConfig } from "@/server/oauth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const handler = (req: Request) =>
-  handleMcpRequest({ db, config: oauthConfig }, req);
+  handleMcpRequest({ db, config: getOAuthConfig() }, req);
 
 export {
   handler as POST,
