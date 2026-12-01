@@ -38,7 +38,7 @@ DF=src/deploy/selfhost/Dockerfile.selfhost
 
 # 2. build (app keeps serving the old image meanwhile)
 BL="$LOG/build-$TAG.log"
-build() { docker build --progress=plain -f "$DF" --target "$1" -t "$2" src >>"$BL" 2>&1 || { tail -n 60 "$BL"; echo "build failed ($1)"; exit 5; }; }
+build() { docker build --progress=plain -f "$DF" --build-arg COMMIT_SHA="$SHA" --target "$1" -t "$2" src >>"$BL" 2>&1 || { tail -n 60 "$BL"; echo "build failed ($1)"; exit 5; }; }
 : >"$BL"; build deps captable-local:deps-$TAG; build runner captable-local:$TAG
 echo "built captable-local:$TAG"
 
@@ -47,7 +47,12 @@ PREV_DEPS=$(docker image inspect --format '{{.Id}}' captable-local:deps-current 
 
 health() {
   for i in $(seq 1 30); do
-    code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:3020/login || true)
+    # /api/health returns 200 only when the app is up AND the database answers (503 otherwise).
+    code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:3020/api/health || true)
+    # Images built before /api/health existed (e.g. a rollback target): fall back to the login page.
+    if [ "$code" = 404 ]; then
+      code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:3020/login || true)
+    fi
     case "$code" in 2??|3??) echo "health ok ($code)"; return 0;; esac
     sleep 3
   done

@@ -12,6 +12,8 @@ export const getSharesProcedure = withAuth.query(
         },
         select: {
           id: true,
+          stakeholderId: true,
+          shareClassId: true,
           certificateId: true,
           quantity: true,
           pricePerShare: true,
@@ -19,8 +21,8 @@ export const getSharesProcedure = withAuth.query(
           ipContribution: true,
           debtCancelled: true,
           otherContributions: true,
-          cliffYears: true,
-          vestingYears: true,
+          cliffMonths: true,
+          vestingMonths: true,
           companyLegends: true,
           status: true,
 
