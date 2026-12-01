@@ -26,20 +26,21 @@ const session = {
 };
 
 const makeDeps = (overrides: Partial<Deps> = {}) => {
-  const deps = {
+  const mocks = {
     authorizeRead: vi.fn<Parameters<Deps["authorizeRead"]>, Promise<void>>(
-      async () => {},
+      () => Promise.resolve(),
     ),
     loadView: vi.fn<Parameters<Deps["loadView"]>, Promise<CapTableViewModel>>(
-      async ({ asOf, mode }) => ({ ...fullyDilutedFixture, asOf, mode }),
+      ({ asOf, mode }) =>
+        Promise.resolve({ ...fullyDilutedFixture, asOf, mode }),
     ),
     auditExport: vi.fn<Parameters<Deps["auditExport"]>, Promise<void>>(
-      async () => {},
+      () => Promise.resolve(),
     ),
     today: vi.fn(() => "2026-12-01"),
-    ...overrides,
   };
-  return deps;
+  // Overrides in these tests are always vi.fn mocks too.
+  return { ...mocks, ...overrides } as typeof mocks;
 };
 
 const callerFor = (deps: Deps, withSession = true) =>
@@ -84,9 +85,9 @@ describe("captable router", () => {
 
   test("denied actors never reach the engine", async () => {
     deps = makeDeps({
-      authorizeRead: vi.fn(async () => {
-        throw new TRPCError({ code: "FORBIDDEN" });
-      }),
+      authorizeRead: vi.fn(() =>
+        Promise.reject(new TRPCError({ code: "FORBIDDEN" })),
+      ),
     });
 
     await expect(callerFor(deps).get({})).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -125,9 +126,7 @@ describe("captable router", () => {
 
   test("exportCsv fails (and does not return data) if auditing fails", async () => {
     deps = makeDeps({
-      auditExport: vi.fn(async () => {
-        throw new Error("audit down");
-      }),
+      auditExport: vi.fn(() => Promise.reject(new Error("audit down"))),
     });
 
     await expect(callerFor(deps).exportCsv({})).rejects.toThrow();

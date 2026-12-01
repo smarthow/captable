@@ -6,6 +6,13 @@ import {
 } from "./__fixtures__/captable-view";
 import { capTableCsvFilename, capTableToCsv, escapeCsvCell } from "./csv";
 
+/** First element of a fixture array; fails loudly instead of using `!`. */
+const firstOf = <T,>(items: readonly T[]): T => {
+  const [item] = items;
+  if (item === undefined) throw new Error("fixture is missing an element");
+  return item;
+};
+
 const rows = (csv: string) => csv.split("\r\n");
 
 describe("escapeCsvCell", () => {
@@ -103,13 +110,14 @@ describe("capTableToCsv", () => {
   });
 
   test("instruments that cannot convert export empty share cells", () => {
-    const [first, ...rest] = fullyDilutedFixture.convertibles.rows;
+    const [, ...rest] = fullyDilutedFixture.convertibles.rows;
+    const first = firstOf(fullyDilutedFixture.convertibles.rows);
     const csv = capTableToCsv({
       ...fullyDilutedFixture,
       convertibles: {
         ...fullyDilutedFixture.convertibles,
         rows: [
-          { ...first!, asConvertedShares: null, conversionPrice: null },
+          { ...first, asConvertedShares: null, conversionPrice: null },
           ...rest,
         ],
       },

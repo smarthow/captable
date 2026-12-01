@@ -13,6 +13,13 @@ import CapTableWarnings from "./captable-warnings";
 import ConvertiblesProFormaSection from "./convertibles-pro-forma";
 import ShareClassCapacity from "./share-class-capacity";
 
+/** First element of a fixture array; fails loudly instead of using `!`. */
+const firstOf = <T,>(items: readonly T[]): T => {
+  const [item] = items;
+  if (item === undefined) throw new Error("fixture is missing an element");
+  return item;
+};
+
 // Static-markup helpers: keeps component tests free of a DOM dependency.
 type Rendered = { html: string; textContent: string };
 
@@ -205,7 +212,7 @@ describe("ShareClassCapacity", () => {
       ...fullyDilutedFixture,
       shareClasses: [
         {
-          ...fullyDilutedFixture.shareClasses[0]!,
+          ...firstOf(fullyDilutedFixture.shareClasses),
           available: "0",
           usage: "over-limit",
         },
@@ -254,14 +261,15 @@ describe("ConvertiblesProFormaSection", () => {
   });
 
   test("shows a dash for instruments that cannot convert, and states when not in totals", () => {
-    const [first, ...rest] = fullyDilutedFixture.convertibles.rows;
+    const [, ...rest] = fullyDilutedFixture.convertibles.rows;
+    const first = firstOf(fullyDilutedFixture.convertibles.rows);
     const view: CapTableViewModel = {
       ...fullyDilutedFixture,
       convertibles: {
         ...fullyDilutedFixture.convertibles,
         includedInFullyDiluted: false,
         rows: [
-          { ...first!, asConvertedShares: null, conversionPrice: null, ownership: "0.05" },
+          { ...first, asConvertedShares: null, conversionPrice: null, ownership: "0.05" },
           ...rest,
         ],
       },

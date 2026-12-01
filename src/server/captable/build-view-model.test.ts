@@ -16,6 +16,13 @@ import {
   buildCapTableViewModel,
 } from "./build-view-model";
 
+/** First element of a fixture array; fails loudly instead of using `!`. */
+const firstOf = <T,>(items: readonly T[]): T => {
+  const [item] = items;
+  if (item === undefined) throw new Error("fixture is missing an element");
+  return item;
+};
+
 const D = (value: string | number) => new Decimal(value);
 
 const inputs = (overrides: Partial<CapTableInputs> = {}): CapTableInputs => ({
@@ -306,9 +313,9 @@ describe("buildCapTableViewModel", () => {
 
   test("without a cap or scenario, instruments are listed but not converted", () => {
     const engine = makeEngine();
-    const [safe] = inputs().instruments;
+    const safe = firstOf(inputs().instruments);
     const view = buildCapTableViewModel(
-      inputs({ instruments: [{ ...safe!, valuationCap: null }] }),
+      inputs({ instruments: [{ ...safe, valuationCap: null }] }),
       engine,
       genericPack,
     );
@@ -346,7 +353,7 @@ describe("buildCapTableViewModel", () => {
 
   test("authorized-share usage and warnings come from the engine + pack", () => {
     const tight = inputs({
-      shareClasses: [{ ...inputs().shareClasses[0]!, authorizedShares: 8_500_000n }],
+      shareClasses: [{ ...firstOf(inputs().shareClasses), authorizedShares: 8_500_000n }],
     });
     const over = buildCapTableViewModel(tight, makeEngine(), genericPack);
 

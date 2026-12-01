@@ -201,12 +201,17 @@ export const loadCapTableInputs = async ({
       shareClassId: plan.shareClassId,
       reserved: plan.initialSharesReserved,
       cancellationBehavior:
-        plan.defaultCancellatonBehavior === "RETIRE" ? "RETIRE" : "RETURN_TO_POOL",
+        plan.defaultCancellatonBehavior === "RETIRE"
+          ? ("RETIRE" as const)
+          : ("RETURN_TO_POOL" as const),
     })),
     shareClasses: shareClasses.map((shareClass) => ({
       id: shareClass.id,
       name: shareClass.name,
-      kind: shareClass.classType === "PREFERRED" ? "PREFERRED" : "COMMON",
+      kind:
+        shareClass.classType === "PREFERRED"
+          ? ("PREFERRED" as const)
+          : ("COMMON" as const),
       authorizedShares: shareClass.initialSharesAuthorized,
       parValue: toDecimal(shareClass.parValue),
     })),
