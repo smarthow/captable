@@ -42,8 +42,11 @@ jobs:
           if [ ${#files[@]} -eq 0 ]; then echo "no source files changed"; exit 0; fi
           printf '%s\n' "${files[@]}"
           pnpm exec biome check --no-errors-on-unmatched "${files[@]}"
+      # next-env.d.ts is gitignored (next build generates it); recreate it so asset imports type-check.
       - name: Typecheck
-        run: pnpm exec tsc --noEmit
+        run: |
+          printf '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\n' > next-env.d.ts
+          pnpm exec tsc --noEmit
 
   build:
     name: Docker build

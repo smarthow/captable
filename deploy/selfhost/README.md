@@ -4,6 +4,9 @@ Production runs on the Hostinger VPS (`/opt/captable`, compose project `captable
 https://captable.smarthow.com through the Cloudflare tunnel, behind Cloudflare Access.
 Secrets live only in `/opt/captable/.env` (mode 600) on the VPS — never in this repo.
 
+**The VPS is the only deploy target.** Upstream's Fly.io setup (`fly.toml`, Fly staging/release workflows) and
+Docker Hub release were removed from this fork. `docker/Dockerfile` + root `compose.yml` remain only for local dev.
+
 ## Flow
 
 | When | Workflow | What happens |
