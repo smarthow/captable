@@ -14,6 +14,8 @@ import {
   RiGroup2Line,
   RiLock2Fill,
   RiLock2Line,
+  RiLinksFill,
+  RiLinksLine,
   RiNotificationFill,
   RiNotificationLine,
   RiShieldUserFill,
@@ -78,6 +80,13 @@ const accountNav = [
     href: "/settings/developer",
     icon: RiTerminalBoxLine,
     activeIcon: RiTerminalBoxFill,
+  },
+
+  {
+    name: "Connected apps",
+    href: "/settings/connected-apps",
+    icon: RiLinksLine,
+    activeIcon: RiLinksFill,
   },
 
   {

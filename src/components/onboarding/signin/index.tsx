@@ -35,9 +35,14 @@ const loginSchema = z.object({
 
 interface LoginFormProps {
   isGoogleAuthEnabled: boolean;
+  /** Same-origin path to return to after login (already sanitized). */
+  callbackUrl?: string;
 }
 
-const SignInForm = ({ isGoogleAuthEnabled }: LoginFormProps) => {
+const SignInForm = ({
+  isGoogleAuthEnabled,
+  callbackUrl = "/onboarding",
+}: LoginFormProps) => {
   const router = useRouter();
   const [isPasskeyLoading, setIsPasskeyLoading] = useState<boolean>(false);
 
@@ -59,7 +64,7 @@ const SignInForm = ({ isGoogleAuthEnabled }: LoginFormProps) => {
     const result = await signIn("credentials", {
       email,
       password,
-      callbackUrl: "/onboarding",
+      callbackUrl,
     });
 
     if (result?.error) {
@@ -83,7 +88,7 @@ const SignInForm = ({ isGoogleAuthEnabled }: LoginFormProps) => {
 
         const result = await signIn("webauthn", {
           credential: JSON.stringify(credential),
-          callbackUrl: "/onboarding",
+          callbackUrl,
           redirect: false,
         });
 
@@ -105,7 +110,7 @@ const SignInForm = ({ isGoogleAuthEnabled }: LoginFormProps) => {
   };
 
   async function signInWithGoogle() {
-    await signIn("google", { callbackUrl: "/onboarding" });
+    await signIn("google", { callbackUrl });
   }
 
   return (
