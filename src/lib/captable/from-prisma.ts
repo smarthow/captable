@@ -17,8 +17,8 @@ export function ledgerEntryFromPrisma(row: SecurityTransaction): LedgerEntry {
     currency: row.currency,
     splitNumerator: row.splitNumerator,
     splitDenominator: row.splitDenominator,
-    stakeholderId: row.stakeholderId,
-    counterpartyStakeholderId: row.counterpartyStakeholderId,
+    fromStakeholderId: row.fromStakeholderId,
+    toStakeholderId: row.toStakeholderId,
     shareClassId: row.shareClassId,
     equityPlanId: row.equityPlanId,
     shareId: row.shareId,
@@ -27,6 +27,7 @@ export function ledgerEntryFromPrisma(row: SecurityTransaction): LedgerEntry {
     convertibleNoteId: row.convertibleNoteId,
     investmentId: row.investmentId,
     fundingRoundId: row.fundingRoundId,
+    certificateNumber: row.certificateNumber,
     reversalOfId: row.reversalOfId,
     parentTransactionId: row.parentTransactionId,
   };

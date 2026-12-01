@@ -1,14 +1,16 @@
 /**
  * Types for the pure cap table engine. No I/O, no Prisma, no React: inputs are
- * plain values mapped from the DB by the server layer (see `fromPrisma.ts`).
+ * plain values mapped from the DB by the server layer (see `from-prisma.ts`).
  *
  * Conventions:
  *  - Share counts are `bigint`.
  *  - Money, prices and rates are `Decimal` (decimal.js). Rates are fractions
  *    (20% discount = 0.2; 8% interest = 0.08).
  *  - Every money value travels with an ISO-4217 `currency`.
+ *
+ * See CONTRACT.md for the full list of exports.
  */
-import type { Decimal } from "decimal.js";
+import type { Decimal } from "./decimal";
 
 export const SECURITY_TRANSACTION_TYPES = [
   "ISSUANCE",
@@ -32,9 +34,18 @@ export const SECURITY_KINDS = [
 ] as const;
 export type SecurityKind = (typeof SECURITY_KINDS)[number];
 
-export type SecurityTransactionStatus = "DRAFT" | "PENDING_APPROVAL" | "POSTED";
+export const SECURITY_TRANSACTION_STATUSES = [
+  "DRAFT",
+  "PENDING_APPROVAL",
+  "POSTED",
+] as const;
+export type SecurityTransactionStatus =
+  (typeof SECURITY_TRANSACTION_STATUSES)[number];
 
-/** One ledger row, mirroring prisma `SecurityTransaction`. */
+/**
+ * One ledger row, mirroring prisma `SecurityTransaction` (fields the engine
+ * needs). `fromStakeholderId` is debited, `toStakeholderId` is credited.
+ */
 export interface LedgerEntry {
   id: string;
   sequence: bigint;
@@ -48,8 +59,8 @@ export interface LedgerEntry {
   currency: string;
   splitNumerator?: bigint | null;
   splitDenominator?: bigint | null;
-  stakeholderId?: string | null;
-  counterpartyStakeholderId?: string | null;
+  fromStakeholderId?: string | null;
+  toStakeholderId?: string | null;
   shareClassId?: string | null;
   equityPlanId?: string | null;
   shareId?: string | null;
@@ -58,6 +69,7 @@ export interface LedgerEntry {
   convertibleNoteId?: string | null;
   investmentId?: string | null;
   fundingRoundId?: string | null;
+  certificateNumber?: string | null;
   reversalOfId?: string | null;
   parentTransactionId?: string | null;
 }
@@ -66,7 +78,7 @@ export interface LedgerEntry {
 export interface Position {
   stakeholderId: string;
   kind: SecurityKind;
-  /** shareId / optionId / safeId / convertibleNoteId (or a synthetic key). */
+  /** shareId / optionId / safeId / convertibleNoteId, or a synthetic lot key. */
   securityId: string;
   shareClassId: string | null;
   equityPlanId: string | null;
@@ -82,6 +94,11 @@ export interface EquityPlanInput {
   shareClassId: string;
   /** Shares reserved by the board for the plan (initial + increases). */
   reserved: bigint;
+  /**
+   * What happens to cancelled/expired options. RETURN_TO_POOL (default) frees
+   * the shares for new grants; RETIRE removes them from the plan.
+   */
+  cancellationBehavior?: "RETURN_TO_POOL" | "RETIRE";
 }
 
 export interface PoolState {
@@ -92,7 +109,11 @@ export interface PoolState {
   granted: bigint;
   /** Shares already issued out of the plan (exercised). */
   exercised: bigint;
-  /** reserved - granted - exercised + returned. */
+  /** Cancelled options removed from the plan (RETIRE behavior). */
+  retired: bigint;
+  /** Shares returned via RETURN_TO_POOL entries (e.g. repurchased unvested). */
+  returned: bigint;
+  /** reserved - granted - exercised - retired + returned. */
   available: bigint;
 }
 
@@ -112,8 +133,9 @@ export interface CapTableRow {
   warrants: bigint;
   /** Convertibles as-converted (FD view only, 0 otherwise). */
   convertiblesAsConverted: bigint;
+  /** Shares counted in this view. */
   total: bigint;
-  /** Fraction of the view's total; rows sum to exactly 1. */
+  /** Fraction of the view's total; rows (+ pool in FD) sum to exactly 1. */
   ownership: Decimal;
 }
 
@@ -142,54 +164,70 @@ export interface BuildCapTableOptions {
 // Instruments & conversion
 // ---------------------------------------------------------------------------
 
-/** Built-in conversion methods. Packs may add instrument templates mapped onto these. */
-export const CONVERSION_METHODS = [
-  "POST_MONEY_SAFE",
-  "PRE_MONEY_SAFE",
+/**
+ * Instrument kinds a company can enable (CompanySettings.instrumentTemplates
+ * `kind`). Each maps onto one conversion method (see `conversionMethodFor`).
+ */
+export const INSTRUMENT_KINDS = [
+  "SAFE_POST_MONEY",
+  "SAFE_PRE_MONEY",
+  "SAFE_MFN",
   "CONVERTIBLE_NOTE",
-  "MFN_SAFE",
+  "KISS",
+  "BR_MUTUO",
+  "BR_INVESTIMENTO_ANJO",
 ] as const;
-export type ConversionMethod = (typeof CONVERSION_METHODS)[number];
+export type InstrumentKind = (typeof INSTRUMENT_KINDS)[number];
 
-export type InterestMethod = "SIMPLE" | "COMPOUND";
-export type InterestCompounding =
-  | "DAILY"
-  | "MONTHLY"
-  | "SEMI_ANNUALLY"
-  | "ANNUALLY"
-  | "CONTINUOUSLY";
+/** Conversion formulas implemented by the engine. */
+export type ConversionMethod =
+  | "POST_MONEY_SAFE"
+  | "PRE_MONEY_SAFE"
+  | "MFN_SAFE"
+  | "CONVERTIBLE_NOTE";
 
-export interface InterestTerms {
-  /** Annual rate as a fraction. */
-  rate: Decimal;
-  method: InterestMethod;
-  /** Compounding frequency (COMPOUND only). Defaults to ANNUALLY. */
-  compounding?: InterestCompounding;
+const CONVERSION_METHOD_BY_KIND: Record<InstrumentKind, ConversionMethod> = {
+  SAFE_POST_MONEY: "POST_MONEY_SAFE",
+  SAFE_PRE_MONEY: "PRE_MONEY_SAFE",
+  SAFE_MFN: "MFN_SAFE",
+  // Debt-like instruments: cap measured on pre-money capitalization,
+  // principal + accrued interest converts.
+  CONVERTIBLE_NOTE: "CONVERTIBLE_NOTE",
+  KISS: "CONVERTIBLE_NOTE",
+  BR_MUTUO: "CONVERTIBLE_NOTE",
+  BR_INVESTIMENTO_ANJO: "CONVERTIBLE_NOTE",
+};
+
+export function conversionMethodFor(kind: InstrumentKind): ConversionMethod {
+  return CONVERSION_METHOD_BY_KIND[kind];
 }
 
 export interface ConvertibleInstrument {
   id: string;
   stakeholderId: string;
-  method: ConversionMethod;
+  kind: InstrumentKind;
   principal: Decimal;
   currency: string;
   issueDate: Date;
   valuationCap?: Decimal | null;
   /** Discount as a fraction (0.2 = 20% off the round price). */
   discountRate?: Decimal | null;
-  interest?: InterestTerms | null;
+  /**
+   * Interest accrued up to the conversion date, computed by the caller
+   * (W6's `src/lib/captable/interest.ts`). Converts together with principal.
+   */
+  accruedInterest?: Decimal | null;
   maturityDate?: Date | null;
 }
 
 export interface ConversionContext {
-  /** Date of the equity financing (interest accrues until here). */
+  /** Date of the equity financing. */
   conversionDate: Date;
   /** Price per share paid by new money in the round (standard preferred). */
   roundPricePerShare: Decimal;
   /**
    * "Company Capitalization" used for the cap price, per the instrument's
-   * definition. For post-money SAFEs this includes all converting SAFEs and
-   * the pool; the pro-forma solver computes it — callers rarely set it.
+   * definition. The pro-forma solver computes it; callers rarely set it.
    */
   companyCapitalization: bigint;
   /** Other instruments, for MFN resolution (best terms among later instruments). */
@@ -222,9 +260,16 @@ export interface ProFormaRoundInput {
   currency: string;
   /** Pre-money valuation (the "headline" pre). */
   preMoneyValuation: Decimal;
+  /** New money by investor; newMoney = sum of amounts. */
   investments: readonly RoundInvestment[];
   /** Pre-round fully-diluted shares excluding convertibles and the unallocated pool. */
   existingSharesAndGrants: bigint;
+  /**
+   * Optional per-holder breakdown of `existingSharesAndGrants` (issued +
+   * options + warrants). When given, the result includes `postRoundTable`.
+   * Must sum to `existingSharesAndGrants`.
+   */
+  existingHoldings?: ReadonlyArray<{ stakeholderId: string; shares: bigint }>;
   /** Unallocated pool before the round. */
   existingAvailablePool: bigint;
   /**
@@ -234,8 +279,16 @@ export interface ProFormaRoundInput {
    */
   targetPoolPct?: Decimal | null;
   convertibles: readonly ConvertibleInstrument[];
-  /** Price rounding (decimal places, default 4, rounded down). */
+  /** Price rounding (decimal places). Default: ≥4 places and ≥4 significant digits, rounded down. */
   priceScale?: number;
+}
+
+export interface PostRoundTableRow {
+  /** Stakeholder id, or POOL_KEY for the unallocated pool. */
+  holderId: string;
+  shares: bigint;
+  /** Post-money FD ownership; rows sum to exactly 1. */
+  ownership: Decimal;
 }
 
 export interface ProFormaRoundResult {
@@ -247,6 +300,8 @@ export interface ProFormaRoundResult {
   newInvestorShares: Array<{ stakeholderId: string; shares: bigint; amount: Decimal }>;
   postMoneyFullyDilutedShares: bigint;
   postMoneyValuation: Decimal;
+  /** Present when `existingHoldings` was given. */
+  postRoundTable?: PostRoundTableRow[];
   assumptions: string[];
 }
 
@@ -255,8 +310,8 @@ export interface ProFormaRoundResult {
 // ---------------------------------------------------------------------------
 
 export interface VestingTemplate {
-  id: string;
-  name: string;
+  key: string;
+  label: string;
   /** Total vesting period in months (e.g. 48). */
   vestingMonths: number;
   /** Cliff in months (e.g. 12). 0 = no cliff. */
@@ -267,17 +322,18 @@ export interface VestingTemplate {
 }
 
 export interface InstrumentTemplate {
-  /** Template code, e.g. "POST_MONEY_SAFE", "BR_MUTUO_CONVERSIVEL". */
-  code: string;
-  name: string;
-  kind: SecurityKind;
-  method: ConversionMethod;
+  /** Stable key referenced by Safe/ConvertibleNote.instrumentTemplateKey. */
+  key: string;
+  kind: InstrumentKind;
+  label: string;
   enabled: boolean;
-  /** Default terms pre-filled in forms. */
+  /** Default terms pre-filled in forms (decimal strings; rates as fractions). */
   defaults?: {
+    valuationCap?: string;
     discountRate?: string;
     interestRate?: string;
-    interestMethod?: InterestMethod;
+    interestMethod?: "SIMPLE" | "COMPOUND";
     termMonths?: number;
+    proRata?: boolean;
   };
 }

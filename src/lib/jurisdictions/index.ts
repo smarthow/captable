@@ -10,7 +10,10 @@ import { GENERIC_JURISDICTION_CODE, genericPack } from "./generic";
 import type { JurisdictionCode, JurisdictionPack } from "./types";
 
 export * from "./types";
-export { validateTransactionStructure } from "./core-validation";
+export {
+  validateRoundStructure,
+  validateTransactionStructure,
+} from "./core-validation";
 export {
   CORE_INSTRUMENT_TEMPLATES,
   GENERIC_JURISDICTION_CODE,

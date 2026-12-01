@@ -275,6 +275,9 @@ model Member {
   dataRooms        DataRoomRecipient[]
   UpdateRecipient  UpdateRecipient[]
 
+  ledgerApproved SecurityTransaction[] @relation("LedgerApprovedBy")
+  ledgerCreated  SecurityTransaction[] @relation("LedgerCreatedBy")
+
   @@unique([companyId, userId])
   @@index([companyId])
   @@index([status])
@@ -342,8 +345,8 @@ model Stakeholder {
   updates          UpdateRecipient[]
   dataRooms        DataRoomRecipient[]
 
-  securityTransactions             SecurityTransaction[] @relation("LedgerHolder")
-  securityTransactionsCounterparty SecurityTransaction[] @relation("LedgerCounterparty")
+  securityTransactionsFrom SecurityTransaction[] @relation("LedgerFrom")
+  securityTransactionsTo   SecurityTransaction[] @relation("LedgerTo")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -397,6 +400,11 @@ model ShareClass {
   /// ISO-4217 currency of parValue / pricePerShare.
   currency                String          @default("USD") @db.Char(3)
   seniority               Int
+
+  /// Certificate numbering: "<certificatePrefix ?? prefix>-<n>". Increment
+  /// nextCertificateNumber atomically inside the issuing DB transaction.
+  certificatePrefix     String?
+  nextCertificateNumber Int     @default(1)
 
   // Conversion Rights
   conversionRights       ConversionRightsEnum @default(CONVERTS_TO_FUTURE_ROUND)
@@ -494,6 +502,9 @@ model Document {
   convertibleNoteId String?
   convertibleNote   ConvertibleNote? @relation(fields: [convertibleNoteId], references: [id], onDelete: SetNull)
 
+  fundingRoundId String?
+  fundingRound   FundingRound? @relation(fields: [fundingRoundId], references: [id], onDelete: SetNull)
+
   documentShares       DocumentShare[]
   dataRooms            DataRoomDocument[]
   securityTransactions SecurityTransaction[]
@@ -510,6 +521,7 @@ model Document {
   @@index([optionId])
   @@index([safeId])
   @@index([convertibleNoteId])
+  @@index([fundingRoundId])
 }
 
 model DataRoom {
@@ -871,35 +883,34 @@ model Investment {
 }
 
 enum FundingRoundStatusEnum {
-  SCENARIO // pro-forma model saved without issuing anything
-  PLANNED
-  OPEN
-  CLOSED
+  SCENARIO // saved pro-forma model; nothing issued
+  DRAFT // being prepared; nothing issued yet
+  CLOSED // closed; issuances posted to the ledger
   CANCELLED
 }
 
 model FundingRound {
   id        String                 @id @default(cuid())
   name      String // e.g. "Seed", "Series A"
-  /// Free-form round kind, e.g. "PRE_SEED", "SEED", "SERIES_A", "BRIDGE".
+  /// Free-form round kind, e.g. "PRE_SEED", "SEED", "SERIES", "BRIDGE", "OTHER".
   roundType String?
-  status    FundingRoundStatusEnum @default(PLANNED)
+  status    FundingRoundStatusEnum @default(DRAFT)
 
-  currency           String   @default("USD") @db.Char(3)
-  preMoneyValuation  Decimal? @db.Decimal(38, 18)
-  postMoneyValuation Decimal? @db.Decimal(38, 18)
-  targetAmount       Decimal? @db.Decimal(38, 18)
-  pricePerShare      Decimal? @db.Decimal(38, 18)
+  currency          String   @default("USD") @db.Char(3)
+  preMoneyValuation Decimal? @db.Decimal(38, 18)
+  /// Total new money raised in the round (excludes converting instruments).
+  newMoney          Decimal? @db.Decimal(38, 18)
+  pricePerShare     Decimal? @db.Decimal(38, 18)
   /// Target post-money unallocated option pool, as a fraction in [0, 1].
-  optionPoolTargetPct Decimal? @db.Decimal(38, 18)
+  targetPoolPct     Decimal? @db.Decimal(38, 18)
 
-  openDate  DateTime?
-  closeDate DateTime?
-  notes     String?
+  closingDate       DateTime?
+  boardApprovalDate DateTime?
+  notes             String?
 
-  /// Inputs of the pro-forma model (engine ProFormaRoundInput) for scenarios.
-  /// [FundingRoundModel]
-  model Json?
+  /// Snapshot of the pro-forma modeler inputs and outputs (decimals/bigints as strings).
+  /// [FundingRoundScenario]
+  scenario Json?
 
   shareClassId String?
   shareClass   ShareClass? @relation(fields: [shareClassId], references: [id], onDelete: SetNull)
@@ -909,6 +920,7 @@ model FundingRound {
 
   investments          Investment[]
   securityTransactions SecurityTransaction[]
+  documents            Document[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -953,6 +965,8 @@ model Safe {
   currency     String            @default("USD") @db.Char(3)
   safeTemplate SafeTemplateEnum?
   safeId       String?
+  /// `key` of the CompanySettings.instrumentTemplates entry this SAFE was created from.
+  instrumentTemplateKey String?
 
   valuationCap    Decimal? @db.Decimal(38, 18)
   discountRate    Decimal? @db.Decimal(38, 18)
@@ -989,6 +1003,8 @@ enum ConvertibleStatusEnum {
   DRAFT
   ACTIVE
   PENDING
+  CONVERTED
+  REPAID
   EXPIRED
   CANCELLED
 }
@@ -1026,6 +1042,8 @@ model ConvertibleNote {
   capital  Decimal               @db.Decimal(38, 18) // Amount of money invested, in `currency`
   /// ISO-4217 currency of capital / conversionCap.
   currency String                @default("USD") @db.Char(3)
+  /// `key` of the CompanySettings.instrumentTemplates entry this note was created from.
+  instrumentTemplateKey String?
 
   conversionCap   Decimal? @db.Decimal(38, 18)
   discountRate    Decimal? @db.Decimal(38, 18)
@@ -1054,6 +1072,8 @@ model ConvertibleNote {
 
   issueDate         DateTime
   maturityDate      DateTime?
+  /// Date the note stopped accruing interest (conversion or repayment).
+  settledAt         DateTime?
   boardApprovalDate DateTime
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -1091,14 +1111,16 @@ enum SecurityTransactionStatusEnum {
 /// Append-only securities ledger. The cap table is a projection of POSTED rows
 /// as of a date (src/lib/captable). Corrections are made by posting a new row
 /// with `reversalOfId` pointing at the row being reversed — never by editing.
-/// A database trigger rejects UPDATE/DELETE of POSTED rows.
+/// A database trigger rejects UPDATE/DELETE of POSTED rows (annotation columns
+/// excepted). See src/lib/captable/CONTRACT.md.
 ///
-/// Quantity semantics (always non-negative; direction comes from `type`):
-///  - ISSUANCE: +quantity to `stakeholderId` (for SAFE/NOTE: `amount` is the principal, quantity 0).
-///  - TRANSFER: -quantity from `stakeholderId`, +quantity to `counterpartyStakeholderId`.
-///  - CANCELLATION / REPURCHASE: -quantity from `stakeholderId`.
-///  - EXERCISE: -quantity options; resulting shares are a separate ISSUANCE row linked via `parentTransactionId`.
-///  - CONVERSION: closes the convertible (`safeId`/`convertibleNoteId`); resulting shares are an ISSUANCE row linked via `parentTransactionId`.
+/// Direction comes from `type`; `quantity` is never negative.
+/// `fromStakeholderId` is the holder debited, `toStakeholderId` the holder credited:
+///  - ISSUANCE: to += quantity (for SAFE/CONVERTIBLE_NOTE: `amount` = principal, quantity 0).
+///  - TRANSFER: from -= quantity, to += quantity (convertibles move whole).
+///  - CANCELLATION / REPURCHASE: from -= quantity (convertibles close whole).
+///  - EXERCISE: from -= quantity options; resulting shares are a separate ISSUANCE row with parentTransactionId.
+///  - CONVERSION: closes the convertible of `from` (safeId / convertibleNoteId); resulting shares are an ISSUANCE row with parentTransactionId.
 ///  - SPLIT: multiplies positions in `shareClassId` by splitNumerator/splitDenominator.
 ///  - RETURN_TO_POOL: +quantity back to `equityPlanId`'s available pool.
 model SecurityTransaction {
@@ -1121,11 +1143,11 @@ model SecurityTransaction {
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
-  stakeholderId String?
-  stakeholder   Stakeholder? @relation("LedgerHolder", fields: [stakeholderId], references: [id], onDelete: Restrict)
+  fromStakeholderId String?
+  fromStakeholder   Stakeholder? @relation("LedgerFrom", fields: [fromStakeholderId], references: [id], onDelete: Restrict)
 
-  counterpartyStakeholderId String?
-  counterpartyStakeholder   Stakeholder? @relation("LedgerCounterparty", fields: [counterpartyStakeholderId], references: [id], onDelete: Restrict)
+  toStakeholderId String?
+  toStakeholder   Stakeholder? @relation("LedgerTo", fields: [toStakeholderId], references: [id], onDelete: Restrict)
 
   shareClassId String?
   shareClass   ShareClass? @relation(fields: [shareClassId], references: [id], onDelete: Restrict)
@@ -1151,6 +1173,11 @@ model SecurityTransaction {
   fundingRoundId String?
   fundingRound   FundingRound? @relation(fields: [fundingRoundId], references: [id], onDelete: Restrict)
 
+  /// Certificate issued by this row (e.g. "CS-12"); unique per company.
+  certificateNumber          String?
+  /// Certificate cancelled by this row (transfers, cancellations, repurchases).
+  cancelledCertificateNumber String?
+
   /// Row this one reverses (at most one reversal per row).
   reversalOfId String?              @unique
   reversalOf   SecurityTransaction? @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1165,11 +1192,11 @@ model SecurityTransaction {
   document   Document? @relation(fields: [documentId], references: [id], onDelete: Restrict)
 
   boardApprovalDate DateTime?
-  /// Member id of the approver, when approval is required.
+  approvalDate      DateTime?
   approvedById      String?
-  approvedAt        DateTime?
-  /// User id of the creator (human or OAuth/MCP-delegated user).
+  approvedBy        Member?   @relation("LedgerApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
   createdById       String?
+  createdBy         Member?   @relation("LedgerCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   notes             String?
   /// [SecurityTransactionMetadata]
   metadata          Json      @default("{}")
@@ -1177,10 +1204,12 @@ model SecurityTransaction {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([companyId, effectiveDate])
+  @@unique([companyId, certificateNumber])
+  @@index([companyId, effectiveDate, id])
   @@index([companyId, type])
-  @@index([stakeholderId])
-  @@index([counterpartyStakeholderId])
+  @@index([companyId, shareClassId])
+  @@index([fromStakeholderId])
+  @@index([toStakeholderId])
   @@index([shareClassId])
   @@index([equityPlanId])
   @@index([shareId])
@@ -1191,6 +1220,8 @@ model SecurityTransaction {
   @@index([fundingRoundId])
   @@index([parentTransactionId])
   @@index([documentId])
+  @@index([approvedById])
+  @@index([createdById])
 }
 
 /// Fair-market-value appraisal (409A in the US, equivalent elsewhere — the

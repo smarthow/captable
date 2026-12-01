@@ -3,7 +3,6 @@ import { PrismaClient } from "@prisma/client";
 import { env } from "@/env";
 import type {
   InstrumentTemplate,
-  ProFormaRoundInput,
   VestingTemplate,
 } from "@/lib/captable/types";
 import type { TTemplateFieldMetaType } from "@/trpc/routers/template-field-router/schema";
@@ -14,10 +13,11 @@ declare global {
     type TemplateFieldMeta = TTemplateFieldMetaType;
     type VestingTemplates = VestingTemplate[];
     type InstrumentTemplates = InstrumentTemplate[];
-    /** Serialized pro-forma inputs (decimals/bigints as strings). */
-    type FundingRoundModel = Record<string, unknown> & {
-      input?: Partial<Record<keyof ProFormaRoundInput, unknown>>;
-    };
+    /**
+     * Pro-forma modeler snapshot. Shape owned by W5 (fundraise); decimals and
+     * bigints must be stored as strings.
+     */
+    type FundingRoundScenario = Record<string, unknown>;
     type SecurityTransactionMetadata = Record<string, unknown>;
   }
 }

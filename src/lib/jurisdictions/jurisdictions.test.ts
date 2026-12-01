@@ -1,11 +1,15 @@
-import { Decimal } from "decimal.js";
 import { describe, expect, test } from "vitest";
-import { validateTransactionStructure } from "./core-validation";
+import { Decimal } from "../captable/decimal";
+import {
+  validateRoundStructure,
+  validateTransactionStructure,
+} from "./core-validation";
 import { genericPack } from "./generic";
 import { getPack, hasPack, listPacks, registerPack } from "./index";
 import {
   contractContext,
   runPackContract,
+  validRoundDraft,
   validShareIssuance,
 } from "./pack-contract";
 
@@ -43,10 +47,16 @@ describe("validateTransactionStructure", () => {
     ).toEqual(["core.negative_amount", "core.negative_price"]);
   });
 
-  test("zero quantity and missing stakeholder / class", () => {
+  test("zero quantity, missing receiver and class", () => {
     expect(
-      codes(validShareIssuance({ quantity: 0n, stakeholderId: null, shareClassId: null })),
-    ).toEqual(["core.zero_quantity", "core.missing_stakeholder", "core.missing_share_class"]);
+      codes(validShareIssuance({ quantity: 0n, toStakeholderId: null, shareClassId: null })),
+    ).toEqual(["core.zero_quantity", "core.missing_to_stakeholder", "core.missing_share_class"]);
+  });
+
+  test("debits require a from stakeholder", () => {
+    for (const type of ["CANCELLATION", "REPURCHASE", "EXERCISE"] as const) {
+      expect(codes(validShareIssuance({ type, toStakeholderId: null }))).toEqual(["core.missing_from_stakeholder"]);
+    }
   });
 
   test("option grant requires plan", () => {
@@ -55,47 +65,66 @@ describe("validateTransactionStructure", () => {
     ]);
   });
 
-  test("convertible issuance requires positive principal, zero quantity OK", () => {
+  test("convertible issuance requires positive principal; zero quantity OK", () => {
     expect(codes(validShareIssuance({ kind: "SAFE", quantity: 0n, amount: new Decimal(0) }))).toEqual([
       "core.missing_principal",
     ]);
     expect(codes(validShareIssuance({ kind: "CONVERTIBLE_NOTE", quantity: 0n, amount: new Decimal(100_000) }))).toEqual([]);
   });
 
-  test("conversion may have zero quantity on the closing row", () => {
-    expect(codes(validShareIssuance({ type: "CONVERSION", kind: "SAFE", quantity: 0n }))).toEqual([]);
+  test("convertible conversion must reference its source instrument", () => {
+    const conv = { type: "CONVERSION" as const, kind: "SAFE" as const, quantity: 0n, fromStakeholderId: "sh_1", toStakeholderId: null };
+    expect(codes(validShareIssuance(conv))).toEqual(["core.missing_source_instrument"]);
+    expect(codes(validShareIssuance({ ...conv, safeId: "safe_1" }))).toEqual([]);
   });
 
-  test("transfer requires a different counterparty", () => {
-    expect(codes(validShareIssuance({ type: "TRANSFER" }))).toEqual(["core.missing_counterparty"]);
-    expect(codes(validShareIssuance({ type: "TRANSFER", counterpartyStakeholderId: "sh_1" }))).toEqual([
-      "core.self_transfer",
-    ]);
-    expect(codes(validShareIssuance({ type: "TRANSFER", counterpartyStakeholderId: "sh_2" }))).toEqual([]);
+  test("transfer requires distinct from/to", () => {
+    expect(codes(validShareIssuance({ type: "TRANSFER" }))).toEqual(["core.missing_from_stakeholder"]);
+    expect(codes(validShareIssuance({ type: "TRANSFER", fromStakeholderId: "sh_1" }))).toEqual(["core.self_transfer"]);
+    expect(codes(validShareIssuance({ type: "TRANSFER", fromStakeholderId: "sh_2" }))).toEqual([]);
   });
 
   test("split requires class and positive ratio", () => {
-    expect(
-      codes(validShareIssuance({ type: "SPLIT", stakeholderId: null, shareClassId: null, quantity: 0n })),
-    ).toEqual(["core.missing_share_class", "core.invalid_split_ratio"]);
-    expect(
-      codes(validShareIssuance({ type: "SPLIT", stakeholderId: null, quantity: 0n, splitNumerator: 2n, splitDenominator: 0n })),
-    ).toEqual(["core.invalid_split_ratio"]);
-    expect(
-      codes(validShareIssuance({ type: "SPLIT", stakeholderId: null, quantity: 0n, splitNumerator: 2n, splitDenominator: 1n })),
-    ).toEqual([]);
+    const split = { type: "SPLIT" as const, toStakeholderId: null, quantity: 0n };
+    expect(codes(validShareIssuance({ ...split, shareClassId: null }))).toEqual([
+      "core.missing_share_class",
+      "core.invalid_split_ratio",
+    ]);
+    expect(codes(validShareIssuance({ ...split, splitNumerator: 2n, splitDenominator: 0n }))).toEqual([
+      "core.invalid_split_ratio",
+    ]);
+    expect(codes(validShareIssuance({ ...split, splitNumerator: 2n, splitDenominator: 1n }))).toEqual([]);
   });
 
   test("return to pool requires plan", () => {
-    expect(codes(validShareIssuance({ type: "RETURN_TO_POOL", stakeholderId: null }))).toEqual([
-      "core.missing_equity_plan",
+    const ret = { type: "RETURN_TO_POOL" as const, toStakeholderId: null };
+    expect(codes(validShareIssuance(ret))).toEqual(["core.missing_equity_plan"]);
+    expect(codes(validShareIssuance({ ...ret, equityPlanId: "plan_1" }))).toEqual([]);
+  });
+});
+
+describe("validateRoundStructure", () => {
+  const codes = (r: Parameters<typeof validateRoundStructure>[0]) => validateRoundStructure(r).map((i) => i.code);
+
+  test("valid draft", () => {
+    expect(codes(validRoundDraft())).toEqual([]);
+    expect(codes(validRoundDraft({ shareClassId: null, newShareClass: { name: "Series A", kind: "PREFERRED" } }))).toEqual([]);
+  });
+
+  test("invalid drafts", () => {
+    expect(
+      codes(validRoundDraft({ shareClassId: null, pricePerShare: new Decimal(0), issuances: [{ shareClassId: "x", quantity: -1n }] })),
+    ).toEqual(["core.invalid_price", "core.missing_share_class", "core.negative_quantity"]);
+    expect(codes(validRoundDraft({ shareClassId: null, newShareClass: { name: " ", kind: "PREFERRED" }, poolIncrease: -1n }))).toEqual([
+      "core.missing_share_class_name",
+      "core.negative_quantity",
     ]);
-    expect(codes(validShareIssuance({ type: "RETURN_TO_POOL", equityPlanId: "plan_1" }))).toEqual([]);
   });
 });
 
 describe("generic compliance events", () => {
   const valuation = (expiresAt: Date | null) => ({
+    id: "val_1",
     type: "INDEPENDENT_APPRAISAL",
     effectiveDate: new Date("2025-06-01T00:00:00Z"),
     expiresAt,
@@ -111,10 +140,10 @@ describe("generic compliance events", () => {
     expect(genericPack.complianceEvents(ctx)).toEqual([]);
   });
 
-  test("valuation expiring within 30 days: warning", () => {
+  test("valuation expiring within 30 days: warning with refs", () => {
     const ctx = contractContext({ latestValuation: valuation(new Date("2026-01-15T00:00:00Z")) });
     const [event] = genericPack.complianceEvents(ctx);
-    expect(event?.severity).toBe("warning");
+    expect(event).toMatchObject({ code: "core.valuation_expiry", severity: "warning", refs: ["val_1"] });
   });
 
   test("expired valuation: error", () => {

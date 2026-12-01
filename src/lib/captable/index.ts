@@ -8,12 +8,7 @@
  *
  * Contract landed in PR "contract"; implementations land in PR "engine".
  */
-import type { Decimal } from "decimal.js";
-import type {
-  AuthorizedSharesCheckInput,
-  JurisdictionPack,
-  ValidationIssue,
-} from "../jurisdictions/types";
+import type { Decimal } from "./decimal";
 import type {
   BuildCapTableOptions,
   CapTable,
@@ -21,7 +16,6 @@ import type {
   ConversionResult,
   ConvertibleInstrument,
   EquityPlanInput,
-  InterestTerms,
   LedgerEntry,
   PositionsSnapshot,
   ProFormaRoundInput,
@@ -29,6 +23,16 @@ import type {
 } from "./types";
 
 export * from "./types";
+export {
+  Decimal,
+  type DecimalLike,
+  isDecimalLike,
+  toDecimal,
+  toDecimalOrNull,
+} from "./decimal";
+
+/** Key used for the unallocated pool in ownership maps and post-round tables. */
+export const POOL_KEY = "__available_pool__";
 
 export class EngineNotImplementedError extends Error {
   constructor(fn: string) {
@@ -73,20 +77,11 @@ export function ownershipFractions(
   throw new EngineNotImplementedError("ownershipFractions");
 }
 
-/** Interest accrued on `principal` between two dates (ACT/365). */
-export function accruedInterest(
-  _principal: Decimal,
-  _terms: InterestTerms,
-  _from: Date,
-  _to: Date,
-): Decimal {
-  throw new EngineNotImplementedError("accruedInterest");
-}
-
 /**
- * Convert one instrument at an equity financing using its template's method
- * (post-money SAFE, pre-money SAFE, convertible note, MFN). The holder gets
- * the better (lower) of cap price and discount price.
+ * Convert one instrument at an equity financing using its kind's conversion
+ * method (post-money SAFE, pre-money SAFE, MFN, note-like). Converts
+ * principal + `accruedInterest` (supplied by the caller). The holder gets the
+ * lower of the cap price and the discount price; shares are rounded down.
  */
 export function convertInstrument(
   _instrument: ConvertibleInstrument,
@@ -106,13 +101,4 @@ export function modelPricedRound(
   throw new EngineNotImplementedError("modelPricedRound");
 }
 
-/**
- * Core authorized-shares check (issued + reserved + proposed <= authorized per
- * class), then delegated to the pack hook, which may adjust or add issues.
- */
-export function checkAuthorizedShares(
-  _input: AuthorizedSharesCheckInput,
-  _pack?: Pick<JurisdictionPack, "checkAuthorizedShares">,
-): ValidationIssue[] {
-  throw new EngineNotImplementedError("checkAuthorizedShares");
-}
+export { availableAuthorized, checkAuthorizedShares } from "./authorized";

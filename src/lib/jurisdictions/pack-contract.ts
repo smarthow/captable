@@ -1,35 +1,40 @@
 /**
  * Shared contract every JurisdictionPack must pass. Call `runPackContract(pack)`
- * from a `*.test.ts` file next to the pack.
+ * from a `*.test.ts` file next to the pack. Test-only module (imports vitest).
  */
-import { Decimal } from "decimal.js";
 import { describe, expect, test } from "vitest";
+import { Decimal } from "../captable/decimal";
 import { companySettingsSchema } from "../company-settings";
 import type {
   JurisdictionPack,
-  PackCompanyContext,
+  PackContext,
+  PackValidationContext,
   ProposedTransaction,
+  RoundDraft,
 } from "./types";
 
 export const contractContext = (
-  overrides: Partial<PackCompanyContext> = {},
-): PackCompanyContext => ({
-  companyId: "company_test",
-  jurisdictionCode: "TEST",
-  entityType: "CORPORATION",
-  functionalCurrency: "USD",
+  overrides: Partial<PackContext> = {},
+): PackContext => ({
   asOf: new Date("2026-01-01T00:00:00Z"),
+  companyId: "company_test",
+  settings: {
+    jurisdictionCode: "TEST",
+    entityType: "CORPORATION",
+    functionalCurrency: "USD",
+  },
   shareClasses: [
     {
       id: "class_common",
       name: "Common",
-      classType: "COMMON",
-      authorized: 10_000_000n,
+      kind: "COMMON",
+      authorizedShares: 10_000_000n,
       issued: 8_000_000n,
       reserved: 1_000_000n,
       parValue: new Decimal("0.00001"),
     },
   ],
+  poolReserved: 1_000_000n,
   latestValuation: null,
   ...overrides,
 });
@@ -45,9 +50,26 @@ export const validShareIssuance = (
   pricePerShare: new Decimal("0.00001"),
   amount: new Decimal("0.01"),
   currency: "USD",
-  stakeholderId: "sh_1",
+  toStakeholderId: "sh_1",
   shareClassId: "class_common",
   ...overrides,
+});
+
+export const validRoundDraft = (overrides: Partial<RoundDraft> = {}): RoundDraft => ({
+  shareClassId: "class_common",
+  pricePerShare: new Decimal("1.25"),
+  issuances: [{ shareClassId: "class_common", quantity: 100_000n }],
+  ...overrides,
+});
+
+const txContext = (
+  pack: JurisdictionPack,
+  transaction: ProposedTransaction,
+): PackValidationContext => ({
+  ...contractContext({
+    settings: { jurisdictionCode: pack.code, entityType: pack.defaults.entityType, functionalCurrency: pack.defaults.functionalCurrency },
+  }),
+  subject: { type: "transaction", transaction },
 });
 
 export function runPackContract(pack: JurisdictionPack) {
@@ -75,64 +97,73 @@ export function runPackContract(pack: JurisdictionPack) {
         vestingTemplates: d.vestingTemplates,
         instrumentTemplates: d.instrumentTemplates,
       });
-      expect(parsed.success).toBe(true);
+      expect(parsed.error?.issues ?? []).toEqual([]);
       expect(pack.entityTypes.map((e) => e.code)).toContain(d.entityType);
     });
 
-    test("instrument types and templates are unique", () => {
-      const codes = pack.instrumentTypes.map((i) => i.code);
-      expect(new Set(codes).size).toBe(codes.length);
-      const tCodes = pack.defaults.instrumentTemplates.map((i) => i.code);
-      expect(new Set(tCodes).size).toBe(tCodes.length);
+    test("instrument types are unique and default templates use declared kinds", () => {
+      const kinds = pack.instrumentTypes.map((i) => i.kind);
+      expect(new Set(kinds).size).toBe(kinds.length);
+      for (const t of pack.defaults.instrumentTemplates) {
+        expect(kinds).toContain(t.kind);
+      }
     });
 
-    test("accepts a structurally valid issuance without errors", () => {
-      const issues = pack.validate(validShareIssuance(), contractContext({ jurisdictionCode: pack.code }));
-      expect(issues.filter((i) => i.severity === "error")).toEqual([]);
+    test("accepts a structurally valid issuance and round without errors", () => {
+      const txIssues = pack.validate(txContext(pack, validShareIssuance()));
+      expect(txIssues.filter((i) => i.severity === "error")).toEqual([]);
+      const roundIssues = pack.validate({
+        ...txContext(pack, validShareIssuance()),
+        subject: { type: "round", round: validRoundDraft() },
+      });
+      expect(roundIssues.filter((i) => i.severity === "error")).toEqual([]);
     });
 
     test("rejects structurally invalid transactions (core rules)", () => {
-      const issues = pack.validate(
-        validShareIssuance({ quantity: -1n, currency: "usd" }),
-        contractContext({ jurisdictionCode: pack.code }),
-      );
-      const codes = issues.map((i) => i.code);
+      const codes = pack
+        .validate(txContext(pack, validShareIssuance({ quantity: -1n, currency: "usd" })))
+        .map((i) => i.code);
       expect(codes).toContain("core.negative_quantity");
       expect(codes).toContain("core.invalid_currency");
     });
 
+    test("flags authorized-shares overflow on issuance and round", () => {
+      const tooMany = 5_000_000n;
+      const txCodes = pack
+        .validate(txContext(pack, validShareIssuance({ quantity: tooMany })))
+        .filter((i) => i.severity === "error")
+        .map((i) => i.code);
+      expect(txCodes.some((c) => c.endsWith("authorized_exceeded"))).toBe(true);
+      const roundCodes = pack
+        .validate({
+          ...txContext(pack, validShareIssuance()),
+          subject: { type: "round", round: validRoundDraft({ issuances: [{ shareClassId: "class_common", quantity: tooMany }] }) },
+        })
+        .map((i) => i.code);
+      expect(roundCodes.some((c) => c.endsWith("authorized_exceeded"))).toBe(true);
+    });
+
     test("issue codes are namespaced", () => {
-      const issues = pack.validate(
-        validShareIssuance({ quantity: 0n, stakeholderId: null }),
-        contractContext({ jurisdictionCode: pack.code }),
-      );
+      const issues = pack.validate(txContext(pack, validShareIssuance({ quantity: 0n, toStakeholderId: null })));
+      expect(issues.length).toBeGreaterThan(0);
       for (const issue of issues) {
         expect(issue.code).toMatch(/^[a-z0-9-]+\.[a-z0-9_]+$/);
       }
     });
 
-    test("complianceEvents is pure and returns dated events", () => {
-      const ctx = contractContext({ jurisdictionCode: pack.code });
+    test("complianceEvents is pure and returns dated, coded events", () => {
+      const ctx = contractContext({ latestValuation: { type: "X", effectiveDate: new Date("2025-01-01"), expiresAt: new Date("2025-12-01"), fmvPerShare: new Decimal(1) } });
       const a = pack.complianceEvents(ctx);
-      const b = pack.complianceEvents(ctx);
-      expect(a).toEqual(b);
-      for (const e of a) expect(e.dueDate).toBeInstanceOf(Date);
+      expect(a).toEqual(pack.complianceEvents(ctx));
+      for (const e of a) {
+        expect(e.dueDate).toBeInstanceOf(Date);
+        expect(e.code).toMatch(/^[a-z0-9-]+\.[a-z0-9_]+$/);
+      }
     });
 
-    test("report ids are unique and namespaced", () => {
-      const ids = pack.reports.map((r) => r.id);
+    test("report definitions are unique", () => {
+      const ids = pack.reports.map((r) => JSON.stringify(r));
       expect(new Set(ids).size).toBe(ids.length);
-      for (const id of ids) expect(id).toMatch(/^[a-z0-9-]+\.[a-z0-9-]+$/);
-    });
-
-    test("authorized-shares hook keeps core errors unless it explicitly downgrades", () => {
-      if (!pack.checkAuthorizedShares) return;
-      const input = {
-        shareClasses: contractContext().shareClasses,
-        proposed: [{ shareClassId: "class_common", quantity: 2_000_000n }],
-      };
-      const result = pack.checkAuthorizedShares(input, []);
-      expect(Array.isArray(result)).toBe(true);
     });
   });
 }

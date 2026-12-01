@@ -2,13 +2,16 @@
  * Jurisdiction packs plug country/state-specific rules into the agnostic core.
  *
  * Packs are versioned code registered by `code` (e.g. "GENERIC", "US-DE",
- * "BR"), never runtime-loaded plugins. Every pack must pass the shared contract
- * suite in `contract.test-suite.ts`.
+ * "BR"), never runtime-loaded plugins. Every pack must pass the shared
+ * contract suite (`runPackContract` in `pack-contract.ts`).
  *
- * Packs never mutate anything: they validate, describe and suggest.
+ * Packs never mutate anything: they validate, describe and suggest. The UI
+ * renders whatever issues come back; it never re-implements pack rules.
  */
-import type { Decimal } from "decimal.js";
+import type { ReportDefinition } from "@/lib/reports/types";
+import type { Decimal } from "../captable/decimal";
 import type {
+  InstrumentKind,
   InstrumentTemplate,
   LedgerEntry,
   SecurityKind,
@@ -23,8 +26,10 @@ export interface ValidationIssue {
   /** Stable machine code, namespaced by pack, e.g. "core.authorized_exceeded", "us-de.preferred_requires_charter". */
   code: string;
   severity: ValidationSeverity;
+  /** English fallback message; UIs may localize from `code` + `params`. */
   message: string;
-  /** Optional pointer to the offending field/class. */
+  params?: Record<string, string | number | boolean>;
+  /** Optional pointer to the offending field. */
   field?: string;
   shareClassId?: string;
 }
@@ -38,28 +43,20 @@ export interface EntityTypeDef {
 }
 
 export interface InstrumentTypeDef {
-  /** Instrument template code, e.g. "POST_MONEY_SAFE", "CONVERTIBLE_NOTE", "BR_MUTUO_CONVERSIVEL". */
-  code: string;
+  kind: InstrumentKind;
   label: string;
-  kind: SecurityKind;
-}
-
-export interface ReportDef {
-  /** Stable id, e.g. "core.captable-summary", "us-de.franchise-tax". */
-  id: string;
-  label: string;
-  description?: string;
-  formats: ReadonlyArray<"pdf" | "csv" | "xlsx">;
+  securityKind: SecurityKind;
 }
 
 export interface ComplianceEvent {
-  id: string;
+  /** Stable code, e.g. "core.valuation_expiry", "us-de.83b_deadline". */
+  code: string;
   title: string;
   dueDate: Date;
   severity: ValidationSeverity;
   description?: string;
-  /** Related entity, e.g. a share id for an 83(b) deadline. */
-  relatedId?: string;
+  /** Related entity ids (share, option, valuation…). */
+  refs?: string[];
 }
 
 export interface DocumentTemplateDef {
@@ -72,31 +69,67 @@ export interface DocumentTemplateDef {
 export interface ShareClassState {
   id: string;
   name: string;
-  classType: "COMMON" | "PREFERRED";
-  authorized: bigint;
+  kind: "COMMON" | "PREFERRED";
+  authorizedShares: bigint;
   /** Outstanding issued shares (net of cancellations/repurchases). */
   issued: bigint;
-  /** Reserved for equity plans (granted + available pool). */
+  /** Reserved for equity plans in this class (granted + available pool). */
   reserved: bigint;
   parValue: Decimal;
 }
 
-/** Snapshot passed to pack hooks. Built by the server from the DB + engine. */
-export interface PackCompanyContext {
-  companyId: string;
-  jurisdictionCode: JurisdictionCode;
-  entityType: string;
-  functionalCurrency: string;
-  incorporationDate?: Date;
+/** Company snapshot passed to pack hooks. Built by the server from the DB + engine. */
+export interface PackContext {
   asOf: Date;
+  companyId: string;
+  settings: {
+    jurisdictionCode: JurisdictionCode;
+    entityType: string;
+    functionalCurrency: string;
+  };
+  incorporationDate?: Date | null;
   shareClasses: readonly ShareClassState[];
-  /** Latest valid FMV per share, if any (409A or equivalent). */
+  /** Total shares reserved across equity plans. */
+  poolReserved: bigint;
+  /** Convertibles as-converted (FD), when known. */
+  asConvertedOutstanding?: bigint;
+  /** Latest FMV appraisal (409A or equivalent), if any. */
   latestValuation?: {
+    id?: string;
     type: string;
     effectiveDate: Date;
     expiresAt?: Date | null;
     fmvPerShare: Decimal;
   } | null;
+  /**
+   * Charter facts the pack may check, e.g. { "class:<shareClassId>": true }
+   * when a class is authorized in the charter / articles. Keys are pack-defined.
+   */
+  charterFlags?: Readonly<Record<string, boolean>>;
+}
+
+/** A ledger entry being proposed (not yet posted). */
+export type ProposedTransaction = Omit<LedgerEntry, "id" | "sequence"> & {
+  id?: string;
+};
+
+/** A funding round being prepared (W5) — what the pack needs to validate it. */
+export interface RoundDraft {
+  /** Existing class used by the round, or null when a new class is proposed. */
+  shareClassId?: string | null;
+  newShareClass?: { name: string; kind: "COMMON" | "PREFERRED" } | null;
+  pricePerShare?: Decimal | null;
+  /** Shares to be issued per class (new money + conversions). */
+  issuances: ReadonlyArray<{ shareClassId: string; quantity: bigint }>;
+  poolIncrease?: bigint;
+}
+
+export type ValidationSubject =
+  | { type: "transaction"; transaction: ProposedTransaction }
+  | { type: "round"; round: RoundDraft };
+
+export interface PackValidationContext extends PackContext {
+  subject: ValidationSubject;
 }
 
 /** Proposed additional shares per class, for the authorized-shares hook. */
@@ -104,11 +137,6 @@ export interface AuthorizedSharesCheckInput {
   shareClasses: readonly ShareClassState[];
   proposed: ReadonlyArray<{ shareClassId: string; quantity: bigint }>;
 }
-
-/** A ledger entry being proposed (not yet posted). */
-export type ProposedTransaction = Omit<LedgerEntry, "id" | "sequence"> & {
-  id?: string;
-};
 
 export interface PackDefaults {
   functionalCurrency: string;
@@ -121,7 +149,7 @@ export interface PackDefaults {
 export interface JurisdictionPack {
   code: JurisdictionCode;
   label: string;
-  /** Pack version, bumped when rules change. */
+  /** Pack version (semver), bumped when rules change. */
   version: string;
   entityTypes: readonly EntityTypeDef[];
   instrumentTypes: readonly InstrumentTypeDef[];
@@ -130,20 +158,21 @@ export interface JurisdictionPack {
   /** Onboarding defaults when a company picks this pack. */
   defaults: PackDefaults;
 
-  /** Validate a proposed ledger transaction. Return [] when valid. */
-  validate(tx: ProposedTransaction, ctx: PackCompanyContext): ValidationIssue[];
+  /** Validate a proposed transaction or round. Return [] when valid. */
+  validate(ctx: PackValidationContext): ValidationIssue[];
 
   /**
    * Authorized-shares hook used by the engine's `checkAuthorizedShares`.
-   * Receives the core's computed overage issues and may adjust severity/codes
-   * or add pack-specific issues. Omit to keep the core result.
+   * Receives the core's computed issues and may adjust severity/codes or add
+   * pack-specific issues. Omit to keep the core result.
    */
   checkAuthorizedShares?(
     input: AuthorizedSharesCheckInput,
     coreIssues: readonly ValidationIssue[],
   ): ValidationIssue[];
 
-  reports: readonly ReportDef[];
-  complianceEvents(ctx: PackCompanyContext): ComplianceEvent[];
+  /** Pack-specific reports (W8 owns the ReportDefinition type and the runner). */
+  reports: readonly ReportDefinition[];
+  complianceEvents(ctx: PackContext): ComplianceEvent[];
   documentTemplates: readonly DocumentTemplateDef[];
 }
