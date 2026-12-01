@@ -1,22 +1,24 @@
 import { generatePublicId } from "@/common/id";
+import { applyOnboardingPreset } from "@/server/corporate-structure/service";
 import { createTRPCRouter, withAuth } from "@/trpc/api/trpc";
-import { ZodOnboardingMutationSchema } from "./schema";
+import { ZodOnboardCompanyMutationSchema } from "./schema";
 
 import { Audit } from "@/server/audit";
 
 // HERE: Reusing this same router for new company, onboarding and edit company.
 export const onboardingRouter = createTRPCRouter({
   onboard: withAuth
-    .input(ZodOnboardingMutationSchema)
+    .input(ZodOnboardCompanyMutationSchema)
     .mutation(async ({ ctx, input }) => {
       const { userAgent, requestIp } = ctx;
       try {
         const { publicId } = await ctx.db.$transaction(async (tx) => {
           const publicId = generatePublicId();
 
+          const { jurisdiction, ...rest } = input;
           const company = await tx.company.create({
             data: {
-              ...input.company,
+              ...rest.company,
               incorporationDate: new Date(input.company.incorporationDate),
               publicId,
             },
@@ -61,6 +63,18 @@ export const onboardingRouter = createTRPCRouter({
             },
             tx,
           );
+
+          if (jurisdiction) {
+            await applyOnboardingPreset(tx, company.id, jurisdiction, {
+              incorporationDate: company.incorporationDate,
+              actor: {
+                userId: user.id,
+                userName: user.name,
+                requestIp,
+                userAgent,
+              },
+            });
+          }
 
           await Audit.create(
             {

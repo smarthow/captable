@@ -1,3 +1,4 @@
+import { onboardingJurisdictionSchema } from "@/lib/corporate-structure";
 import { z } from "zod";
 
 export const ZodOnboardingUserMutationSchema = z.object({
@@ -60,6 +61,15 @@ export const ZodCompanyMutationSchema = z.object({
 export const ZodOnboardingMutationSchema = ZodOnboardingUserMutationSchema.and(
   ZodCompanyMutationSchema,
 );
+
+/** Onboarding only: optional jurisdiction preset (W12). */
+export const ZodOnboardCompanyMutationSchema = ZodOnboardingMutationSchema.and(
+  z.object({ jurisdiction: onboardingJurisdictionSchema.optional() }),
+);
+
+export type TypeZodOnboardCompanyMutationSchema = z.infer<
+  typeof ZodOnboardCompanyMutationSchema
+>;
 
 export type TypeZodCompanyMutationSchema = z.infer<
   typeof ZodCompanyMutationSchema
