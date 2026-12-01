@@ -160,7 +160,7 @@ describe("deleteStakeholderHandler", () => {
         code: "HAS_SECURITIES",
         holdings: expect.objectContaining({ [kind]: 1 }),
       });
-      expect(result.message).toContain(`Cannot delete Jane Doe`);
+      expect(result.message).toContain("Cannot delete Jane Doe");
       expect(result.message).toContain(description);
       expect(tx.stakeholder.delete).not.toHaveBeenCalled();
       expect(tx.dataRoomRecipient.deleteMany).not.toHaveBeenCalled();

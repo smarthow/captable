@@ -190,12 +190,10 @@ export const columns: ColumnDef<Stakeholder[number]>[] = [
   },
 ];
 
-type Stakeholder = StakeholderTableType["stakeholders"][number];
-
 const StakeholderActionsCell = ({
   stakeholder,
 }: {
-  stakeholder: Stakeholder;
+  stakeholder: Stakeholder[number];
 }) => {
   const router = useRouter();
   const deleteStakeholderMutation =
