@@ -9,8 +9,8 @@ import {
 import { toDecimal } from "@/lib/captable/decimal";
 import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
 import type {
+  ConversionMethod,
   ConvertibleInstrument,
-  InstrumentKind,
   InstrumentTemplate,
   PositionsSnapshot,
 } from "@/lib/captable/types";
@@ -19,7 +19,7 @@ import type { PreRoundCapitalization } from "@/lib/fundraise/pro-forma";
 import { getPack } from "@/lib/jurisdictions";
 import type {
   JurisdictionPack,
-  PackContext,
+  PackCompanyContext,
   ProposedTransaction,
 } from "@/lib/jurisdictions/types";
 import type { TPrismaOrTransaction } from "@/server/db";
@@ -102,8 +102,8 @@ export async function loadPackContext(
   companyId: string,
   settings: CompanyFundraiseSettings,
   asOf: Date,
-): Promise<PackContext> {
-  const [snapshot, classes, valuation] = await Promise.all([
+): Promise<PackCompanyContext> {
+  const [snapshot, classes, valuation, safes, notes] = await Promise.all([
     loadSnapshot(db, companyId, asOf),
     db.shareClass.findMany({
       where: { companyId },
@@ -118,6 +118,10 @@ export async function loadPackContext(
     db.valuation.findFirst({
       where: { companyId, effectiveDate: { lte: asOf } },
       orderBy: { effectiveDate: "desc" },
+    }),
+    db.safe.findMany({ where: { companyId, status: "ACTIVE" } }),
+    db.convertibleNote.findMany({
+      where: { companyId, status: "ACTIVE", settledAt: null },
     }),
   ]);
 
@@ -137,12 +141,34 @@ export async function loadPackContext(
   return {
     asOf,
     companyId,
-    settings: {
-      jurisdictionCode: settings.jurisdictionCode,
-      entityType: settings.entityType,
-      functionalCurrency: settings.functionalCurrency,
-    },
+    jurisdictionCode: settings.jurisdictionCode,
+    entityType: settings.entityType,
+    functionalCurrency: settings.functionalCurrency,
     poolReserved,
+    // Charter facts have no source in the schema yet: packs treat
+    // `undefined` as unknown (e.g. US-DE asks to confirm the A&R charter).
+    charter: undefined,
+    convertibles: [
+      ...safes.map((s) => ({
+        id: s.id,
+        stakeholderId: s.stakeholderId,
+        kind: "SAFE" as const,
+        templateCode: s.instrumentTemplateCode,
+        principal: toDecimal(s.capital),
+        currency: s.currency,
+        issueDate: s.issueDate,
+      })),
+      ...notes.map((n) => ({
+        id: n.id,
+        stakeholderId: n.stakeholderId,
+        kind: "CONVERTIBLE_NOTE" as const,
+        templateCode: n.instrumentTemplateCode,
+        principal: toDecimal(n.capital),
+        currency: n.currency,
+        issueDate: n.issueDate,
+        maturityDate: n.maturityDate,
+      })),
+    ],
     shareClasses: classes.map((c) => ({
       id: c.id,
       name: c.name,
@@ -164,19 +190,19 @@ export async function loadPackContext(
   };
 }
 
-function safeKind(
+function safeMethod(
   safe: { type: "PRE_MONEY" | "POST_MONEY"; mfn: boolean },
   template: InstrumentTemplate | undefined,
-): InstrumentKind {
-  if (template) return template.kind;
-  if (safe.mfn) return "SAFE_MFN";
-  return safe.type === "PRE_MONEY" ? "SAFE_PRE_MONEY" : "SAFE_POST_MONEY";
+): ConversionMethod {
+  if (template) return template.method;
+  if (safe.mfn) return "MFN_SAFE";
+  return safe.type === "PRE_MONEY" ? "PRE_MONEY_SAFE" : "POST_MONEY_SAFE";
 }
 
 /**
  * Outstanding SAFEs and convertible notes in the functional currency, mapped
- * to engine instruments. The kind comes from the company's instrument
- * template when set. Instruments in another currency are skipped and
+ * to engine instruments. The conversion method comes from the company's
+ * instrument template when set. Instruments in another currency are skipped and
  * reported as an assumption.
  */
 async function loadConvertibles(
@@ -185,7 +211,9 @@ async function loadConvertibles(
   settings: CompanyFundraiseSettings,
 ): Promise<{ instruments: ConvertibleInstrument[]; assumptions: string[] }> {
   const currency = settings.functionalCurrency;
-  const templates = new Map(settings.instrumentTemplates.map((t) => [t.key, t]));
+  const templates = new Map(
+    settings.instrumentTemplates.map((t) => [t.code, t]),
+  );
   const [safes, notes] = await Promise.all([
     db.safe.findMany({ where: { companyId, status: "ACTIVE" } }),
     db.convertibleNote.findMany({
@@ -205,9 +233,11 @@ async function loadConvertibles(
     instruments.push({
       id: s.id,
       stakeholderId: s.stakeholderId,
-      kind: safeKind(
+      method: safeMethod(
         s,
-        s.instrumentTemplateKey ? templates.get(s.instrumentTemplateKey) : undefined,
+        s.instrumentTemplateCode
+          ? templates.get(s.instrumentTemplateCode)
+          : undefined,
       ),
       principal: toDecimal(s.capital),
       currency: s.currency,
@@ -225,13 +255,13 @@ async function loadConvertibles(
     if (n.interestRate && !toDecimal(n.interestRate).isZero()) {
       notesWithInterest++;
     }
-    const template = n.instrumentTemplateKey
-      ? templates.get(n.instrumentTemplateKey)
+    const template = n.instrumentTemplateCode
+      ? templates.get(n.instrumentTemplateCode)
       : undefined;
     instruments.push({
       id: n.id,
       stakeholderId: n.stakeholderId,
-      kind: template?.kind ?? "CONVERTIBLE_NOTE",
+      method: template?.method ?? "CONVERTIBLE_NOTE",
       principal: toDecimal(n.capital),
       currency: n.currency,
       issueDate: n.issueDate,
