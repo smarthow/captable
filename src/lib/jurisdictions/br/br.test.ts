@@ -267,6 +267,22 @@ describe("brYearEndPositionReport", () => {
     expect(codes(r.warnings)).toEqual(["br.tax_residence_unknown"]);
   });
 
+  test("uses a stakeholder-level cost basis when classes have none", () => {
+    const r = brYearEndPositionReport({
+      year: 2026,
+      functionalCurrency: "BRL",
+      stakeholders: [
+        { id: "s1", name: "A", taxResidence: "BR", costBasis: D("1500.5") },
+      ],
+      holdings: [
+        { stakeholderId: "s1", className: "Quotas", quantity: 100n },
+        { stakeholderId: "s1", className: "PN", quantity: 50n },
+      ],
+    });
+    expect(r.rows[0]?.lines.map((l) => l.costBasis)).toEqual([null, null]);
+    expect(r.rows[0]?.totalCostBasis).toBe("1500.50");
+  });
+
   test("BRL functional currency needs no PTAX", () => {
     const r = brYearEndPositionReport({
       year: 2026,
