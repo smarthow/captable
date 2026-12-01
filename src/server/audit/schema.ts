@@ -49,6 +49,8 @@ export const AuditSchema = z.object({
     "safe.deleted",
 
     "captable.exported",
+    "transaction.created",
+    "transaction.reversed",
 
     "documentShare.created",
 
@@ -106,6 +108,7 @@ export const AuditSchema = z.object({
         "role",
         "template",
         "passkey",
+        "transaction",
       ]),
       id: z.string().optional().nullable(),
     }),
