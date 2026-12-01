@@ -121,6 +121,12 @@ export interface PositionsSnapshot {
   asOf: Date;
   positions: Position[];
   pools: PoolState[];
+  /**
+   * Cash paid for SHARE issuances per stakeholder as of the date (sum of
+   * ISSUANCE `amount`, in the ledger's functional currency). Transfers and
+   * repurchases do not change it.
+   */
+  investedByStakeholder: Record<string, Decimal>;
 }
 
 export type CapTableView = "OUTSTANDING" | "FULLY_DILUTED";
@@ -137,6 +143,8 @@ export interface CapTableRow {
   total: bigint;
   /** Fraction of the view's total; rows (+ pool in FD) sum to exactly 1. */
   ownership: Decimal;
+  /** Cash paid for share issuances (functional currency). */
+  invested: Decimal;
 }
 
 export interface CapTable {
@@ -148,6 +156,8 @@ export interface CapTable {
   /** Pool ownership fraction (FD view only, 0 otherwise). */
   availablePoolOwnership: Decimal;
   total: bigint;
+  /** Sum of `rows[].invested`. */
+  totalInvested: Decimal;
   /** Human-readable conversion assumptions, shown next to the FD view. */
   assumptions: string[];
 }
@@ -229,6 +239,8 @@ export interface ConversionResult {
   /** Which price won ("best of" for the holder). */
   priceBasis: "CAP" | "DISCOUNT" | "ROUND_PRICE";
   shares: bigint;
+  /** Post-money fully-diluted ownership (set by `modelPricedRound`). */
+  postMoneyOwnership?: Decimal;
   assumptions: string[];
 }
 

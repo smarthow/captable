@@ -86,6 +86,8 @@ export function buildCapTable(
         convertiblesAsConverted: 0n,
         total: 0n,
         ownership: new Decimal(0),
+        invested:
+          snapshot.investedByStakeholder[stakeholderId] ?? new Decimal(0),
       };
       rows.set(stakeholderId, row);
     }
@@ -109,7 +111,8 @@ export function buildCapTable(
   if (fd) {
     for (const c of options.conversions ?? []) {
       rowFor(c.stakeholderId).convertiblesAsConverted += c.shares;
-      for (const a of c.assumptions) if (!assumptions.includes(a)) assumptions.push(a);
+      for (const a of c.assumptions)
+        if (!assumptions.includes(a)) assumptions.push(a);
     }
   }
 
@@ -121,7 +124,10 @@ export function buildCapTable(
   }
 
   const availablePool = fd
-    ? snapshot.pools.reduce((s, p) => s + (p.available > 0n ? p.available : 0n), 0n)
+    ? snapshot.pools.reduce(
+        (s, p) => s + (p.available > 0n ? p.available : 0n),
+        0n,
+      )
     : 0n;
   if (fd && availablePool > 0n) {
     assumptions.push(`Includes ${availablePool} unallocated pool shares.`);
@@ -138,15 +144,31 @@ export function buildCapTable(
   const total = [...holdings.values()].reduce((s, q) => s + q, 0n);
   const outRows = [...rows.values()]
     .filter((r) => r.total > 0n || r.options > 0n || r.warrants > 0n)
-    .sort((a, b) => (a.total === b.total ? (a.stakeholderId < b.stakeholderId ? -1 : 1) : a.total > b.total ? -1 : 1));
+    .sort((a, b) =>
+      a.total === b.total
+        ? a.stakeholderId < b.stakeholderId
+          ? -1
+          : 1
+        : a.total > b.total
+          ? -1
+          : 1,
+    );
+
+  const totalInvested = outRows.reduce(
+    (s, r) => s.plus(r.invested),
+    new Decimal(0),
+  );
 
   return {
     view: options.view,
     asOf: snapshot.asOf,
     rows: outRows,
     availablePool,
-    availablePoolOwnership: fd ? (fractions.get(POOL_KEY) ?? new Decimal(0)) : new Decimal(0),
+    availablePoolOwnership: fd
+      ? fractions.get(POOL_KEY) ?? new Decimal(0)
+      : new Decimal(0),
     total,
+    totalInvested,
     assumptions,
   };
 }

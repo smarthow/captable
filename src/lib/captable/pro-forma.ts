@@ -1,4 +1,3 @@
-import DecimalJs from "decimal.js";
 import {
   conversionAmount,
   conversionPrice,
@@ -8,13 +7,12 @@ import {
 } from "./conversion";
 import { Decimal, ONE, ZERO, bigintToDecimal, toDecimal } from "./decimal";
 import { POOL_KEY, ownershipFractions } from "./ownership";
-import {
-  type ConvertibleInstrument,
-  type InstrumentKind,
-  type PostRoundTableRow,
-  type ProFormaRoundInput,
-  type ProFormaRoundResult,
-  conversionMethodFor,
+import type {
+  ConversionMethod,
+  ConvertibleInstrument,
+  PostRoundTableRow,
+  ProFormaRoundInput,
+  ProFormaRoundResult,
 } from "./types";
 
 const MAX_ITERATIONS = 500;
@@ -29,12 +27,11 @@ const TOLERANCE = new Decimal("1e-12");
  *    including the increase; excludes converting securities.
  */
 function capitalizationFor(
-  kind: InstrumentKind,
+  method: ConversionMethod,
   base: Decimal,
   conversions: Decimal,
   poolIncrease: Decimal,
 ): Decimal {
-  const method = conversionMethodFor(kind);
   return method === "POST_MONEY_SAFE" || method === "MFN_SAFE"
     ? base.plus(conversions)
     : base.plus(poolIncrease);
@@ -60,7 +57,9 @@ function defaultPriceScale(price: Decimal): number {
  * is solved by fixed-point iteration, then rounded: price down to
  * `priceScale` places, pool increase up, all share counts down.
  */
-export function modelPricedRound(input: ProFormaRoundInput): ProFormaRoundResult {
+export function modelPricedRound(
+  input: ProFormaRoundInput,
+): ProFormaRoundResult {
   const V = toDecimal(input.preMoneyValuation);
   if (V.lte(0)) throw new RangeError("preMoneyValuation must be positive");
   const investments = input.investments.map((i) => ({
@@ -107,7 +106,7 @@ export function modelPricedRound(input: ProFormaRoundInput): ProFormaRoundResult
   let converged = instruments.length === 0;
   for (let i = 0; i < MAX_ITERATIONS && !converged; i++) {
     const next = instruments.reduce((s, c, idx) => {
-      const cap = capitalizationFor(c.kind, base, sumC, state.poolIncrease);
+      const cap = capitalizationFor(c.method, base, sumC, state.poolIncrease);
       const { price } = conversionPrice(c, state.price, cap);
       return s.plus((amounts[idx] as Decimal).div(price));
     }, ZERO);
@@ -116,25 +115,34 @@ export function modelPricedRound(input: ProFormaRoundInput): ProFormaRoundResult
     state = solve(sumC);
   }
   if (!converged) {
-    throw new Error("pro-forma solver did not converge; check convertible terms");
+    throw new Error(
+      "pro-forma solver did not converge; check convertible terms",
+    );
   }
 
   const scale = input.priceScale ?? defaultPriceScale(state.price);
-  const pricePerShare = state.price.toDecimalPlaces(scale, DecimalJs.ROUND_DOWN);
+  const pricePerShare = state.price.toDecimalPlaces(scale, Decimal.ROUND_DOWN);
   if (pricePerShare.lte(0)) {
     throw new RangeError("price per share rounds to zero; increase priceScale");
   }
   const poolIncrease = BigInt(
-    state.poolIncrease.toDecimalPlaces(0, DecimalJs.ROUND_CEIL).toFixed(0),
+    state.poolIncrease.toDecimalPlaces(0, Decimal.ROUND_CEIL).toFixed(0),
   );
 
   const conversions = normalized.map((c, idx) => {
     const resolved = instruments[idx] as ConvertibleInstrument;
-    const cap = capitalizationFor(resolved.kind, base, sumC, state.poolIncrease);
+    const cap = capitalizationFor(
+      resolved.method,
+      base,
+      sumC,
+      state.poolIncrease,
+    );
     return convertInstrument(c, {
       conversionDate: input.roundDate,
       roundPricePerShare: pricePerShare,
-      companyCapitalization: BigInt(cap.toDecimalPlaces(0, DecimalJs.ROUND_HALF_UP).toFixed(0)),
+      companyCapitalization: BigInt(
+        cap.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
+      ),
       peers: normalized,
     });
   });
@@ -143,39 +151,65 @@ export function modelPricedRound(input: ProFormaRoundInput): ProFormaRoundResult
   const newInvestorShares = investments.map((i) => ({
     stakeholderId: i.stakeholderId,
     amount: i.amount,
-    shares: BigInt(i.amount.div(pricePerShare).toDecimalPlaces(0, DecimalJs.ROUND_FLOOR).toFixed(0)),
+    shares: BigInt(
+      i.amount
+        .div(pricePerShare)
+        .toDecimalPlaces(0, Decimal.ROUND_FLOOR)
+        .toFixed(0),
+    ),
   }));
   const newShares = newInvestorShares.reduce((s, i) => s + i.shares, 0n);
 
   const preMoneyFullyDilutedShares =
-    input.existingSharesAndGrants + input.existingAvailablePool + poolIncrease + conversionShares;
+    input.existingSharesAndGrants +
+    input.existingAvailablePool +
+    poolIncrease +
+    conversionShares;
   const postMoneyFullyDilutedShares = preMoneyFullyDilutedShares + newShares;
+  if (postMoneyFullyDilutedShares > 0n) {
+    const post = bigintToDecimal(postMoneyFullyDilutedShares);
+    for (const c of conversions) {
+      c.postMoneyOwnership = bigintToDecimal(c.shares)
+        .div(post)
+        .toDecimalPlaces(10);
+    }
+  }
 
   const assumptions = [
-    `Price = pre-money ${V.toFixed()} ${input.currency} / ${preMoneyFullyDilutedShares} pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to ${scale} decimals.`,
+    `Price = pre-money ${V.toFixed()} ${
+      input.currency
+    } / ${preMoneyFullyDilutedShares} pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to ${scale} decimals.`,
   ];
   if (t) {
     assumptions.push(
       poolIncrease > 0n
-        ? `Pool increased by ${poolIncrease} shares pre-money to reach ${t.mul(100).toFixed()}% of post-money (option pool shuffle).`
-        : `Existing pool already meets the ${t.mul(100).toFixed()}% target; no increase.`,
+        ? `Pool increased by ${poolIncrease} shares pre-money to reach ${t
+            .mul(100)
+            .toFixed()}% of post-money (option pool shuffle).`
+        : `Existing pool already meets the ${t
+            .mul(100)
+            .toFixed()}% target; no increase.`,
     );
   }
   for (const c of conversions) {
-    for (const a of c.assumptions) if (!assumptions.includes(a)) assumptions.push(a);
+    for (const a of c.assumptions)
+      if (!assumptions.includes(a)) assumptions.push(a);
   }
 
   let postRoundTable: PostRoundTableRow[] | undefined;
   if (input.existingHoldings) {
     const holdings = new Map<string, bigint>();
-    const add = (id: string, q: bigint) => holdings.set(id, (holdings.get(id) ?? 0n) + q);
+    const add = (id: string, q: bigint) =>
+      holdings.set(id, (holdings.get(id) ?? 0n) + q);
     let existing = 0n;
     for (const h of input.existingHoldings) {
       add(h.stakeholderId, h.shares);
       existing += h.shares;
     }
     if (existing !== input.existingSharesAndGrants) {
-      throw new RangeError("existingHoldings must sum to existingSharesAndGrants");
+      throw new RangeError(
+        "existingHoldings must sum to existingSharesAndGrants",
+      );
     }
     for (const c of conversions) add(c.stakeholderId, c.shares);
     for (const i of newInvestorShares) add(i.stakeholderId, i.shares);
@@ -196,7 +230,9 @@ export function modelPricedRound(input: ProFormaRoundInput): ProFormaRoundResult
     conversions,
     newInvestorShares,
     postMoneyFullyDilutedShares,
-    postMoneyValuation: pricePerShare.mul(postMoneyFullyDilutedShares.toString()),
+    postMoneyValuation: pricePerShare.mul(
+      postMoneyFullyDilutedShares.toString(),
+    ),
     ...(postRoundTable ? { postRoundTable } : {}),
     assumptions,
   };

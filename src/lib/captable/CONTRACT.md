@@ -4,8 +4,8 @@ Single source of truth for the schema, engine, jurisdiction packs and RBAC that
 other workers code against. **Do not create parallel versions** of anything
 listed here; ask W3 (via the orchestrator) for changes.
 
-Status: landed by PR "contract". Engine functions marked _(stub)_ throw
-`EngineNotImplementedError` until PR "engine" lands; signatures will not change.
+Status: contract (PR #19) + engine implementation (PR "engine"). All engine
+functions below are implemented.
 
 ## 1. Conventions
 
@@ -88,14 +88,15 @@ Pure: no I/O, no Prisma, no React. Map DB rows with
 effectiveEntries(ledger, asOf): LedgerEntry[]                                   // implemented: POSTED, ≤ asOf, reversals removed, replay order
 class LedgerIntegrityError extends Error { entryId }                            // implemented
 positionsAsOf(ledger: readonly LedgerEntry[], asOf: Date,
-  options?: { equityPlans?: readonly EquityPlanInput[] }): PositionsSnapshot      // (stub)
-buildCapTable(snapshot: PositionsSnapshot, options: BuildCapTableOptions): CapTable  // (stub) view: "OUTSTANDING" | "FULLY_DILUTED"
-ownershipFractions(holdings: ReadonlyMap<string, bigint>, scale?: number): Map<string, Decimal>  // (stub) sums to exactly 1
-convertInstrument(instrument: ConvertibleInstrument, context: ConversionContext): ConversionResult // (stub)
-modelPricedRound(input: ProFormaRoundInput): ProFormaRoundResult                // (stub)
+  options?: { equityPlans?: readonly EquityPlanInput[] }): PositionsSnapshot     
+buildCapTable(snapshot: PositionsSnapshot, options: BuildCapTableOptions): CapTable  // view: "OUTSTANDING" | "FULLY_DILUTED"
+ownershipFractions(holdings: ReadonlyMap<string, bigint>, scale?: number): Map<string, Decimal>  // sums to exactly 1
+convertInstrument(instrument: ConvertibleInstrument, context: ConversionContext): ConversionResult
+modelPricedRound(input: ProFormaRoundInput): ProFormaRoundResult               
 checkAuthorizedShares(input: AuthorizedSharesCheckInput,
   pack?: Pick<JurisdictionPack, "checkAuthorizedShares">): ValidationIssue[]    // implemented
 availableAuthorized(input): Map<string, bigint>                                 // implemented
+shareClassStatesAsOf(snapshot, classes: ShareClassInput[]): ShareClassState[]  // issued + reserved per class
 POOL_KEY = "__available_pool__"
 Decimal, toDecimal, toDecimalOrNull, isDecimalLike                              // implemented
 ```
@@ -108,6 +109,11 @@ Key types (see `types.ts`): `LedgerEntry`, `Position`, `PoolState`,
 `peers?`), `ConversionResult` (`shares: bigint`, `conversionPrice`,
 `priceBasis: CAP|DISCOUNT|ROUND_PRICE`, `conversionAmount`, `assumptions`),
 `ProFormaRoundInput`, `ProFormaRoundResult` (incl. `postRoundTable`).
+
+Additions in the engine PR (W4): `PositionsSnapshot.investedByStakeholder`
+(cash paid on SHARE issuances), `CapTableRow.invested`, `CapTable.totalInvested`
+(Decimal, functional currency), `ConversionResult.postMoneyOwnership?` (set by
+`modelPricedRound`).
 
 **Engine extensions owned by other workers** (added after the contract merges;
 W3 ships no stubs for them):

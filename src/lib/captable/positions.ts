@@ -1,4 +1,5 @@
 import { type Decimal, ZERO } from "./decimal";
+import { LedgerIntegrityError, effectiveEntries } from "./ledger";
 import type {
   EquityPlanInput,
   LedgerEntry,
@@ -7,17 +8,6 @@ import type {
   PositionsSnapshot,
   SecurityKind,
 } from "./types";
-
-/** The ledger cannot be replayed consistently (e.g. more shares debited than held). */
-export class LedgerIntegrityError extends Error {
-  constructor(
-    message: string,
-    public readonly entryId: string,
-  ) {
-    super(`${message} (ledger entry ${entryId})`);
-    this.name = "LedgerIntegrityError";
-  }
-}
 
 interface MutablePosition extends Omit<Position, "principal"> {
   principal: Decimal | null;
@@ -42,7 +32,9 @@ const isConvertible = (kind: SecurityKind) =>
 function securityIdOf(e: LedgerEntry): string | null {
   switch (e.kind) {
     case "SHARE":
-      return e.shareId ?? (e.investmentId ? `investment:${e.investmentId}` : null);
+      return (
+        e.shareId ?? (e.investmentId ? `investment:${e.investmentId}` : null)
+      );
     case "OPTION":
       return e.optionId ?? null;
     case "SAFE":
@@ -52,29 +44,6 @@ function securityIdOf(e: LedgerEntry): string | null {
     case "WARRANT":
       return null;
   }
-}
-
-/** Entries that are effective as of `asOf`, with reversed pairs removed, in replay order. */
-export function effectiveEntries(
-  ledger: readonly LedgerEntry[],
-  asOf: Date,
-): LedgerEntry[] {
-  const cutoff = asOf.getTime();
-  const effective = ledger.filter(
-    (e) => e.status === "POSTED" && e.effectiveDate.getTime() <= cutoff,
-  );
-  const ids = new Set(effective.map((e) => e.id));
-  const reversed = new Set<string>();
-  for (const e of effective) {
-    if (e.reversalOfId && ids.has(e.reversalOfId)) reversed.add(e.reversalOfId);
-  }
-  return effective
-    .filter((e) => !e.reversalOfId && !reversed.has(e.id))
-    .sort((a, b) => {
-      const d = a.effectiveDate.getTime() - b.effectiveDate.getTime();
-      if (d !== 0) return d;
-      return a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0;
-    });
 }
 
 /**
@@ -104,6 +73,7 @@ export function positionsAsOf(
     });
   }
 
+  const invested = new Map<string, Decimal>();
   let opened = 0;
   const keyOf = (holder: string, kind: SecurityKind, securityId: string) =>
     `${holder}\u0000${kind}\u0000${securityId}`;
@@ -125,7 +95,8 @@ export function positionsAsOf(
     const existing = positions.get(key);
     if (existing) {
       existing.quantity += quantity;
-      if (principal) existing.principal = (existing.principal ?? ZERO).plus(principal);
+      if (principal)
+        existing.principal = (existing.principal ?? ZERO).plus(principal);
       return;
     }
     positions.set(key, {
@@ -144,7 +115,8 @@ export function positionsAsOf(
   /** Debit `quantity` from a holder: from the named security if given, else FIFO within kind/class. */
   const debit = (e: LedgerEntry, holder: string, quantity: bigint) => {
     const securityId = securityIdOf(e);
-    const shareClassId = e.kind === "SHARE" || e.kind === "WARRANT" ? classOf(e) : null;
+    const shareClassId =
+      e.kind === "SHARE" || e.kind === "WARRANT" ? classOf(e) : null;
     const candidates = [...positions.values()]
       .filter(
         (p) =>
@@ -195,6 +167,9 @@ export function positionsAsOf(
           credit(e, holder, 0n, securityId, e.amount ?? ZERO);
         } else {
           credit(e, holder, e.quantity, securityId, null);
+          if (e.kind === "SHARE" && e.amount) {
+            invested.set(holder, (invested.get(holder) ?? ZERO).plus(e.amount));
+          }
           if (e.kind === "OPTION") {
             const pool = optionPool(e);
             if (pool) pool.granted += e.quantity;
@@ -208,9 +183,14 @@ export function positionsAsOf(
         const to = requireHolder(e, "toStakeholderId");
         if (isConvertible(e.kind)) {
           const securityId = securityIdOf(e);
-          const from = securityId ? positions.get(keyOf(holder, e.kind, securityId)) : undefined;
+          const from = securityId
+            ? positions.get(keyOf(holder, e.kind, securityId))
+            : undefined;
           if (!from || !from.principal) {
-            throw new LedgerIntegrityError(`TRANSFER of unknown ${e.kind}`, e.id);
+            throw new LedgerIntegrityError(
+              `TRANSFER of unknown ${e.kind}`,
+              e.id,
+            );
           }
           positions.delete(keyOf(holder, e.kind, from.securityId));
           credit(e, to, 0n, from.securityId, from.principal);
@@ -231,7 +211,10 @@ export function positionsAsOf(
           const securityId = securityIdOf(e);
           const key = securityId ? keyOf(holder, e.kind, securityId) : null;
           if (!key || !positions.has(key)) {
-            throw new LedgerIntegrityError(`${e.type} of unknown ${e.kind}`, e.id);
+            throw new LedgerIntegrityError(
+              `${e.type} of unknown ${e.kind}`,
+              e.id,
+            );
           }
           positions.delete(key);
           break;
@@ -241,7 +224,8 @@ export function positionsAsOf(
           const pool = optionPool(e);
           if (pool) {
             pool.granted -= e.quantity;
-            if (pool.cancellationBehavior === "RETIRE") pool.retired += e.quantity;
+            if (pool.cancellationBehavior === "RETIRE")
+              pool.retired += e.quantity;
           }
         }
         break;
@@ -261,7 +245,10 @@ export function positionsAsOf(
       case "RETURN_TO_POOL": {
         const pool = optionPool(e);
         if (!pool) {
-          throw new LedgerIntegrityError("RETURN_TO_POOL references an unknown equity plan", e.id);
+          throw new LedgerIntegrityError(
+            "RETURN_TO_POOL references an unknown equity plan",
+            e.id,
+          );
         }
         pool.returned += e.quantity;
         break;
@@ -271,7 +258,10 @@ export function positionsAsOf(
         const num = e.splitNumerator ?? 0n;
         const den = e.splitDenominator ?? 0n;
         if (!e.shareClassId || num <= 0n || den <= 0n) {
-          throw new LedgerIntegrityError("SPLIT requires a share class and a positive ratio", e.id);
+          throw new LedgerIntegrityError(
+            "SPLIT requires a share class and a positive ratio",
+            e.id,
+          );
         }
         // Fractional shares are rounded down per lot (cash in lieu is out of scope).
         const scale = (q: bigint) => (q * num) / den;
@@ -287,7 +277,10 @@ export function positionsAsOf(
             pool.retired = scale(pool.retired);
             pool.returned = scale(pool.returned);
             pool.granted = [...positions.values()]
-              .filter((p) => p.kind === "OPTION" && p.equityPlanId === pool.equityPlanId)
+              .filter(
+                (p) =>
+                  p.kind === "OPTION" && p.equityPlanId === pool.equityPlanId,
+              )
               .reduce((sum, p) => sum + p.quantity, 0n);
           }
         }
@@ -297,7 +290,7 @@ export function positionsAsOf(
   }
 
   const outPositions: Position[] = [...positions.values()]
-    .filter((p) => p.quantity > 0n || (p.principal !== null && p.principal.gt(0)))
+    .filter((p) => p.quantity > 0n || p.principal?.gt(0) === true)
     .sort((a, b) => a.openedAt - b.openedAt)
     .map(({ openedAt: _openedAt, ...p }) => p);
 
@@ -312,15 +305,22 @@ export function positionsAsOf(
     available: p.reserved - p.granted - p.exercised - p.retired + p.returned,
   }));
 
-  return { asOf, positions: outPositions, pools: outPools };
+  return {
+    asOf,
+    positions: outPositions,
+    pools: outPools,
+    investedByStakeholder: Object.fromEntries(invested),
+  };
 }
 
 /** Sum of principal still outstanding, per currency (convertibles only). */
-export function outstandingPrincipal(snapshot: PositionsSnapshot): Map<string, Decimal> {
+export function outstandingPrincipal(
+  snapshot: PositionsSnapshot,
+): Map<string, Decimal> {
   const out = new Map<string, Decimal>();
   for (const p of snapshot.positions) {
-    if (p.principal) out.set(p.currency, (out.get(p.currency) ?? ZERO).plus(p.principal));
+    if (p.principal)
+      out.set(p.currency, (out.get(p.currency) ?? ZERO).plus(p.principal));
   }
   return out;
 }
-

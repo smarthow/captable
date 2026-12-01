@@ -7,11 +7,10 @@ import {
   toDecimal,
   toDecimalOrNull,
 } from "./decimal";
-import {
-  type ConversionContext,
-  type ConversionResult,
-  type ConvertibleInstrument,
-  conversionMethodFor,
+import type {
+  ConversionContext,
+  ConversionResult,
+  ConvertibleInstrument,
 } from "./types";
 
 /** Re-wrap every decimal so foreign decimal.js copies (e.g. Prisma's) are safe to use. */
@@ -36,7 +35,7 @@ export function resolveMfnTerms(
   instrument: ConvertibleInstrument,
   peers: readonly ConvertibleInstrument[] = [],
 ): { instrument: ConvertibleInstrument; sourceIds: string[] } {
-  if (conversionMethodFor(instrument.kind) !== "MFN_SAFE") {
+  if (instrument.method !== "MFN_SAFE") {
     return { instrument, sourceIds: [] };
   }
   let cap: Decimal | null = instrument.valuationCap ?? null;
@@ -45,7 +44,7 @@ export function resolveMfnTerms(
   for (const peer of peers) {
     if (peer.id === instrument.id) continue;
     if (peer.issueDate.getTime() <= instrument.issueDate.getTime()) continue;
-    if (conversionMethodFor(peer.kind) === "MFN_SAFE") continue;
+    if (peer.method === "MFN_SAFE") continue;
     if (peer.valuationCap && (!cap || peer.valuationCap.lt(cap))) {
       cap = peer.valuationCap;
       sourceIds.push(peer.id);
@@ -58,7 +57,7 @@ export function resolveMfnTerms(
   return {
     instrument: {
       ...instrument,
-      kind: "SAFE_POST_MONEY",
+      method: "POST_MONEY_SAFE",
       valuationCap: cap,
       discountRate: discount,
     },
@@ -128,7 +127,7 @@ export function convertInstrument(
   );
 
   const assumptions: string[] = [];
-  if (conversionMethodFor(input.kind) === "MFN_SAFE") {
+  if (input.method === "MFN_SAFE") {
     assumptions.push(
       sourceIds.length
         ? `MFN SAFE ${input.id} adopts terms from ${sourceIds.join(", ")}.`
@@ -137,7 +136,11 @@ export function convertInstrument(
   }
   if (instrument.accruedInterest?.gt(0)) {
     assumptions.push(
-      `${input.id} converts principal plus ${instrument.accruedInterest.toFixed()} accrued interest as of ${context.conversionDate.toISOString().slice(0, 10)}.`,
+      `${
+        input.id
+      } converts principal plus ${instrument.accruedInterest.toFixed()} accrued interest as of ${context.conversionDate
+        .toISOString()
+        .slice(0, 10)}.`,
     );
   }
 

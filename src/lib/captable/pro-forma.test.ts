@@ -17,7 +17,7 @@ const round = (over: Partial<ProFormaRoundInput> = {}): ProFormaRoundInput => ({
 const safe = (over: Partial<ConvertibleInstrument>): ConvertibleInstrument => ({
   id: "safe",
   stakeholderId: "safe-inv",
-  kind: "SAFE_POST_MONEY",
+  method: "POST_MONEY_SAFE",
   principal: d("1000000"),
   currency: "USD",
   issueDate: date("2024-01-01"),
@@ -30,7 +30,9 @@ describe("modelPricedRound", () => {
     expect(r.pricePerShare.toString()).toBe("1");
     expect(r.poolIncrease).toBe(0n);
     expect(r.preMoneyFullyDilutedShares).toBe(10_000_000n);
-    expect(r.newInvestorShares).toEqual([{ stakeholderId: "lead", amount: d("2500000"), shares: 2_500_000n }]);
+    expect(r.newInvestorShares).toEqual([
+      { stakeholderId: "lead", amount: d("2500000"), shares: 2_500_000n },
+    ]);
     expect(r.postMoneyFullyDilutedShares).toBe(12_500_000n);
     expect(r.postMoneyValuation.toString()).toBe("12500000");
     expect(r.postMoneyAvailablePool).toBe(2_000_000n);
@@ -52,9 +54,13 @@ describe("modelPricedRound", () => {
     expect(r.preMoneyFullyDilutedShares).toBe(10_384_616n);
     expect(r.newInvestorShares[0]?.shares).toBe(3_461_546n);
     expect(r.postMoneyFullyDilutedShares).toBe(13_846_162n);
-    const poolPct = d(r.postMoneyAvailablePool.toString()).div(r.postMoneyFullyDilutedShares.toString());
+    const poolPct = d(r.postMoneyAvailablePool.toString()).div(
+      r.postMoneyFullyDilutedShares.toString(),
+    );
     expect(poolPct.minus("0.1").abs().lt("0.0001")).toBe(true);
-    expect(r.assumptions[1]).toMatch(/Pool increased by 884616 shares pre-money to reach 10%/);
+    expect(r.assumptions[1]).toMatch(
+      /Pool increased by 884616 shares pre-money to reach 10%/,
+    );
   });
 
   test("existing pool above target: no increase", () => {
@@ -75,14 +81,25 @@ describe("modelPricedRound", () => {
       }),
     );
     const [c] = r.conversions;
-    expect(c).toMatchObject({ priceBasis: "CAP", shares: 1_111_111n, stakeholderId: "safe-inv" });
+    expect(c).toMatchObject({
+      priceBasis: "CAP",
+      shares: 1_111_111n,
+      stakeholderId: "safe-inv",
+    });
     expect(c?.conversionPrice.toDecimalPlaces(6).toString()).toBe("0.9");
     expect(r.pricePerShare.toString()).toBe("1.8");
     expect(r.preMoneyFullyDilutedShares).toBe(11_111_111n);
     expect(r.newInvestorShares[0]?.shares).toBe(2_777_777n);
     expect(r.postMoneyFullyDilutedShares).toBe(13_888_888n);
+    // 1,111,111 / 13,888,888 ≈ 8% post-money
+    expect(c?.postMoneyOwnership?.toString()).toBe("0.0799999971");
     // 10% of pre-money capitalization
-    expect(d(c!.shares.toString()).div(r.preMoneyFullyDilutedShares.toString()).toDecimalPlaces(6).toString()).toBe("0.1");
+    expect(
+      d((c?.shares ?? 0n).toString())
+        .div(r.preMoneyFullyDilutedShares.toString())
+        .toDecimalPlaces(6)
+        .toString(),
+    ).toBe("0.1");
   });
 
   test("note with pre-money cap, discount and simple interest", () => {
@@ -97,7 +114,7 @@ describe("modelPricedRound", () => {
         convertibles: [
           safe({
             id: "note",
-            kind: "CONVERTIBLE_NOTE",
+            method: "CONVERTIBLE_NOTE",
             principal: d("500000"),
             valuationCap: d("8000000"),
             discountRate: d("0.2"),
@@ -106,7 +123,10 @@ describe("modelPricedRound", () => {
         ],
       }),
     );
-    expect(r.conversions[0]).toMatchObject({ priceBasis: "CAP", shares: 675_000n });
+    expect(r.conversions[0]).toMatchObject({
+      priceBasis: "CAP",
+      shares: 675_000n,
+    });
     expect(r.conversions[0]?.conversionAmount.toString()).toBe("540000");
     expect(r.pricePerShare.toString()).toBe("1.8735");
     expect(r.newInvestorShares[0]?.shares).toBe(2_668_801n);
@@ -120,29 +140,49 @@ describe("modelPricedRound", () => {
         existingSharesAndGrants: 9_000_000n,
         existingAvailablePool: 0n,
         targetPoolPct: d("0.1"),
-        convertibles: [safe({ kind: "SAFE_PRE_MONEY", valuationCap: d("5000000") })],
+        convertibles: [
+          safe({ method: "PRE_MONEY_SAFE", valuationCap: d("5000000") }),
+        ],
       }),
     );
     const capitalization = 9_000_000n + r.poolIncrease;
-    const expectedShares = d("1000000").div(d("5000000").div(capitalization.toString())).floor();
+    const expectedShares = d("1000000")
+      .div(d("5000000").div(capitalization.toString()))
+      .floor();
     expect(r.conversions[0]?.shares.toString()).toBe(expectedShares.toString());
   });
 
   test("discount-only SAFE converts at discounted round price", () => {
     const r = modelPricedRound(
-      round({ convertibles: [safe({ principal: d("800000"), discountRate: d("0.2") })] }),
+      round({
+        convertibles: [
+          safe({ principal: d("800000"), discountRate: d("0.2") }),
+        ],
+      }),
     );
     const [c] = r.conversions;
     expect(c?.priceBasis).toBe("DISCOUNT");
-    expect(c?.conversionPrice.toString()).toBe(r.pricePerShare.mul("0.8").toString());
+    expect(c?.conversionPrice.toString()).toBe(
+      r.pricePerShare.mul("0.8").toString(),
+    );
   });
 
   test("MFN SAFE adopts a later SAFE's cap", () => {
     const r = modelPricedRound(
       round({
         convertibles: [
-          safe({ id: "mfn", kind: "SAFE_MFN", issueDate: date("2024-01-01"), principal: d("100000") }),
-          safe({ id: "capped", valuationCap: d("5000000"), issueDate: date("2024-03-01"), principal: d("100000") }),
+          safe({
+            id: "mfn",
+            method: "MFN_SAFE",
+            issueDate: date("2024-01-01"),
+            principal: d("100000"),
+          }),
+          safe({
+            id: "capped",
+            valuationCap: d("5000000"),
+            issueDate: date("2024-03-01"),
+            principal: d("100000"),
+          }),
         ],
       }),
     );
@@ -153,9 +193,13 @@ describe("modelPricedRound", () => {
   });
 
   test("small prices keep at least 4 significant digits; explicit scale honored", () => {
-    const tiny = modelPricedRound(round({ preMoneyValuation: d("12345"), investments: [] }));
+    const tiny = modelPricedRound(
+      round({ preMoneyValuation: d("12345"), investments: [] }),
+    );
     expect(tiny.pricePerShare.toString()).toBe("0.001234");
-    const fixed = modelPricedRound(round({ preMoneyValuation: d("12345"), investments: [], priceScale: 5 }));
+    const fixed = modelPricedRound(
+      round({ preMoneyValuation: d("12345"), investments: [], priceScale: 5 }),
+    );
     expect(fixed.pricePerShare.toString()).toBe("0.00123");
   });
 
@@ -181,25 +225,49 @@ describe("modelPricedRound", () => {
       ["lead", 2_777_777n],
       ["__available_pool__", 1_000_000n],
     ]);
-    expect(table.reduce((s, row) => s + row.shares, 0n)).toBe(r.postMoneyFullyDilutedShares);
-    expect(table.reduce((s, row) => s.plus(row.ownership), d(0)).toString()).toBe("1");
+    expect(table.reduce((s, row) => s + row.shares, 0n)).toBe(
+      r.postMoneyFullyDilutedShares,
+    );
+    expect(
+      table.reduce((s, row) => s.plus(row.ownership), d(0)).toString(),
+    ).toBe("1");
   });
 
   test("existingHoldings must reconcile", () => {
     expect(() =>
-      modelPricedRound(round({ existingHoldings: [{ stakeholderId: "a", shares: 1n }] })),
+      modelPricedRound(
+        round({ existingHoldings: [{ stakeholderId: "a", shares: 1n }] }),
+      ),
     ).toThrow(/must sum/);
     expect(modelPricedRound(round()).postRoundTable).toBeUndefined();
   });
 
   test("invalid inputs", () => {
-    expect(() => modelPricedRound(round({ preMoneyValuation: d("0") }))).toThrow(/preMoneyValuation/);
-    expect(() => modelPricedRound(round({ investments: [{ stakeholderId: "x", amount: d("-1") }] }))).toThrow(/non-negative/);
-    expect(() => modelPricedRound(round({ targetPoolPct: d("1") }))).toThrow(/\[0, 1\)/);
     expect(() =>
-      modelPricedRound(round({ preMoneyValuation: d("1"), investments: [{ stakeholderId: "x", amount: d("10") }], targetPoolPct: d("0.5") })),
+      modelPricedRound(round({ preMoneyValuation: d("0") })),
+    ).toThrow(/preMoneyValuation/);
+    expect(() =>
+      modelPricedRound(
+        round({ investments: [{ stakeholderId: "x", amount: d("-1") }] }),
+      ),
+    ).toThrow(/non-negative/);
+    expect(() => modelPricedRound(round({ targetPoolPct: d("1") }))).toThrow(
+      /\[0, 1\)/,
+    );
+    expect(() =>
+      modelPricedRound(
+        round({
+          preMoneyValuation: d("1"),
+          investments: [{ stakeholderId: "x", amount: d("10") }],
+          targetPoolPct: d("0.5"),
+        }),
+      ),
     ).toThrow(/too large/);
-    expect(() => modelPricedRound(round({ preMoneyValuation: d("1"), investments: [], priceScale: 2 }))).toThrow(/rounds to zero/);
+    expect(() =>
+      modelPricedRound(
+        round({ preMoneyValuation: d("1"), investments: [], priceScale: 2 }),
+      ),
+    ).toThrow(/rounds to zero/);
   });
 
   test("property: post-money FD = pre-money FD + new shares; investors never get more than paid for", () => {
@@ -216,13 +284,20 @@ describe("modelPricedRound", () => {
             { stakeholderId: "b", amount: d("12345.67") },
           ],
           targetPoolPct: d(pool),
-          convertibles: [safe({ valuationCap: d(pre) }), safe({ id: "s2", discountRate: d("0.1"), principal: d("50000") })],
+          convertibles: [
+            safe({ valuationCap: d(pre) }),
+            safe({ id: "s2", discountRate: d("0.1"), principal: d("50000") }),
+          ],
         }),
       );
       const newShares = r.newInvestorShares.reduce((s, i) => s + i.shares, 0n);
-      expect(r.postMoneyFullyDilutedShares).toBe(r.preMoneyFullyDilutedShares + newShares);
+      expect(r.postMoneyFullyDilutedShares).toBe(
+        r.preMoneyFullyDilutedShares + newShares,
+      );
       for (const i of r.newInvestorShares) {
-        expect(r.pricePerShare.mul(i.shares.toString()).lte(i.amount)).toBe(true);
+        expect(r.pricePerShare.mul(i.shares.toString()).lte(i.amount)).toBe(
+          true,
+        );
       }
     }
   });
