@@ -1,0 +1,25 @@
+name: Setup
+description: Install pnpm, Node.js and project dependencies (frozen lockfile, cached store)
+
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        # package.json has no "packageManager" field; lockfile is v9.0 and
+        # engines require pnpm >=9.1.2.
+        version: 9.1.2
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 20.11.0
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      env:
+        HUSKY: "0"
+      # postinstall runs `prisma generate`
+      run: pnpm install --frozen-lockfile
