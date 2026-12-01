@@ -144,7 +144,10 @@ export async function loadPackContext(
   let poolReserved = 0n;
   for (const pool of snapshot.pools) {
     const r = pool.granted + pool.available;
-    reserved.set(pool.shareClassId, (reserved.get(pool.shareClassId) ?? 0n) + r);
+    reserved.set(
+      pool.shareClassId,
+      (reserved.get(pool.shareClassId) ?? 0n) + r,
+    );
     poolReserved += pool.reserved;
   }
 
@@ -381,11 +384,15 @@ export async function postIssuance(
   const shareClass = await tx.shareClass.update({
     where: { id: p.shareClassId },
     data: { nextCertificateNumber: { increment: 1 } },
-    select: { prefix: true, certificatePrefix: true, nextCertificateNumber: true },
+    select: {
+      prefix: true,
+      certificatePrefix: true,
+      nextCertificateNumber: true,
+    },
   });
-  const certificateNumber = `${shareClass.certificatePrefix ?? shareClass.prefix}-${
-    shareClass.nextCertificateNumber - 1
-  }`;
+  const certificateNumber = `${
+    shareClass.certificatePrefix ?? shareClass.prefix
+  }-${shareClass.nextCertificateNumber - 1}`;
 
   const share = await tx.share.create({
     data: {

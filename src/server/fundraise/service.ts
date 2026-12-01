@@ -150,7 +150,9 @@ export async function listRounds(
     orderBy: [{ closingDate: "desc" }, { createdAt: "desc" }],
     include: {
       shareClass: { select: { name: true } },
-      investments: { select: { amount: true, shares: true, stakeholderId: true } },
+      investments: {
+        select: { amount: true, shares: true, stakeholderId: true },
+      },
       _count: { select: { documents: true } },
     },
   });
@@ -348,7 +350,8 @@ export async function recordRound(
     });
 
     for (const [idx, issuance] of plan.issuances.entries()) {
-      const proposal = proposals[idx]!;
+      const proposal = proposals[idx];
+      if (!proposal) throw new Error("Issuance plan and proposals diverged");
       const investment = await tx.investment.create({
         data: {
           companyId: deps.companyId,
@@ -416,7 +419,11 @@ export async function recordRound(
           { type: "fundingRound", id: round.id },
           { type: "company", id: deps.companyId },
         ],
-        summary: `${deps.request.actorName} recorded the ${input.name} round: ${plan.totalShares} shares issued to ${plan.issuances.length} investor(s) for ${plan.totalAmount.toFixed()} ${plan.currency}.`,
+        summary: `${deps.request.actorName} recorded the ${input.name} round: ${
+          plan.totalShares
+        } shares issued to ${
+          plan.issuances.length
+        } investor(s) for ${plan.totalAmount.toFixed()} ${plan.currency}.`,
       },
       tx,
     );
@@ -458,7 +465,7 @@ export async function modelRound(
 }
 
 /** Saves a modeled round as a SCENARIO. Nothing is issued. */
-export async function saveScenario(
+export function saveScenario(
   deps: FundraiseDeps,
   input: TSaveScenario,
 ): Promise<{ roundId: string }> {

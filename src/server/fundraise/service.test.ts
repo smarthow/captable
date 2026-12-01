@@ -29,7 +29,11 @@ vi.mock("./adapter", () => ({
       postMoneyAvailablePool: 0n,
       conversions: [],
       newInvestorShares: [
-        { stakeholderId: "__unallocated_new_money__", shares: 50n, amount: new Decimal("50") },
+        {
+          stakeholderId: "__unallocated_new_money__",
+          shares: 50n,
+          amount: new Decimal("50"),
+        },
       ],
       postMoneyFullyDilutedShares: 150n,
       postMoneyValuation: new Decimal("150"),
@@ -38,7 +42,10 @@ vi.mock("./adapter", () => ({
     ownershipFractions: (m: Map<string, bigint>) => {
       const total = [...m.values()].reduce((a, b) => a + b, 0n);
       return new Map(
-        [...m].map(([k, v]) => [k, new Decimal(v.toString()).div(total.toString())]),
+        [...m].map(([k, v]) => [
+          k,
+          new Decimal(v.toString()).div(total.toString()),
+        ]),
       );
     },
   },
@@ -62,13 +69,23 @@ vi.mock("./adapter", () => ({
   postIssuance: (...a: unknown[]) => postIssuance(...(a as [])),
 }));
 
-const { recordRound, saveScenario, deleteScenario, previewRound, FundraiseError } =
-  await import("./service");
+const {
+  recordRound,
+  saveScenario,
+  deleteScenario,
+  previewRound,
+  FundraiseError,
+} = await import("./service");
 
 function fakeDb() {
   const db = {
     shareClass: { findFirst: vi.fn(async () => ({ id: "sc" })) },
-    stakeholder: { count: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.length) },
+    stakeholder: {
+      count: vi.fn(
+        async ({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.length,
+      ),
+    },
     fundingRound: {
       create: vi.fn(async () => ({ id: "round-1" })),
       findFirst: vi.fn(),
@@ -172,13 +189,18 @@ describe("recordRound", () => {
       }),
     );
     expect(db.document.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ fundingRoundId: "round-1", uploaderId: "m1" }),
+      data: expect.objectContaining({
+        fundingRoundId: "round-1",
+        uploaderId: "m1",
+      }),
     });
     expect(auditCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "fundingRound.recorded",
         companyId: "co",
-        target: expect.arrayContaining([{ type: "fundingRound", id: "round-1" }]),
+        target: expect.arrayContaining([
+          { type: "fundingRound", id: "round-1" },
+        ]),
       }),
       db,
     );
@@ -231,13 +253,17 @@ describe("recordRound", () => {
 
   it("propagates authorization failures without writing", async () => {
     assertAuthorized.mockRejectedValue(new ForbiddenError("nope"));
-    await expect(recordRound(deps(), round)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(recordRound(deps(), round)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
     expect(db.fundingRound.create).not.toHaveBeenCalled();
   });
 
   it("rejects investors from another company", async () => {
     db.stakeholder.count.mockResolvedValue(1);
-    await expect(recordRound(deps(), round)).rejects.toBeInstanceOf(FundraiseError);
+    await expect(recordRound(deps(), round)).rejects.toBeInstanceOf(
+      FundraiseError,
+    );
   });
 });
 
@@ -252,7 +278,10 @@ describe("previewRound", () => {
       expect.anything(),
     );
     expect(res.totalShares).toBe("1000");
-    expect(res.issuances[1]).toMatchObject({ originalCurrency: "BRL", amount: "1000" });
+    expect(res.issuances[1]).toMatchObject({
+      originalCurrency: "BRL",
+      amount: "1000",
+    });
     expect(db.fundingRound.create).not.toHaveBeenCalled();
   });
 });
@@ -291,15 +320,23 @@ describe("scenarios", () => {
   });
 
   it("only deletes scenarios", async () => {
-    db.fundingRound.findFirst.mockResolvedValue({ status: "CLOSED", name: "Seed" });
+    db.fundingRound.findFirst.mockResolvedValue({
+      status: "CLOSED",
+      name: "Seed",
+    });
     await expect(deleteScenario(deps(), "r1")).rejects.toMatchObject({
       code: "NOT_A_SCENARIO",
     });
     expect(db.fundingRound.delete).not.toHaveBeenCalled();
 
-    db.fundingRound.findFirst.mockResolvedValue({ status: "SCENARIO", name: "S" });
+    db.fundingRound.findFirst.mockResolvedValue({
+      status: "SCENARIO",
+      name: "S",
+    });
     await deleteScenario(deps(), "r1");
-    expect(db.fundingRound.delete).toHaveBeenCalledWith({ where: { id: "r1" } });
+    expect(db.fundingRound.delete).toHaveBeenCalledWith({
+      where: { id: "r1" },
+    });
     expect(assertAuthorized).toHaveBeenLastCalledWith(
       expect.anything(),
       "fundraise",

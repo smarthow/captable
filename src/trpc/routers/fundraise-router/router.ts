@@ -34,7 +34,7 @@ export function toTRPCError(error: unknown): unknown {
  * Authorization happens inside the service (authorize on "fundraise"), so
  * the same checks apply to tRPC, REST and MCP callers.
  */
-const fundraiseProcedure = withAuth.use(async ({ ctx, next }) => {
+const fundraiseProcedure = withAuth.use(({ ctx, next }) => {
   const deps: fundraise.FundraiseDeps = {
     db: ctx.db,
     actor: { type: "user", userId: ctx.session.user.id },
