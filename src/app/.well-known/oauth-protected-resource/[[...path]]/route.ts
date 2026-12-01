@@ -1,4 +1,4 @@
-import { oauthDeps } from "@/server/oauth";
+import { getOAuthDeps } from "@/server/oauth";
 import { MCP_PATH } from "@/server/oauth/config";
 import {
   handleProtectedResourceMetadata,
@@ -16,7 +16,7 @@ export function GET(
   const suffix = params.path?.length ? `/${params.path.join("/")}` : "";
   if (suffix && suffix !== MCP_PATH)
     return new Response("Not found", { status: 404 });
-  return handleProtectedResourceMetadata(oauthDeps);
+  return handleProtectedResourceMetadata(getOAuthDeps());
 }
 
 export const OPTIONS = preflight;

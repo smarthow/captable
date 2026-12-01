@@ -1,4 +1,4 @@
-import { oauthDeps } from "@/server/oauth";
+import { getOAuthDeps } from "@/server/oauth";
 import {
   handleAuthorizationServerMetadata,
   preflight,
@@ -12,7 +12,7 @@ export function GET(
   { params }: { params: { path?: string[] } },
 ) {
   if (params.path?.length) return new Response("Not found", { status: 404 });
-  return handleAuthorizationServerMetadata(oauthDeps);
+  return handleAuthorizationServerMetadata(getOAuthDeps());
 }
 
 export const OPTIONS = preflight;
