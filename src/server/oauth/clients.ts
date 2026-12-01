@@ -1,15 +1,15 @@
-import type { OAuthClient, Prisma } from "@prisma/client";
 import type { TPrismaOrTransaction } from "@/server/db";
-import {
-  type ClientMetadata,
-  ClientMetadataSchema,
-  formatZodIssues,
-} from "./client-metadata";
+import type { OAuthClient, Prisma } from "@prisma/client";
 import {
   type FetchClientMetadataOptions,
   fetchClientMetadataDocument,
   isClientIdMetadataUrl,
 } from "./cimd";
+import {
+  type ClientMetadata,
+  ClientMetadataSchema,
+  formatZodIssues,
+} from "./client-metadata";
 import type { OAuthServerConfig } from "./config";
 import { generateSecret, hashSecret, safeEqual } from "./crypto";
 import { OAuthError } from "./errors";
@@ -41,8 +41,7 @@ export async function registerClient(
   }
 
   const clientId = generateSecret("dc").replace("cto_dc_", "mcp_");
-  const clientSecret =
-    authMethod === "none" ? undefined : generateSecret("cs");
+  const clientSecret = authMethod === "none" ? undefined : generateSecret("cs");
 
   const client = await db.oAuthClient.create({
     data: {

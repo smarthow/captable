@@ -7,7 +7,10 @@
  * swap for a shared store if the deployment scales horizontally.
  */
 export class RateLimiter {
-  private readonly windows = new Map<string, { start: number; count: number }>();
+  private readonly windows = new Map<
+    string,
+    { start: number; count: number }
+  >();
 
   constructor(
     private readonly limit: number,
@@ -26,7 +29,10 @@ export class RateLimiter {
     }
     w.count += 1;
     if (w.count > this.limit) {
-      return { ok: false, retryAfter: Math.ceil((w.start + this.windowMs - t) / 1000) };
+      return {
+        ok: false,
+        retryAfter: Math.ceil((w.start + this.windowMs - t) / 1000),
+      };
     }
     return { ok: true };
   }

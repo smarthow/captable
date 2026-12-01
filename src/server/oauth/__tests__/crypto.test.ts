@@ -10,7 +10,7 @@ import {
 
 describe("PKCE S256", () => {
   // RFC 7636 Appendix B test vector.
-  const verifier = "dBjftJeZ4CVP-mJ92K9OyabqkBjDP1LNC3zRnZw4VgY";
+  const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
   const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
   it("matches the RFC 7636 test vector", () => {

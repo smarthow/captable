@@ -1,7 +1,15 @@
+import {
+  OAUTH_SCOPE_NAMES,
+  normalizeScopes,
+  parseScopeParam,
+} from "@/lib/oauth/scopes";
 import { describe, expect, it } from "vitest";
-import { OAUTH_SCOPE_NAMES, normalizeScopes, parseScopeParam } from "@/lib/oauth/scopes";
 import { canonicalResource, createOAuthConfig } from "../config";
-import { authorizationServerMetadata, protectedResourceMetadata, protectedResourceMetadataUrl } from "../metadata";
+import {
+  authorizationServerMetadata,
+  protectedResourceMetadata,
+  protectedResourceMetadataUrl,
+} from "../metadata";
 import { RateLimiter } from "../rate-limit";
 
 const config = createOAuthConfig("https://captable.example/");
@@ -14,7 +22,9 @@ describe("metadata", () => {
     expect(m.grant_types_supported).not.toContain("implicit");
     expect(m.grant_types_supported).not.toContain("password");
     expect(m.client_id_metadata_document_supported).toBe(true);
-    expect(m.registration_endpoint).toBe("https://captable.example/api/oauth/register");
+    expect(m.registration_endpoint).toBe(
+      "https://captable.example/api/oauth/register",
+    );
     expect(m.scopes_supported).toEqual([...OAUTH_SCOPE_NAMES]);
   });
 
@@ -30,7 +40,9 @@ describe("metadata", () => {
 
 describe("canonicalResource", () => {
   it("normalizes case and trailing slash, rejects fragments and non-http", () => {
-    expect(canonicalResource("HTTPS://Captable.Example/api/mcp/")).toBe("https://captable.example/api/mcp");
+    expect(canonicalResource("HTTPS://Captable.Example/api/mcp/")).toBe(
+      "https://captable.example/api/mcp",
+    );
     expect(canonicalResource("https://captable.example/api/mcp#x")).toBeNull();
     expect(canonicalResource("urn:foo")).toBeNull();
   });
@@ -39,10 +51,9 @@ describe("canonicalResource", () => {
 describe("scopes", () => {
   it("parses, dedupes and drops unknown scopes", () => {
     expect(parseScopeParam("a  b a")).toEqual(["a", "b"]);
-    expect(normalizeScopes(["stakeholders:read", "nope", "captable:read"])).toEqual([
-      "captable:read",
-      "stakeholders:read",
-    ]);
+    expect(
+      normalizeScopes(["stakeholders:read", "nope", "captable:read"]),
+    ).toEqual(["captable:read", "stakeholders:read"]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
+import type { TPrisma } from "@/server/db";
 import { PrismaClient } from "@prisma/client";
 import { pagination } from "prisma-extension-pagination";
-import type { TPrisma } from "@/server/db";
 import { createOAuthConfig } from "../config";
 import { s256 } from "../crypto";
 import type { OAuthHandlerDeps } from "../handlers";
@@ -27,7 +27,7 @@ export function testDeps(db: TPrisma): OAuthHandlerDeps {
 
 const uid = () => randomBytes(6).toString("hex");
 
-export async function createCompany(db: TPrisma, name = `Acme ${uid()}`) {
+export function createCompany(db: TPrisma, name = `Acme ${uid()}`) {
   return db.company.create({
     data: {
       name,
@@ -48,12 +48,20 @@ export async function createCompany(db: TPrisma, name = `Acme ${uid()}`) {
 export async function createMember(
   db: TPrisma,
   companyId: string,
-  opts: { role?: "ADMIN" | "CUSTOM" | null; customRoleId?: string; userId?: string } = {},
+  opts: {
+    role?: "ADMIN" | "CUSTOM" | null;
+    customRoleId?: string;
+    userId?: string;
+  } = {},
 ) {
   const user = opts.userId
     ? await db.user.findUniqueOrThrow({ where: { id: opts.userId } })
     : await db.user.create({
-        data: { email: `user-${uid()}@example.test`, name: "Test User", emailVerified: new Date() },
+        data: {
+          email: `user-${uid()}@example.test`,
+          name: "Test User",
+          emailVerified: new Date(),
+        },
       });
   const member = await db.member.create({
     data: {
@@ -73,10 +81,17 @@ export function pkcePair() {
   return { verifier, challenge: s256(verifier) };
 }
 
-export function formRequest(path: string, form: Record<string, string>, headers: Record<string, string> = {}) {
+export function formRequest(
+  path: string,
+  form: Record<string, string>,
+  headers: Record<string, string> = {},
+) {
   return new Request(`${testConfig.issuer}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      ...headers,
+    },
     body: new URLSearchParams(form).toString(),
   });
 }
@@ -84,7 +99,10 @@ export function formRequest(path: string, form: Record<string, string>, headers:
 export function jsonRequest(path: string, body: unknown) {
   return new Request(`${testConfig.issuer}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-forwarded-for": `10.0.0.${Math.floor(Math.random() * 250)}` },
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-for": `10.0.0.${Math.floor(Math.random() * 250)}`,
+    },
     body: JSON.stringify(body),
   });
 }

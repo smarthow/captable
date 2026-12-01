@@ -1,5 +1,5 @@
-import { handleRevoke, preflight } from "@/server/oauth/handlers";
 import { oauthDeps } from "@/server/oauth";
+import { handleRevoke, preflight } from "@/server/oauth/handlers";
 
 export const dynamic = "force-dynamic";
 

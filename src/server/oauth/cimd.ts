@@ -83,7 +83,9 @@ export async function fetchClientMetadataDocument(
 
   const url = new URL(clientId);
   if (url.username || url.password || url.port || url.hash) {
-    throw invalid("client_id URL must not contain credentials, port or fragment");
+    throw invalid(
+      "client_id URL must not contain credentials, port or fragment",
+    );
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(host) || host === "localhost" || host.endsWith(".localhost")) {

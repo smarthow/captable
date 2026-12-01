@@ -1,7 +1,11 @@
-import type { OAuthClient, OAuthGrant } from "@prisma/client";
+import {
+  formatScopeParam,
+  normalizeScopes,
+  parseScopeParam,
+} from "@/lib/oauth/scopes";
 import type { TPrismaOrTransaction } from "@/server/db";
-import { formatScopeParam, normalizeScopes, parseScopeParam } from "@/lib/oauth/scopes";
-import { canonicalResource, type OAuthServerConfig } from "./config";
+import type { OAuthClient, OAuthGrant } from "@prisma/client";
+import { type OAuthServerConfig, canonicalResource } from "./config";
 import { generateSecret, hashSecret, verifyPkceS256 } from "./crypto";
 import { OAuthError } from "./errors";
 import { type ActiveMembership, findActiveMembership } from "./membership";
@@ -108,7 +112,11 @@ async function requireUsableGrant(
   grant: OAuthGrant,
 ): Promise<ActiveMembership> {
   if (grant.revokedAt) throw invalidGrant("The grant has been revoked");
-  const membership = await findActiveMembership(db, grant.userId, grant.companyId);
+  const membership = await findActiveMembership(
+    db,
+    grant.userId,
+    grant.companyId,
+  );
   if (!membership) {
     throw invalidGrant("The user is no longer an active member of the company");
   }
@@ -126,7 +134,8 @@ export async function exchangeAuthorizationCode(
   const verifier = form.get("code_verifier");
   const redirectUri = form.get("redirect_uri");
   if (!code) throw new OAuthError("invalid_request", "code is required");
-  if (!verifier) throw new OAuthError("invalid_request", "code_verifier is required");
+  if (!verifier)
+    throw new OAuthError("invalid_request", "code_verifier is required");
 
   const record = await db.oAuthAuthorizationCode.findUnique({
     where: { codeHash: hashSecret(code) },
@@ -176,9 +185,13 @@ export async function refreshAccessToken(
   form: URLSearchParams,
 ): Promise<TokenResponse> {
   const token = form.get("refresh_token");
-  if (!token) throw new OAuthError("invalid_request", "refresh_token is required");
+  if (!token)
+    throw new OAuthError("invalid_request", "refresh_token is required");
   if (!client.grantTypes.includes("refresh_token")) {
-    throw new OAuthError("unauthorized_client", "Client may not use refresh_token");
+    throw new OAuthError(
+      "unauthorized_client",
+      "Client may not use refresh_token",
+    );
   }
 
   const record = await db.oAuthRefreshToken.findUnique({
@@ -206,8 +219,14 @@ export async function refreshAccessToken(
   const requested = parseScopeParam(form.get("scope"));
   if (requested.length) {
     const narrowed = normalizeScopes(requested);
-    if (narrowed.length !== requested.length || narrowed.some((s) => !scopes.includes(s))) {
-      throw new OAuthError("invalid_scope", "Requested scope exceeds the original grant");
+    if (
+      narrowed.length !== requested.length ||
+      narrowed.some((s) => !scopes.includes(s))
+    ) {
+      throw new OAuthError(
+        "invalid_scope",
+        "Requested scope exceeds the original grant",
+      );
     }
     scopes = narrowed;
   }
@@ -248,7 +267,8 @@ export async function revokeToken(
     include: { grant: { select: { clientId: true } } },
   });
   if (refresh) {
-    if (refresh.grant.clientId === client.id) await revokeFamily(db, refresh.familyId);
+    if (refresh.grant.clientId === client.id)
+      await revokeFamily(db, refresh.familyId);
     return;
   }
   const access = await db.oAuthAccessToken.findUnique({
@@ -292,7 +312,10 @@ export async function verifyAccessToken(
   db: TPrismaOrTransaction,
   token: string | null | undefined,
   expectedResource: string,
-): Promise<{ ok: true; token: VerifiedAccessToken } | { ok: false; reason: AccessTokenFailure }> {
+): Promise<
+  | { ok: true; token: VerifiedAccessToken }
+  | { ok: false; reason: AccessTokenFailure }
+> {
   if (!token) return { ok: false, reason: "missing" };
   if (!token.startsWith("cto_at_")) return { ok: false, reason: "invalid" };
   const record = await db.oAuthAccessToken.findUnique({
@@ -300,13 +323,22 @@ export async function verifyAccessToken(
     include: { grant: { include: { client: true } } },
   });
   if (!record) return { ok: false, reason: "invalid" };
-  if (record.revokedAt || record.grant.revokedAt) return { ok: false, reason: "revoked" };
-  if (record.expiresAt.getTime() <= Date.now()) return { ok: false, reason: "expired" };
-  if (record.resource !== expectedResource || record.grant.resource !== expectedResource) {
+  if (record.revokedAt || record.grant.revokedAt)
+    return { ok: false, reason: "revoked" };
+  if (record.expiresAt.getTime() <= Date.now())
+    return { ok: false, reason: "expired" };
+  if (
+    record.resource !== expectedResource ||
+    record.grant.resource !== expectedResource
+  ) {
     return { ok: false, reason: "wrong_audience" };
   }
   const { grant } = record;
-  const membership = await findActiveMembership(db, grant.userId, grant.companyId);
+  const membership = await findActiveMembership(
+    db,
+    grant.userId,
+    grant.companyId,
+  );
   if (!membership) return { ok: false, reason: "no_membership" };
 
   if (!grant.lastUsedAt || Date.now() - grant.lastUsedAt.getTime() > 60_000) {

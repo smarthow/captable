@@ -1,9 +1,13 @@
-import type { OAuthClient } from "@prisma/client";
+import {
+  OAUTH_SCOPE_NAMES,
+  normalizeScopes,
+  parseScopeParam,
+} from "@/lib/oauth/scopes";
 import type { TPrismaOrTransaction } from "@/server/db";
-import { normalizeScopes, OAUTH_SCOPE_NAMES, parseScopeParam } from "@/lib/oauth/scopes";
+import type { OAuthClient } from "@prisma/client";
 import type { FetchClientMetadataOptions } from "./cimd";
 import { resolveClient } from "./clients";
-import { canonicalResource, type OAuthServerConfig } from "./config";
+import { type OAuthServerConfig, canonicalResource } from "./config";
 import { generateSecret, hashSecret, isValidS256Challenge } from "./crypto";
 import { OAuthError, type OAuthErrorCode } from "./errors";
 import { findActiveMembership } from "./membership";
@@ -53,7 +57,16 @@ export async function validateAuthorizationRequest(
   const fatal = (error: OAuthErrorCode, description: string) =>
     ({ ok: false, redirect: false, error, description }) as const;
 
-  for (const key of ["client_id", "redirect_uri", "response_type", "state", "code_challenge", "code_challenge_method", "scope", "resource"]) {
+  for (const key of [
+    "client_id",
+    "redirect_uri",
+    "response_type",
+    "state",
+    "code_challenge",
+    "code_challenge_method",
+    "scope",
+    "resource",
+  ]) {
     if (params.getAll(key).length > 1) {
       return fatal("invalid_request", `Parameter ${key} was repeated`);
     }
@@ -66,7 +79,10 @@ export async function validateAuthorizationRequest(
   try {
     client = await resolveClient(db, config, clientId, options);
   } catch (e) {
-    return fatal("invalid_client", e instanceof Error ? e.message : "Unknown client");
+    return fatal(
+      "invalid_client",
+      e instanceof Error ? e.message : "Unknown client",
+    );
   }
   if (!client) return fatal("invalid_client", "Unknown client_id");
 
@@ -75,7 +91,10 @@ export async function validateAuthorizationRequest(
     return fatal("invalid_request", "redirect_uri is required");
   }
   if (!redirectUriMatches(client.redirectUris, redirectUri)) {
-    return fatal("invalid_request", "redirect_uri is not registered for this client");
+    return fatal(
+      "invalid_request",
+      "redirect_uri is not registered for this client",
+    );
   }
 
   const state = params.get("state");
@@ -107,7 +126,9 @@ export async function validateAuthorizationRequest(
 
   // RFC 8707: this server only issues tokens for its own MCP resource.
   const rawResource = params.get("resource");
-  const resource = rawResource ? canonicalResource(rawResource) : config.mcpResource;
+  const resource = rawResource
+    ? canonicalResource(rawResource)
+    : config.mcpResource;
   if (resource !== config.mcpResource) {
     return fail("invalid_target", `resource must be ${config.mcpResource}`);
   }
@@ -159,7 +180,10 @@ export async function approveAuthorization(
   }
   const membership = await findActiveMembership(db, userId, companyId);
   if (!membership) {
-    throw new OAuthError("access_denied", "You are not an active member of this company");
+    throw new OAuthError(
+      "access_denied",
+      "You are not an active member of this company",
+    );
   }
 
   const existing = await db.oAuthGrant.findFirst({
@@ -197,7 +221,9 @@ export async function approveAuthorization(
       codeChallengeMethod: "S256",
       scopes: approved,
       resource: request.resource,
-      expiresAt: new Date(Date.now() + config.authorizationCodeTtlSeconds * 1000),
+      expiresAt: new Date(
+        Date.now() + config.authorizationCodeTtlSeconds * 1000,
+      ),
     },
   });
 
