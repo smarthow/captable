@@ -8,7 +8,7 @@
  */
 
 import { TRPCError, initTRPC } from "@trpc/server";
-import superjson from "superjson";
+import { superjson } from "@/lib/superjson";
 import { ZodError } from "zod";
 
 import { isSentryEnabled } from "@/constants/sentry";

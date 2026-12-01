@@ -1,12 +1,24 @@
 import { PrismaClient } from "@prisma/client";
 
 import { env } from "@/env";
+import type {
+  InstrumentTemplate,
+  ProFormaRoundInput,
+  VestingTemplate,
+} from "@/lib/captable/types";
 import type { TTemplateFieldMetaType } from "@/trpc/routers/template-field-router/schema";
 import { pagination } from "prisma-extension-pagination";
 
 declare global {
   namespace PrismaJson {
     type TemplateFieldMeta = TTemplateFieldMetaType;
+    type VestingTemplates = VestingTemplate[];
+    type InstrumentTemplates = InstrumentTemplate[];
+    /** Serialized pro-forma inputs (decimals/bigints as strings). */
+    type FundingRoundModel = Record<string, unknown> & {
+      input?: Partial<Record<keyof ProFormaRoundInput, unknown>>;
+    };
+    type SecurityTransactionMetadata = Record<string, unknown>;
   }
 }
 

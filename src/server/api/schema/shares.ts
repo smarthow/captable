@@ -1,5 +1,17 @@
+import type { Share } from "@prisma/client";
 import { SecuritiesStatusEnum, ShareLegendsEnum } from "@/prisma/enums";
 import { z } from "@hono/zod-openapi";
+
+/**
+ * Money is exchanged as exact decimal strings (e.g. "1.25"). Numbers are still
+ * accepted on input for backwards compatibility and normalized to strings.
+ */
+const DecimalValue = z
+  .union([
+    z.string().regex(/^\d+(\.\d+)?$/, "Must be a non-negative decimal"),
+    z.number().nonnegative(),
+  ])
+  .transform((v) => String(v));
 
 const ShareLegendsArr = Object.values(ShareLegendsEnum) as [
   ShareLegendsEnum,
@@ -27,34 +39,34 @@ export const ShareSchema = z
       example: "123",
     }),
 
-    quantity: z.number().openapi({
+    quantity: z.number().int().nonnegative().openapi({
       description: "Quantity of Shares",
       example: 5000,
     }),
 
-    pricePerShare: z.number().nullish().openapi({
+    pricePerShare: DecimalValue.nullish().openapi({
       description: "Price Per Share",
-      example: 1.25,
+      example: "1.25",
     }),
 
-    capitalContribution: z.number().nullish().openapi({
+    capitalContribution: DecimalValue.nullish().openapi({
       description: "Total amount of money contributed",
-      example: 250000,
+      example: "250000",
     }),
 
-    ipContribution: z.number().nullish().openapi({
+    ipContribution: DecimalValue.nullish().openapi({
       description: "Value of the intellectual property contributed",
-      example: 0,
+      example: "0",
     }),
 
-    debtCancelled: z.number().nullish().openapi({
+    debtCancelled: DecimalValue.nullish().openapi({
       description: "Amount of debt cancelled",
-      example: 0,
+      example: "0",
     }),
 
-    otherContributions: z.number().nullish().openapi({
+    otherContributions: DecimalValue.nullish().openapi({
       description: "Other contributions",
-      example: 0,
+      example: "0",
     }),
 
     cliffYears: z.number().openapi({
@@ -151,3 +163,25 @@ export const UpdateShareSchema = ShareSchema.omit({
 export type ShareSchemaType = z.infer<typeof ShareSchema>;
 export type CreateShareSchemaType = z.infer<typeof CreateShareSchema>;
 export type UpdateShareSchemaType = z.infer<typeof UpdateShareSchema>;
+
+/** Serialize a Prisma `Share` into the public API shape (exact decimal strings). */
+export function toShareResponse(share: Share): ShareSchemaType {
+  if (share.quantity > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError(`Share ${share.id} quantity exceeds the API's safe integer range`);
+  }
+  return {
+    ...share,
+    quantity: Number(share.quantity),
+    pricePerShare: share.pricePerShare?.toString() ?? null,
+    capitalContribution: share.capitalContribution?.toString() ?? null,
+    ipContribution: share.ipContribution?.toString() ?? null,
+    debtCancelled: share.debtCancelled?.toString() ?? null,
+    otherContributions: share.otherContributions?.toString() ?? null,
+    createdAt: share.createdAt.toISOString(),
+    updatedAt: share.updatedAt.toISOString(),
+    issueDate: share.issueDate.toISOString(),
+    rule144Date: share.rule144Date?.toISOString(),
+    vestingStartDate: share.vestingStartDate?.toISOString(),
+    boardApprovalDate: share.boardApprovalDate.toISOString(),
+  };
+}

@@ -72,7 +72,7 @@ export function compareFormDataWithInitial<T extends Record<string, string>>(
   return isChanged;
 }
 
-export function formatNumber(value: number): string {
+export function formatNumber(value: number | bigint): string {
   return new Intl.NumberFormat("en-US").format(value);
 }
 

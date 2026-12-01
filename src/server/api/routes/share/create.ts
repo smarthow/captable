@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import {
   CreateShareSchema,
-  type CreateShareSchemaType,
+  toShareResponse,
 } from "../../schema/shares";
 
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
@@ -98,13 +98,7 @@ export const create = withAuthApiV1
       return share;
     });
 
-    const data: CreateShareSchemaType = {
-      ...share,
-      issueDate: share.issueDate.toISOString(),
-      boardApprovalDate: share.boardApprovalDate.toISOString(),
-      rule144Date: share.rule144Date?.toISOString(),
-      vestingStartDate: share.vestingStartDate?.toISOString(),
-    };
+    const data = toShareResponse(share);
 
     return c.json({ message: "Share successfully created.", data }, 200);
   });

@@ -3,7 +3,7 @@ import { ApiError } from "../../error";
 
 import {
   ShareSchema,
-  type ShareSchemaType,
+  toShareResponse,
   UpdateShareSchema,
 } from "../../schema/shares";
 
@@ -112,15 +112,7 @@ export const update = withAuthApiV1
       return updatedShare;
     });
 
-    const data: ShareSchemaType = {
-      ...updatedShare,
-      createdAt: updatedShare.createdAt.toISOString(),
-      updatedAt: updatedShare.updatedAt.toISOString(),
-      issueDate: updatedShare.issueDate.toISOString(),
-      rule144Date: updatedShare.rule144Date?.toISOString(),
-      vestingStartDate: updatedShare.vestingStartDate?.toISOString(),
-      boardApprovalDate: updatedShare.boardApprovalDate?.toISOString(),
-    };
+    const data = toShareResponse(updatedShare);
 
     return c.json(
       {
