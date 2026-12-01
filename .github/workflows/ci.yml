@@ -22,6 +22,8 @@ jobs:
       HUSKY: "0"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 9.1.2
@@ -30,8 +32,16 @@ jobs:
           node-version: 20.11.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Lint (biome, no auto-fix)
-        run: pnpm exec biome check ./src
+      # Upstream main has ~100 pre-existing biome errors (upstream only linted staged files via
+      # lint-staged), so CI lints the files changed by the PR, like the pre-commit hook does.
+      - name: Lint changed files (biome, no auto-fix)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+        run: |
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR "$BASE_SHA"...HEAD -- 'src/**' | grep -E '\.(ts|tsx|js|jsx|cjs|mjs|json)$' || true)
+          if [ ${#files[@]} -eq 0 ]; then echo "no source files changed"; exit 0; fi
+          printf '%s\n' "${files[@]}"
+          pnpm exec biome check --no-errors-on-unmatched "${files[@]}"
       - name: Typecheck
         run: pnpm exec tsc --noEmit
 

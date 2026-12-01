@@ -8,7 +8,7 @@ Secrets live only in `/opt/captable/.env` (mode 600) on the VPS — never in thi
 
 | When | Workflow | What happens |
 |---|---|---|
-| PR to `main` | `.github/workflows/ci.yml` | `Lint & typecheck` (biome check + `tsc --noEmit`) and `Docker build` (this `Dockerfile.selfhost`, target `runner`). Both are required checks. |
+| PR to `main` | `.github/workflows/ci.yml` | `Lint & typecheck` (biome check on the files the PR changes — upstream main has ~100 old lint errors — plus `tsc --noEmit` on everything) and `Docker build` (this `Dockerfile.selfhost`, target `runner`). Both are required checks. |
 | push/merge to `main`, or manual run | `.github/workflows/deploy.yml` | SSH to the VPS with the deploy key; the VPS runs `/opt/captable/ci-deploy.sh <sha>`. One deploy at a time (`deploy-production` concurrency group, no cancel). |
 
 `main` is protected: changes go through a PR and both CI checks must pass (admins can bypass).
