@@ -5,7 +5,7 @@ import type {
 } from "../shared/catalog";
 
 /**
- * Brazilian instruments (the engine converts both like a note):
+ * Brazilian instruments, both recorded and converted like a note:
  * - mútuo conversível: interest-bearing loan convertible into equity
  *   (Código Civil arts. 586–592; LC 182/2021 art. 5º);
  * - contrato de participação (investimento-anjo): non-equity contribution,
@@ -14,33 +14,31 @@ import type {
  */
 export const BR_INSTRUMENT_TEMPLATES: InstrumentTemplate[] = [
   {
-    key: "br-mutuo-conversivel",
-    kind: "BR_MUTUO",
-    label: "Mútuo conversível",
+    code: "BR_MUTUO_CONVERSIVEL",
+    name: "Mútuo conversível",
+    kind: "CONVERTIBLE_NOTE",
+    method: "CONVERTIBLE_NOTE",
     enabled: true,
     defaults: { interestMethod: "SIMPLE", termMonths: 24 },
   },
   {
-    key: "br-investimento-anjo",
-    kind: "BR_INVESTIMENTO_ANJO",
-    label: "Contrato de investimento-anjo (LC 155/2016)",
+    code: "BR_INVESTIMENTO_ANJO",
+    name: "Contrato de investimento-anjo (LC 155/2016)",
+    kind: "CONVERTIBLE_NOTE",
+    // TODO(engine): a PARTICIPATION method (profit participation with optional
+    // conversion) would model this better than a 0% note.
+    method: "CONVERTIBLE_NOTE",
     enabled: true,
     defaults: { interestRate: "0", interestMethod: "SIMPLE", termMonths: 84 },
   },
 ];
 
-export const BR_INSTRUMENT_TYPES: InstrumentTypeDef[] = [
-  {
-    kind: "BR_MUTUO",
-    label: "Mútuo conversível",
-    securityKind: "CONVERTIBLE_NOTE",
-  },
-  {
-    kind: "BR_INVESTIMENTO_ANJO",
-    label: "Contrato de investimento-anjo",
-    securityKind: "CONVERTIBLE_NOTE",
-  },
-];
+export const BR_INSTRUMENT_TYPES: InstrumentTypeDef[] =
+  BR_INSTRUMENT_TEMPLATES.map(({ code, name, kind }) => ({
+    code,
+    label: name,
+    kind,
+  }));
 
 export const BR_ENTITY_TYPES: EntityTypePreset[] = [
   {
@@ -62,8 +60,8 @@ export const BR_ENTITY_TYPES: EntityTypePreset[] = [
       },
     ],
     enabledInstrumentTemplates: [
-      "br-mutuo-conversivel",
-      "br-investimento-anjo",
+      "BR_MUTUO_CONVERSIVEL",
+      "BR_INVESTIMENTO_ANJO",
     ],
   },
   {
@@ -84,8 +82,8 @@ export const BR_ENTITY_TYPES: EntityTypePreset[] = [
       },
     ],
     enabledInstrumentTemplates: [
-      "br-mutuo-conversivel",
-      "br-investimento-anjo",
+      "BR_MUTUO_CONVERSIVEL",
+      "BR_INVESTIMENTO_ANJO",
     ],
   },
 ];
