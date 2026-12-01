@@ -27,7 +27,9 @@ async function revalidate(query: string) {
     new URLSearchParams(query),
   );
   if (!result.ok) {
-    return { error: result.redirect ? result.error : result.description } as const;
+    return {
+      error: result.redirect ? result.error : result.description,
+    } as const;
   }
   return { request: result.request } as const;
 }
@@ -38,18 +40,23 @@ export async function approveConsent(input: {
   scopes: string[];
 }): Promise<ConsentResult> {
   const session = await getServerAuthSession();
-  if (!session?.user?.id) return { error: "Your session expired. Please log in again." };
+  if (!session?.user?.id)
+    return { error: "Your session expired. Please log in again." };
 
   const v = await revalidate(input.query);
   if ("error" in v) return { error: v.error ?? "Invalid request" };
 
   try {
-    const { redirectUrl, grantId } = await approveAuthorization(db, oauthConfig, {
-      request: v.request,
-      userId: session.user.id,
-      companyId: input.companyId,
-      approvedScopes: input.scopes,
-    });
+    const { redirectUrl, grantId } = await approveAuthorization(
+      db,
+      oauthConfig,
+      {
+        request: v.request,
+        userId: session.user.id,
+        companyId: input.companyId,
+        approvedScopes: input.scopes,
+      },
+    );
 
     const h = headers();
     await Audit.create(
@@ -62,7 +69,9 @@ export async function approveConsent(input: {
           userAgent: h.get("user-agent") ?? "",
         },
         target: [{ type: "oauthGrant", id: grantId }],
-        summary: `${session.user.name ?? session.user.email} connected ${v.request.client.clientName} (${input.scopes.join(", ")})`,
+        summary: `${session.user.name ?? session.user.email} connected ${
+          v.request.client.clientName
+        } (${input.scopes.join(", ")})`,
       },
       db,
     );
@@ -74,7 +83,9 @@ export async function approveConsent(input: {
   }
 }
 
-export async function denyConsent(input: { query: string }): Promise<ConsentResult> {
+export async function denyConsent(input: {
+  query: string;
+}): Promise<ConsentResult> {
   const v = await revalidate(input.query);
   if ("error" in v) return { error: v.error ?? "Invalid request" };
   return { redirectUrl: denyAuthorization(oauthConfig, v.request) };

@@ -39,7 +39,7 @@ export function ConsentForm({
   const [companyId, setCompanyId] = useState(
     companies.some((c) => c.id === defaultCompanyId)
       ? defaultCompanyId
-      : (companies[0]?.id ?? ""),
+      : companies[0]?.id ?? "",
   );
   const [selected, setSelected] = useState<string[]>(scopes.map((s) => s.name));
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +114,10 @@ export function ConsentForm({
               onCheckedChange={(v) => toggle(s.name, v === true)}
             />
             <div className="grid gap-0.5 leading-none">
-              <Label htmlFor={`scope-${s.name}`} className="flex items-center gap-2">
+              <Label
+                htmlFor={`scope-${s.name}`}
+                className="flex items-center gap-2"
+              >
                 {s.title}
                 {s.access === "write" && <Badge variant="warning">write</Badge>}
               </Label>

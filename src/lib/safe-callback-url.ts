@@ -10,6 +10,8 @@ export function safeCallbackUrl(
   if (!v || !v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\")) {
     return fallback;
   }
-  if (/[\u0000-\u001f]/.test(v)) return fallback;
+  for (let i = 0; i < v.length; i++) {
+    if (v.charCodeAt(i) < 0x20) return fallback;
+  }
   return v;
 }

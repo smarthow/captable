@@ -32,7 +32,9 @@ export const oauthGrantRouter = createTRPCRouter({
     });
 
     const companies = await ctx.db.company.findMany({
-      where: { id: { in: Array.from(new Set(grants.map((g) => g.companyId))) } },
+      where: {
+        id: { in: Array.from(new Set(grants.map((g) => g.companyId))) },
+      },
       select: { id: true, name: true },
     });
     const companyName = new Map(companies.map((c) => [c.id, c.name]));
@@ -58,10 +60,17 @@ export const oauthGrantRouter = createTRPCRouter({
       const { db, session, requestIp, userAgent } = ctx;
       const grant = await db.oAuthGrant.findFirst({
         where: { id: input.grantId, userId: session.user.id, revokedAt: null },
-        select: { id: true, companyId: true, client: { select: { clientName: true } } },
+        select: {
+          id: true,
+          companyId: true,
+          client: { select: { clientName: true } },
+        },
       });
       if (!grant) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Connected app not found" });
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Connected app not found",
+        });
       }
 
       await db.$transaction(async (tx) => {
@@ -73,12 +82,17 @@ export const oauthGrantRouter = createTRPCRouter({
             actor: { type: "user", id: session.user.id },
             context: { requestIp, userAgent },
             target: [{ type: "oauthGrant", id: grant.id }],
-            summary: `${session.user.name ?? session.user.email} disconnected ${grant.client.clientName}`,
+            summary: `${session.user.name ?? session.user.email} disconnected ${
+              grant.client.clientName
+            }`,
           },
           tx,
         );
       });
 
-      return { success: true, message: `${grant.client.clientName} was disconnected` };
+      return {
+        success: true,
+        message: `${grant.client.clientName} was disconnected`,
+      };
     }),
 });

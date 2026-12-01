@@ -60,14 +60,19 @@ export function ConnectedAppsTable({ grants }: { grants: Grants }) {
               <TableCell>
                 <div className="font-medium">{g.clientName}</div>
                 <div className="text-xs text-muted-foreground">
-                  {g.publisher ? `Published by ${g.publisher}` : "Unverified app"}
+                  {g.publisher
+                    ? `Published by ${g.publisher}`
+                    : "Unverified app"}
                 </div>
               </TableCell>
               <TableCell>{g.companyName}</TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
                   {g.scopes.map((s) => (
-                    <Badge key={s} variant={s.endsWith(":write") ? "warning" : "secondary"}>
+                    <Badge
+                      key={s}
+                      variant={s.endsWith(":write") ? "warning" : "secondary"}
+                    >
                       {s}
                     </Badge>
                   ))}
@@ -80,7 +85,11 @@ export function ConnectedAppsTable({ grants }: { grants: Grants }) {
                 {g.lastUsedAt ? dayjsExt().to(g.lastUsedAt) : "Never"}
               </TableCell>
               <TableCell className="text-right">
-                <Button variant="outline" size="sm" onClick={() => setTarget(g)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setTarget(g)}
+                >
                   Disconnect
                 </Button>
               </TableCell>
@@ -92,7 +101,9 @@ export function ConnectedAppsTable({ grants }: { grants: Grants }) {
       <AlertDialog open={!!target} onOpenChange={(o) => !o && setTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Disconnect {target?.clientName}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Disconnect {target?.clientName}?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               The app immediately loses access to {target?.companyName}. Any
               conversation using it will need you to connect it again.

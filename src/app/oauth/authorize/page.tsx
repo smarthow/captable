@@ -39,7 +39,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ErrorCard({ title, description }: { title: string; description: string }) {
+function ErrorCard({
+  title,
+  description,
+}: { title: string; description: string }) {
   return (
     <Shell>
       <h1 className="mb-2 text-center text-xl font-semibold">{title}</h1>
@@ -94,7 +97,9 @@ export default async function AuthorizePage({
   const { client, redirectUri, scopes } = result.request;
   const redirectHost = (() => {
     const u = new URL(redirectUri);
-    return u.protocol === "https:" || u.protocol === "http:" ? u.host : `${u.protocol}//${u.host}`;
+    return u.protocol === "https:" || u.protocol === "http:"
+      ? u.host
+      : `${u.protocol}//${u.host}`;
   })();
 
   return (
