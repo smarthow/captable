@@ -30,9 +30,9 @@ functions below are implemented.
 
 | Model | Contract fields |
 | --- | --- |
-| `CompanySettings` (1:1 Company) | `jurisdictionCode` (default `GENERIC`), `entityType`, `functionalCurrency`, `locale`, `enabledModules String[]`, `vestingTemplates Json` (`VestingTemplate[]` = `{ id, name, vestingMonths, cliffMonths, frequencyMonths, acceleration? }`), `instrumentTemplates Json` (`InstrumentTemplate[]`, see §7). Empty template arrays ⇒ use the pack defaults. |
+| `CompanySettings` (1:1 Company) | `jurisdictionCode` (default `GENERIC`), `entityType`, `functionalCurrency`, `locale`, `enabledModules String[]`, `vestingTemplates Json` (`VestingTemplate[]` = `{ id, name, vestingMonths, cliffMonths, frequencyMonths, acceleration? }`), `instrumentTemplates Json` (`InstrumentTemplate[]`, see §7), `charterAmendedAndRestated Boolean @default(false)`, `charterEffectiveDate DateTime?`. Empty template arrays ⇒ use the pack defaults. |
 | `Company` | `parentCompanyId?`, `ownershipPct Decimal?` (parent's stake, fraction), `subsidiaries`. |
-| `ShareClass` | `parValue`, `pricePerShare`, multiples → `Decimal`; `currency`; `certificatePrefix?`; `nextCertificateNumber Int @default(1)` (increment atomically in the issuing transaction). |
+| `ShareClass` | `parValue`, `pricePerShare`, multiples → `Decimal`; `currency`; `certificatePrefix?`; `nextCertificateNumber Int @default(1)` (increment atomically in the issuing transaction); `authorizedInCharter Boolean @default(true)`. |
 | `Share` / `Option` | `quantity BigInt`; money → `Decimal`; `currency`; stakeholder `onDelete: Restrict`. |
 | `Investment` | `amount Decimal`, `currency`, `originalAmount?`, `originalCurrency?`, `fxRate?`, `fxDate?`, `fundingRoundId?`, stakeholder `Restrict`. |
 | `Safe` | `capital`, `valuationCap?`, `discountRate?` → `Decimal`; `currency`; FX fields; `instrumentTemplateCode?`; stakeholder `Restrict`. |
@@ -165,7 +165,9 @@ genericPack; validateTransactionStructure(tx); validateRoundStructure(round)
 ShareClassState[]` (`{ id, name, kind, authorizedShares, issued, reserved,
 parValue }`), and optional `poolReserved`, `asConvertedOutstanding`,
 `asConvertedByClass`, `latestValuation`, `valuations[]`, `charter {
-amendedAndRestated, effectiveDate, authorizedClassIds }`, `restrictedGrants[]`,
+amendedAndRestated, effectiveDate, authorizedClassIds }` (built from
+`CompanySettings.charterAmendedAndRestated`, `CompanySettings.charterEffectiveDate`
+and the ids of share classes with `authorizedInCharter = true`), `restrictedGrants[]`,
 `offerings[]`, `convertibles[]`, `corporateActs[]`, `capital { declared, paidIn,
 authorized? }`. GENERIC ignores the optional ones. `PackValidationContext` =
 `PackCompanyContext & { subject }`.

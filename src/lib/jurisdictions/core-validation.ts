@@ -160,7 +160,7 @@ export function validateTransactionStructure(
           ),
         );
       }
-      if (isConvertible && !tx.amount?.isPositive()) {
+      if (isConvertible && !tx.amount?.gt(0)) {
         issues.push(
           err(
             "missing_principal",
@@ -180,7 +180,7 @@ export function validateTransactionStructure(
 /** Jurisdiction-agnostic structural checks for a round draft. */
 export function validateRoundStructure(round: RoundDraft): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
-  if (round.pricePerShare && !round.pricePerShare.isPositive()) {
+  if (round.pricePerShare && !round.pricePerShare.gt(0)) {
     issues.push(
       err(
         "invalid_price",
