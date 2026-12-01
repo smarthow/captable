@@ -1,7 +1,8 @@
 name: CI
 
-# PR quality gate. Job `name:`s are used as required status checks in branch
-# protection — do NOT rename them without updating the protection rule.
+# PR quality gate. Job `name:`s are status-check names. "Lint & typecheck" and
+# "Docker build" are REQUIRED by branch protection on main — never rename them.
+# The other names are stable too (candidates for required checks).
 
 on:
   pull_request:
@@ -32,10 +33,11 @@ env:
   UPLOAD_BUCKET_PRIVATE: captable-private-bucket
 
 jobs:
-  lint:
-    name: lint
+  checks:
+    # Required status check on main — keep this name.
+    name: Lint & typecheck
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,14 +57,6 @@ jobs:
           if [ ${#files[@]} -eq 0 ]; then echo "no source files changed"; exit 0; fi
           printf '%s\n' "${files[@]}"
           pnpm exec biome ci --no-errors-on-unmatched "${files[@]}"
-
-  typecheck:
-    name: typecheck
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
       # next-env.d.ts is gitignored (next build generates it); recreate it so
       # asset imports type-check.
       - name: tsc
@@ -98,7 +92,7 @@ jobs:
           }
 
   build:
-    name: build
+    name: next-build
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -163,7 +157,8 @@ jobs:
             --exit-code
 
   docker:
-    name: docker-build
+    # Required status check on main — keep this name.
+    name: Docker build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
