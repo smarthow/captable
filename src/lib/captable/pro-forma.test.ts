@@ -52,8 +52,9 @@ describe("modelPricedRound", () => {
     expect(r.poolIncrease).toBe(884_616n);
     expect(r.pricePerShare.toString()).toBe("1.7333");
     expect(r.preMoneyFullyDilutedShares).toBe(10_384_616n);
-    expect(r.newInvestorShares[0]?.shares).toBe(3_461_546n);
-    expect(r.postMoneyFullyDilutedShares).toBe(13_846_162n);
+    // 6,000,000 / 1.7333 (price rounded down to 4 dp) = 3,461,605.03…
+    expect(r.newInvestorShares[0]?.shares).toBe(3_461_605n);
+    expect(r.postMoneyFullyDilutedShares).toBe(13_846_221n);
     const poolPct = d(r.postMoneyAvailablePool.toString()).div(
       r.postMoneyFullyDilutedShares.toString(),
     );

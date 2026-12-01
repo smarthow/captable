@@ -212,7 +212,7 @@ describe("buildCapTable", () => {
           entry({
             type: "ISSUANCE",
             kind: "SHARE",
-            stakeholderId: `s${i}`,
+            toStakeholderId: `s${i}`,
             shareClassId: r() < 0.5 ? "common" : "pref",
             quantity: BigInt(randInt(r, 1, 10_000_000)),
           }),
@@ -224,7 +224,7 @@ describe("buildCapTable", () => {
             entry({
               type: "ISSUANCE",
               kind: "OPTION",
-              stakeholderId: `s${i}`,
+              toStakeholderId: `s${i}`,
               equityPlanId: "plan",
               optionId: `o${i}`,
               quantity: grant,
