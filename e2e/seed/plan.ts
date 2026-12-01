@@ -25,6 +25,19 @@ export const toShares = (value: string): bigint => {
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 const ISO_4217 = /^[A-Z]{3}$/;
 
+/** Decimal string in [0, 1] (or (0, 1] when allowZero is false). */
+export const isFraction = (value: string, { allowZero = true } = {}) => {
+  if (!/^\d+(\.\d+)?$/.test(value)) return false;
+  const n = Number(value);
+  return n <= 1 && (allowZero ? n >= 0 : n > 0);
+};
+
+const assertRate = (value: string | undefined, label: string) => {
+  if (value !== undefined && !isFraction(value)) {
+    throw new Error(`${label}: rate must be a fraction in [0, 1], got "${value}"`);
+  }
+};
+
 export const assertMoney = (money: Money, label: string) => {
   if (!DECIMAL.test(money.amount)) {
     throw new Error(`${label}: invalid decimal amount "${money.amount}"`);
@@ -97,9 +110,8 @@ export const validateScenarios = (scenarios: Scenario[]) => {
           `${s.key}: parent "${s.parent.scenario}" must be seeded first`,
         );
       }
-      const pct = Number(s.parent.ownershipPercent);
-      if (!DECIMAL.test(s.parent.ownershipPercent) || pct <= 0 || pct > 100) {
-        throw new Error(`${s.key}: invalid ownershipPercent`);
+      if (!isFraction(s.parent.ownershipPct, { allowZero: false })) {
+        throw new Error(`${s.key}: ownershipPct must be a fraction in (0, 1]`);
       }
     }
     seenScenarioKeys.add(s.key);
@@ -160,11 +172,14 @@ export const validateScenarios = (scenarios: Scenario[]) => {
       if (safe.valuationCap) {
         assertMoney(safe.valuationCap, `${s.key}/${safe.publicId}.cap`);
       }
+      assertRate(safe.discountRate, `${s.key}/${safe.publicId}.discountRate`);
       toDate(safe.issueDate);
     }
     for (const c of s.convertibles) {
       ref("stakeholder", c.stakeholder, holders);
       assertMoney(c.capital, `${s.key}/${c.publicId}.capital`);
+      assertRate(c.discountRate, `${s.key}/${c.publicId}.discountRate`);
+      assertRate(c.interestRate, `${s.key}/${c.publicId}.interestRate`);
       if (toDate(c.maturityDate) <= toDate(c.issueDate)) {
         throw new Error(`${s.key}/${c.publicId}: maturity before issue`);
       }

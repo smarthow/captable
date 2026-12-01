@@ -5,7 +5,8 @@
  * reserved `.example` TLD (RFC 2606) so nothing can ever be delivered.
  *
  * The data is schema-agnostic on purpose: money is a decimal string with an
- * ISO-4217 currency and share counts are integer strings (parsed to BigInt).
+ * ISO-4217 currency, share counts are integer strings (parsed to BigInt) and
+ * rates/percentages are fractions (20% = "0.2"), as in the W3 contract.
  * `e2e/seed/` maps these fixtures to the current Prisma schema, so schema
  * changes only touch the seed writer, never the scenarios or the specs.
  */
@@ -96,6 +97,7 @@ export type ScenarioSafe = {
 export type ScenarioConvertible = {
   publicId: string;
   stakeholder: string;
+  /** An `InstrumentKind` from the company-settings contract. */
   instrument: "CONVERTIBLE_NOTE" | "BR_INVESTIMENTO_ANJO";
   capital: Money;
   conversionCap?: Money;
@@ -140,8 +142,11 @@ export type Scenario = {
     zipcode: string;
     country: string;
   };
-  /** Group structure: set on subsidiaries only. */
-  parent?: { scenario: Scenario["key"]; ownershipPercent: string };
+  /**
+   * Group structure: set on subsidiaries only. `ownershipPct` is the parent's
+   * stake as a fraction in (0, 1] (contract: Company.ownershipPct).
+   */
+  parent?: { scenario: Scenario["key"]; ownershipPct: string };
   admin: ScenarioUser;
   shareClasses: ScenarioShareClass[];
   stakeholders: ScenarioStakeholder[];
@@ -340,7 +345,7 @@ const usStartup: Scenario = {
       type: "POST_MONEY",
       capital: usd("750000.00"),
       valuationCap: usd("10000000.00"),
-      discountRate: "20",
+      discountRate: "0.2",
       issueDate: "2024-11-20",
     },
   ],
@@ -458,7 +463,7 @@ const brLtda: Scenario = {
       instrument: "BR_INVESTIMENTO_ANJO",
       capital: brl("300000.00"),
       conversionCap: brl("6000000.00"),
-      discountRate: "20",
+      discountRate: "0.2",
       issueDate: "2025-02-10",
       maturityDate: "2030-02-10",
       terms:
@@ -575,7 +580,7 @@ const groupSubsidiary: Scenario = {
     zipcode: "01000-000",
     country: "BR",
   },
-  parent: { scenario: "group-parent", ownershipPercent: "100" },
+  parent: { scenario: "group-parent", ownershipPct: "1" },
   admin: {
     name: "Lia Imaginaria",
     email: "admin@group-subsidiary.example",

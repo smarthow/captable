@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Scenario, allScenarios, scenarios } from "../fixtures/scenarios";
 import {
+  isFraction,
   issuedByClass,
   reservedByClass,
   toDate,
@@ -24,7 +25,7 @@ describe("e2e scenarios", () => {
   it("scenario 3 subsidiary is 100% owned by the parent and uses BRL", () => {
     expect(scenarios.groupSubsidiary.parent).toEqual({
       scenario: "group-parent",
-      ownershipPercent: "100",
+      ownershipPct: "1",
     });
     expect(scenarios.groupSubsidiary.company.functionalCurrency).toBe("BRL");
   });
@@ -98,6 +99,14 @@ describe("plan helpers", () => {
     expect(() =>
       validateScenarios([scenarios.brLtda, clone(scenarios.brLtda)]),
     ).toThrow(/Duplicate/);
+  });
+
+  it("rejects percentages that are not fractions", () => {
+    const s = clone(scenarios.usStartup);
+    s.safes[1] = { ...s.safes[1]!, discountRate: "20" };
+    expect(() => validateScenarios([s])).toThrow(/fraction/);
+    expect(isFraction("0.2")).toBe(true);
+    expect(isFraction("0", { allowZero: false })).toBe(false);
   });
 
   it("rejects invalid money", () => {
