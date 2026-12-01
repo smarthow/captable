@@ -1,0 +1,127 @@
+import type { MessageKey } from "./en";
+
+export const ptBR: Record<MessageKey, string> = {
+  "corporateStructure.title": "Estrutura societária",
+  "corporateStructure.description":
+    "Jurisdição, tipo societário, moeda, idioma, módulos e modelos usados em todo o cap table.",
+  "corporateStructure.save": "Salvar alterações",
+  "corporateStructure.saved": "Estrutura societária atualizada",
+  "corporateStructure.saveError":
+    "Não foi possível atualizar a estrutura societária",
+  "corporateStructure.noPermission":
+    "Você não tem permissão para alterar as configurações da empresa.",
+
+  "corporateStructure.jurisdiction.title": "Jurisdição",
+  "corporateStructure.jurisdiction.description":
+    "Regras, relatórios e prazos vêm do pacote da jurisdição.",
+  "corporateStructure.jurisdiction.label": "Jurisdição",
+  "corporateStructure.entityType.label": "Tipo societário",
+  "corporateStructure.jurisdiction.changeWarning":
+    "Alterar a jurisdição ou o tipo societário muda validações e relatórios. Os títulos existentes são mantidos.",
+
+  "corporateStructure.currency.label": "Moeda funcional",
+  "corporateStructure.currency.help":
+    "Moeda ISO 4217 usada no cap table e nos relatórios.",
+  "corporateStructure.locale.label": "Idioma e formatos",
+
+  "corporateStructure.modules.title": "Módulos",
+  "corporateStructure.modules.description":
+    "Desative os módulos que a empresa não usa.",
+  "module.captable": "Cap table",
+  "module.securities": "Títulos",
+  "module.fundraise": "Captação",
+  "module.transactions": "Transações",
+  "module.reports": "Relatórios",
+
+  "corporateStructure.instruments.title": "Modelos de instrumentos",
+  "corporateStructure.instruments.description":
+    "Instrumentos conversíveis disponíveis ao registrar investimentos.",
+  "corporateStructure.vesting.title": "Modelos de vesting",
+  "corporateStructure.vesting.description":
+    "Padrão de mercado: 48 meses com cliff de 12 meses.",
+  "corporateStructure.vesting.summary":
+    "{months} meses, cliff de {cliff} meses, a cada {frequency} mês(es)",
+  "corporateStructure.vesting.add": "Adicionar modelo",
+  "corporateStructure.vesting.name": "Nome",
+  "corporateStructure.vesting.months": "Total de meses",
+  "corporateStructure.vesting.cliff": "Cliff (meses)",
+  "corporateStructure.vesting.frequency": "Frequência (meses)",
+  "corporateStructure.vesting.acceleration": "Aceleração",
+  "acceleration.NONE": "Nenhuma",
+  "acceleration.SINGLE_TRIGGER": "Single trigger",
+  "acceleration.DOUBLE_TRIGGER": "Double trigger",
+  "common.remove": "Remover",
+
+  "corporateStructure.group.title": "Estrutura de grupo",
+  "corporateStructure.group.description":
+    "Opcional. Vincule esta empresa a uma controladora, por exemplo uma holding nos EUA com subsidiária no Brasil.",
+  "corporateStructure.group.parent": "Controladora",
+  "corporateStructure.group.none": "Sem controladora",
+  "corporateStructure.group.ownership": "Participação da controladora (%)",
+
+  "onboarding.jurisdiction.title": "Onde a empresa está constituída?",
+  "onboarding.jurisdiction.description":
+    "Pré-configuramos classes, instrumentos e vesting para você. Tudo pode ser alterado depois.",
+  "onboarding.preset.shareClasses": "Classes",
+  "onboarding.preset.instruments": "Instrumentos",
+  "onboarding.preset.vesting": "Vesting",
+
+  "jurisdiction.GENERIC": "Outra / genérica",
+  "jurisdiction.US-DE": "Estados Unidos – Delaware",
+  "jurisdiction.BR": "Brasil",
+  "entityType.C_CORP": "C corporation",
+  "entityType.LLC": "Limited liability company (LLC)",
+  "entityType.LTDA": "Sociedade limitada (Ltda)",
+  "entityType.SA": "Sociedade anônima (S.A.)",
+  "entityType.CORPORATION": "Sociedade por ações",
+  "entityType.PARTNERSHIP": "Sociedade de pessoas",
+  "entityType.OTHER": "Outro",
+  "equityUnit.SHARE": "ações",
+  "equityUnit.QUOTA": "quotas",
+  "equityUnit.UNIT": "units",
+
+  "us-de.authorized_shares_exceeded":
+    "{className}: ações emitidas, reservadas e as-converted ({required}) excedem as {authorized} ações autorizadas.",
+  "us-de.par_value_negative": "{className}: o par value não pode ser negativo.",
+  "us-de.par_value_precision":
+    "{className}: o par value {parValue} tem mais de {maxDecimals} casas decimais.",
+  "us-de.issue_price_below_par":
+    "{className}: ações não podem ser emitidas abaixo do par value ({parValue}).",
+  "us-de.preferred_requires_restated_charter":
+    "{className}: ações preferenciais exigem um charter alterado e consolidado (A&R) vigente até {issueDate}.",
+  "us-de.409a_missing": "Não há avaliação 409A vigente em {grantDate}.",
+  "us-de.409a_expired":
+    "A avaliação 409A de {valuationDate} expirou em {expiresAt}.",
+  "us-de.exercise_price_below_fmv":
+    "O preço de exercício {exercisePrice} está abaixo do mínimo {minimum} (FMV 409A {fmv}).",
+  "br.quota_nominal_value_required":
+    "{className}: as quotas devem ter valor nominal positivo.",
+  "br.capital_social_mismatch":
+    "O capital subscrito ({subscribed}) difere do capital social declarado ({declared}).",
+  "br.paid_in_negative": "O capital integralizado não pode ser negativo.",
+  "br.paid_in_exceeds_capital":
+    "O capital integralizado ({paidIn}) excede o capital social ({declared}).",
+  "br.non_voting_preferred_limit":
+    "Ações preferenciais sem voto ({nonVoting}) excedem 50% do total de ações ({total}).",
+  "br.authorized_capital_exceeded":
+    "O capital subscrito ({subscribed}) excede o capital autorizado ({authorized}).",
+  "br.anjo_principal_required":
+    "O aporte do investidor-anjo deve ser maior que zero.",
+  "br.anjo_remuneration_term":
+    "O investidor-anjo pode ser remunerado por no máximo 84 meses (7 anos).",
+  "br.anjo_redemption_lock":
+    "O resgate só é permitido após, no mínimo, 24 meses do aporte.",
+  "br.ptax_date_outside_year_end":
+    "A data da PTAX {date} não está em dezembro de {year}.",
+  "br.tax_residence_unknown":
+    "{name} não tem residência fiscal informada e foi excluído do relatório.",
+
+  "us-de.83b_election": "Eleição 83(b)",
+  "us-de.annual_report_franchise_tax":
+    "Annual report e franchise tax de Delaware",
+  "us-de.llc_annual_tax": "Taxa anual de LLC em Delaware",
+  "us-de.form_d": "Registro do Form D",
+  "br.annual_meeting": "Reunião/assembleia anual (aprovação de contas)",
+  "br.junta_registration": "Registro na Junta Comercial",
+  "br.convertible_maturity": "Vencimento de conversível",
+};
