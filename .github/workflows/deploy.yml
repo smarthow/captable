@@ -40,3 +40,24 @@ jobs:
       - name: Cleanup
         if: always()
         run: rm -f ~/.ssh/deploy_key
+      - name: Checkout smoke test
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/deploy
+      # Public URL through the Cloudflare tunnel. App checks use the Access service token;
+      # MCP/OAuth checks run without it to prove the Access bypass (deploy/selfhost/README.md).
+      # Skipped until the PUBLIC_URL variable is set. A failure here does not roll back:
+      # see "Manual deploy / rollback" in the README.
+      - name: Smoke tests
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          EXPECTED_VERSION: ${{ github.sha }}
+          REQUIRE_MCP: ${{ vars.REQUIRE_MCP || 'false' }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then
+            echo "::notice::PUBLIC_URL is not set; skipping post-deploy smoke tests."
+            exit 0
+          fi
+          bash scripts/deploy/smoke.sh "$PUBLIC_URL"
