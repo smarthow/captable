@@ -2,10 +2,10 @@
  * Onboarding catalog: entity types, default share classes, instrument
  * templates and vesting templates a jurisdiction offers.
  *
- * `InstrumentTemplate`, `InstrumentKind` and `VestingTemplate` mirror the
- * engine contract in `src/lib/captable/types.ts` (swap for imports once it
- * merges); conversion math lives in the engine and
- * templates only select a conversion method and default terms.
+ * `InstrumentTemplate`, `InstrumentTypeDef` and `VestingTemplate` mirror the
+ * engine contract in `src/lib/captable/types.ts` (swapped for imports once it
+ * merges). Conversion math lives in the engine; templates only select a
+ * conversion method and default terms.
  */
 
 export type SecurityKind =
@@ -15,20 +15,20 @@ export type SecurityKind =
   | "CONVERTIBLE_NOTE"
   | "WARRANT";
 
-export type InstrumentKind =
-  | "SAFE_POST_MONEY"
-  | "SAFE_PRE_MONEY"
-  | "SAFE_MFN"
-  | "CONVERTIBLE_NOTE"
-  | "KISS"
-  | "BR_MUTUO"
-  | "BR_INVESTIMENTO_ANJO";
+export type ConversionMethod =
+  | "POST_MONEY_SAFE"
+  | "PRE_MONEY_SAFE"
+  | "MFN_SAFE"
+  | "CONVERTIBLE_NOTE";
 
 export interface InstrumentTemplate {
-  /** Stable key referenced by Safe/ConvertibleNote.instrumentTemplateKey. */
-  key: string;
-  kind: InstrumentKind;
-  label: string;
+  /** Template code, e.g. "POST_MONEY_SAFE", "BR_MUTUO_CONVERSIVEL". */
+  code: string;
+  name: string;
+  /** Ledger security kind the instrument is recorded as. */
+  kind: SecurityKind;
+  /** Conversion formula used by the engine. */
+  method: ConversionMethod;
   enabled: boolean;
   /** Decimal strings; rates as fractions. */
   defaults?: {
@@ -42,14 +42,15 @@ export interface InstrumentTemplate {
 }
 
 export interface InstrumentTypeDef {
-  kind: InstrumentKind;
+  /** Instrument template code. */
+  code: string;
   label: string;
-  securityKind: SecurityKind;
+  kind: SecurityKind;
 }
 
 export interface VestingTemplate {
-  key: string;
-  label: string;
+  id: string;
+  name: string;
   vestingMonths: number;
   cliffMonths: number;
   frequencyMonths: number;
@@ -76,31 +77,31 @@ export interface EntityTypePreset {
   supportsPreferred: boolean;
   supportsOptionPool: boolean;
   defaultShareClasses: DefaultShareClass[];
-  /** Keys of the pack's instrument templates enabled by default. */
+  /** Codes of the pack's instrument templates enabled by default. */
   enabledInstrumentTemplates: string[];
 }
 
 /** Market default: 48 months with a 12-month cliff, monthly thereafter. */
 export const STANDARD_VESTING_TEMPLATES: VestingTemplate[] = [
   {
-    key: "standard-48-12",
-    label: "4 years, 1-year cliff, monthly",
+    id: "standard-48-12",
+    name: "4 years, 1-year cliff, monthly",
     vestingMonths: 48,
     cliffMonths: 12,
     frequencyMonths: 1,
     acceleration: "NONE",
   },
   {
-    key: "standard-48-12-double-trigger",
-    label: "4 years, 1-year cliff, monthly, double-trigger acceleration",
+    id: "standard-48-12-double-trigger",
+    name: "4 years, 1-year cliff, monthly, double-trigger acceleration",
     vestingMonths: 48,
     cliffMonths: 12,
     frequencyMonths: 1,
     acceleration: "DOUBLE_TRIGGER",
   },
   {
-    key: "monthly-48-no-cliff",
-    label: "4 years, no cliff, monthly",
+    id: "monthly-48-no-cliff",
+    name: "4 years, no cliff, monthly",
     vestingMonths: 48,
     cliffMonths: 0,
     frequencyMonths: 1,
@@ -115,6 +116,6 @@ export function templatesForEntity(
 ): InstrumentTemplate[] {
   return all.map((t) => ({
     ...t,
-    enabled: entity.enabledInstrumentTemplates.includes(t.key),
+    enabled: entity.enabledInstrumentTemplates.includes(t.code),
   }));
 }

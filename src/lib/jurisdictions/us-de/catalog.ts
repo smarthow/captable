@@ -6,36 +6,36 @@ import type {
 
 export const US_DE_INSTRUMENT_TEMPLATES: InstrumentTemplate[] = [
   {
-    key: "safe-post-money",
-    kind: "SAFE_POST_MONEY",
-    label: "Post-money SAFE",
+    code: "POST_MONEY_SAFE",
+    name: "Post-money SAFE",
+    kind: "SAFE",
+    method: "POST_MONEY_SAFE",
     enabled: true,
     defaults: { proRata: false },
   },
   {
-    key: "safe-pre-money",
-    kind: "SAFE_PRE_MONEY",
-    label: "Pre-money SAFE",
+    code: "PRE_MONEY_SAFE",
+    name: "Pre-money SAFE",
+    kind: "SAFE",
+    method: "PRE_MONEY_SAFE",
     enabled: true,
   },
   {
-    key: "convertible-note",
+    code: "CONVERTIBLE_NOTE",
+    name: "Convertible note",
     kind: "CONVERTIBLE_NOTE",
-    label: "Convertible note",
+    method: "CONVERTIBLE_NOTE",
     enabled: true,
     defaults: { interestMethod: "SIMPLE", termMonths: 24 },
   },
 ];
 
-export const US_DE_INSTRUMENT_TYPES: InstrumentTypeDef[] = [
-  { kind: "SAFE_POST_MONEY", label: "Post-money SAFE", securityKind: "SAFE" },
-  { kind: "SAFE_PRE_MONEY", label: "Pre-money SAFE", securityKind: "SAFE" },
-  {
-    kind: "CONVERTIBLE_NOTE",
-    label: "Convertible note",
-    securityKind: "CONVERTIBLE_NOTE",
-  },
-];
+export const US_DE_INSTRUMENT_TYPES: InstrumentTypeDef[] =
+  US_DE_INSTRUMENT_TEMPLATES.map(({ code, name, kind }) => ({
+    code,
+    label: name,
+    kind,
+  }));
 
 export const US_DE_ENTITY_TYPES: EntityTypePreset[] = [
   {
@@ -55,9 +55,9 @@ export const US_DE_ENTITY_TYPES: EntityTypePreset[] = [
       },
     ],
     enabledInstrumentTemplates: [
-      "safe-post-money",
-      "safe-pre-money",
-      "convertible-note",
+      "POST_MONEY_SAFE",
+      "PRE_MONEY_SAFE",
+      "CONVERTIBLE_NOTE",
     ],
   },
   {
@@ -77,7 +77,7 @@ export const US_DE_ENTITY_TYPES: EntityTypePreset[] = [
         votesPerShare: 1,
       },
     ],
-    enabledInstrumentTemplates: ["convertible-note"],
+    enabledInstrumentTemplates: ["CONVERTIBLE_NOTE"],
   },
 ];
 

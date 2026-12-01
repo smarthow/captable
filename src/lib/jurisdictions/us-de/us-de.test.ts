@@ -476,7 +476,7 @@ describe("compliance deadlines", () => {
 
 describe("catalog", () => {
   test("C-corp defaults reference existing instrument templates", () => {
-    const codes = new Set(US_DE_INSTRUMENT_TEMPLATES.map((t) => t.key));
+    const codes = new Set(US_DE_INSTRUMENT_TEMPLATES.map((t) => t.code));
     for (const e of US_DE_ENTITY_TYPES) {
       for (const t of e.enabledInstrumentTemplates) {
         expect(codes.has(t)).toBe(true);

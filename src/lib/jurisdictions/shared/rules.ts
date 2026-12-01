@@ -36,6 +36,9 @@ export interface ComplianceEvent {
   dueDate: Date;
   severity: RuleSeverity;
   description?: string;
+  /** Pack-defined category, e.g. "tax", "filing", "valuation". */
+  kind?: string;
+  params?: Record<string, string>;
   /** Related entity ids (grant, round, company…). */
   refs?: string[];
   /** Legal or regulatory reference. */
