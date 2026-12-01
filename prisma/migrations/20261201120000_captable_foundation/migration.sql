@@ -45,6 +45,8 @@ CREATE TABLE "CompanySettings" (
     "enabledModules" TEXT[] DEFAULT ARRAY['captable', 'securities', 'fundraise', 'transactions', 'reports']::TEXT[],
     "vestingTemplates" JSONB NOT NULL DEFAULT '[]',
     "instrumentTemplates" JSONB NOT NULL DEFAULT '[]',
+    "charterAmendedAndRestated" BOOLEAN NOT NULL DEFAULT false,
+    "charterEffectiveDate" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -90,7 +92,8 @@ ON CONFLICT ("companyId") DO NOTHING;
 -- float8 -> numeric keeps 15 significant digits, which drops binary noise
 -- (e.g. 0.1 stays 0.1) and never loses user-entered precision.
 -- ---------------------------------------------------------------------------
-ALTER TABLE "ShareClass" ADD COLUMN     "certificatePrefix" TEXT,
+ALTER TABLE "ShareClass" ADD COLUMN     "authorizedInCharter" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN     "certificatePrefix" TEXT,
 ADD COLUMN     "currency" CHAR(3) NOT NULL DEFAULT 'USD',
 ADD COLUMN     "nextCertificateNumber" INTEGER NOT NULL DEFAULT 1,
 ALTER COLUMN "parValue" SET DATA TYPE DECIMAL(38,18),
