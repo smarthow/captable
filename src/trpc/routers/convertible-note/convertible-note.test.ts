@@ -169,7 +169,8 @@ describe("serializeConvertibleNote", () => {
       },
       new Date("2026-06-01T00:00:00Z"),
     );
-    expect(dto.accruedInterest).toBe("4000.00");
+    // 182 days (2025-01-01 → 2025-07-02) × 8% ÷ 365
+    expect(dto.accruedInterest).toBe("3989.04");
     expect(dto.maturityAlert).toBeNull();
     expect(dto.allowedTransitions).toEqual([]);
     expect(dto.editable).toBe(false);

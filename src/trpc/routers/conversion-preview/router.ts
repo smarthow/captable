@@ -1,3 +1,4 @@
+import type { ConvertibleInstrument } from "@/lib/captable";
 import {
   noteToInstrument,
   previewConversion,
@@ -34,7 +35,7 @@ export const conversionPreviewRouter = createTRPCRouter({
       const conversionDate = new Date(input.conversionDate);
       const templates = await loadInstrumentTemplates(db, companyId);
 
-      let instrument;
+      let instrument: ConvertibleInstrument;
       if (input.instrument.type === "SAFE") {
         const safe = await db.safe.findFirst({
           where: { id: input.instrument.id, companyId },
