@@ -165,7 +165,7 @@ model Company {
   // group leave these null. `ownershipPct` is the parent's ownership of this
   // company, as a fraction in [0, 1].
   parentCompanyId String?
-  parentCompany   Company?  @relation("CompanyGroup", fields: [parentCompanyId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  parentCompany   Company?  @relation("CompanyGroup", fields: [parentCompanyId], references: [id], onDelete: SetNull, onUpdate: Restrict)
   subsidiaries    Company[] @relation("CompanyGroup")
   ownershipPct    Decimal?  @db.Decimal(38, 18)
 
@@ -1183,12 +1183,12 @@ model SecurityTransaction {
 
   /// Row this one reverses (at most one reversal per row).
   reversalOfId String?              @unique
-  reversalOf   SecurityTransaction? @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reversalOf   SecurityTransaction? @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reversedBy   SecurityTransaction? @relation("LedgerReversal")
 
   /// Links derived rows (e.g. shares issued by an EXERCISE or CONVERSION) to their origin.
   parentTransactionId String?
-  parentTransaction   SecurityTransaction?  @relation("LedgerParent", fields: [parentTransactionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  parentTransaction   SecurityTransaction?  @relation("LedgerParent", fields: [parentTransactionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   childTransactions   SecurityTransaction[] @relation("LedgerParent")
 
   documentId String?
