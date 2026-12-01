@@ -54,8 +54,7 @@ const makeDb = ({
   };
   const db = {
     $transaction: vi.fn(
-      async (fn: (t: typeof tx) => Promise<unknown>, _opts?: unknown) =>
-        fn(tx),
+      async (fn: (t: typeof tx) => Promise<unknown>, _opts?: unknown) => fn(tx),
     ),
   };
   return { db, tx };

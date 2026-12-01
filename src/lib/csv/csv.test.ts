@@ -30,14 +30,14 @@ describe("toCsv", () => {
     const csv = toCsv(
       ["Name", "=Class"],
       [
-        ["=HYPERLINK(\"http://x\")", 10],
+        ['=HYPERLINK("http://x")', 10],
         ["Jane", -3],
       ],
     );
 
     expect(csv.split("\r\n")).toEqual([
       "Name,'=Class",
-      "\"'=HYPERLINK(\"\"http://x\"\")\",10",
+      '"\'=HYPERLINK(""http://x"")",10',
       "Jane,-3",
     ]);
   });

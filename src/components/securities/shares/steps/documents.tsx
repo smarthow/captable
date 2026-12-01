@@ -1,9 +1,9 @@
 "use client";
 
 import { uploadFile } from "@/common/uploads";
+import { popModal } from "@/components/modals";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { popModal } from "@/components/modals";
 import {
   StepperModalFooter,
   StepperPrev,
