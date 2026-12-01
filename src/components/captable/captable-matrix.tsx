@@ -133,9 +133,15 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
             )}
             <NumericCell>{formatShares(totals.total, locale)}</NumericCell>
             <NumericCell>{formatPercent(totals.ownership, locale)}</NumericCell>
-            <NumericCell>
+            <TableCell
+              className="whitespace-nowrap text-right tabular-nums"
+              title="All cash paid for shares as of this date, including holders who have since exited"
+            >
               {totals.invested ? formatMoney(totals.invested, locale) : "—"}
-            </NumericCell>
+              <div className="text-xs font-normal text-muted-foreground">
+                Total invested (all-time)
+              </div>
+            </TableCell>
           </TableRow>
         </TableFooter>
       </Table>

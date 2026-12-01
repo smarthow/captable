@@ -110,7 +110,8 @@ export const fullyDilutedFixture: CapTableViewModel = {
     convertibles: "750000",
     total: "10250000",
     ownership: "1",
-    invested: USD("1500070.00"),
+    // All-time: includes 30.00 paid by a holder who has since fully exited.
+    invested: USD("1500100.00"),
   },
   convertibles: {
     includedInFullyDiluted: true,

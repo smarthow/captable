@@ -39,6 +39,8 @@ export const escapeCsvCell = (value: Cell): string => {
 
 const toLine = (cells: Cell[]) => cells.map(escapeCsvCell).join(",");
 
+export const TOTAL_INVESTED_LABEL = "Total invested (all-time, as of date)";
+
 export const capTableCsvFilename = (view: CapTableViewModel) =>
   `captable-${view.mode}-${view.asOf}.csv`;
 
@@ -115,7 +117,16 @@ export const capTableToCsv = (view: CapTableViewModel): string => {
       ...dilutiveColumns(view.totals),
       view.totals.total,
       view.totals.ownership,
-      view.totals.invested?.amount,
+      // Total invested is all-time (incl. exited holders), not a column sum.
+      "",
+    ]),
+  );
+  lines.push(
+    toLine([
+      TOTAL_INVESTED_LABEL,
+      view.totals.invested
+        ? `${view.totals.invested.amount} ${view.totals.invested.currency}`
+        : "",
     ]),
   );
 

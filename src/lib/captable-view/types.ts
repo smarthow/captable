@@ -140,6 +140,11 @@ export type CapTableViewModel = {
     total: ShareCount;
     /** Engine-computed sum of ownership: "1" whenever total > 0, else "0". */
     ownership: FractionString;
+    /**
+     * All cash paid for share issuances as of the date, including holders
+     * who have fully exited (engine `CapTable.totalInvested`). Not the sum of
+     * the rows shown.
+     */
     invested: Money | null;
   };
   convertibles: ConvertiblesProForma;
