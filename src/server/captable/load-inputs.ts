@@ -1,4 +1,4 @@
-import type { InstrumentKind } from "@/lib/captable";
+import type { ConversionMethod, InstrumentTemplate } from "@/lib/captable";
 import { toDecimal, toDecimalOrNull } from "@/lib/captable/decimal";
 import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
 import type { CapTableViewMode } from "@/lib/captable-view/types";
@@ -9,14 +9,22 @@ import type { CapTableInputs, InstrumentTerms } from "./build-view-model";
 
 const endOfDayUtc = (isoDate: string) => new Date(`${isoDate}T23:59:59.999Z`);
 
-type SafeKindSource = {
+type SafeMethodSource = {
   type: "PRE_MONEY" | "POST_MONEY";
   mfn: boolean;
 };
 
-const safeKind = ({ type, mfn }: SafeKindSource): InstrumentKind => {
-  if (mfn) return "SAFE_MFN";
-  return type === "PRE_MONEY" ? "SAFE_PRE_MONEY" : "SAFE_POST_MONEY";
+/** Conversion method for SAFEs recorded without an instrument template. */
+const safeMethod = ({ type, mfn }: SafeMethodSource): ConversionMethod => {
+  if (mfn) return "MFN_SAFE";
+  return type === "PRE_MONEY" ? "PRE_MONEY_SAFE" : "POST_MONEY_SAFE";
+};
+
+const METHOD_LABELS: Record<ConversionMethod, string> = {
+  POST_MONEY_SAFE: "Post-money SAFE",
+  PRE_MONEY_SAFE: "Pre-money SAFE",
+  MFN_SAFE: "MFN SAFE",
+  CONVERTIBLE_NOTE: "Convertible note",
 };
 
 /**
@@ -90,7 +98,7 @@ export const loadCapTableInputs = async ({
         publicId: true,
         type: true,
         mfn: true,
-        instrumentTemplateKey: true,
+        instrumentTemplateCode: true,
         currency: true,
         issueDate: true,
         valuationCap: true,
@@ -103,7 +111,7 @@ export const loadCapTableInputs = async ({
       select: {
         id: true,
         publicId: true,
-        instrumentTemplateKey: true,
+        instrumentTemplateCode: true,
         currency: true,
         issueDate: true,
         maturityDate: true,
@@ -125,20 +133,34 @@ export const loadCapTableInputs = async ({
   ]);
 
   const pack = getPack(settings?.jurisdictionCode);
-  const templates = instrumentTemplatesSchema.safeParse(
+  // Empty (or invalid) company templates fall back to the pack defaults.
+  const parsed = instrumentTemplatesSchema.safeParse(
     settings?.instrumentTemplates ?? [],
   );
-  const templateKind = new Map(
-    (templates.success ? templates.data : []).map((t) => [t.key, t.kind]),
-  );
-  const kindFor = (key: string | null, fallback: InstrumentKind) =>
-    (key && templateKind.get(key)) || fallback;
+  const templates: readonly InstrumentTemplate[] =
+    parsed.success && parsed.data.length > 0
+      ? parsed.data
+      : pack.defaults.instrumentTemplates;
+  const templateByCode = new Map(templates.map((t) => [t.code, t]));
+
+  const describeInstrument = (code: string | null, fallback: ConversionMethod) => {
+    const template = code ? templateByCode.get(code) : undefined;
+    const method = template?.method ?? fallback;
+    return {
+      method,
+      templateCode: code,
+      label:
+        template?.name ??
+        pack.instrumentTypes.find((type) => type.code === code)?.label ??
+        METHOD_LABELS[method],
+    };
+  };
 
   const instruments: InstrumentTerms[] = [
     ...safes.map((safe) => ({
       id: safe.id,
       publicId: safe.publicId,
-      kind: kindFor(safe.instrumentTemplateKey, safeKind(safe)),
+      ...describeInstrument(safe.instrumentTemplateCode, safeMethod(safe)),
       stakeholderId: safe.stakeholder.id,
       holderName: safe.stakeholder.name,
       currency: safe.currency,
@@ -151,7 +173,7 @@ export const loadCapTableInputs = async ({
     ...notes.map((note) => ({
       id: note.id,
       publicId: note.publicId,
-      kind: kindFor(note.instrumentTemplateKey, "CONVERTIBLE_NOTE"),
+      ...describeInstrument(note.instrumentTemplateCode, "CONVERTIBLE_NOTE"),
       stakeholderId: note.stakeholder.id,
       holderName: note.stakeholder.name,
       currency: note.currency,

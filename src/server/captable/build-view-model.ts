@@ -10,8 +10,8 @@ import {
   type CapTable,
   type ConversionResult,
   type ConvertibleInstrument,
+  type ConversionMethod,
   type EquityPlanInput,
-  type InstrumentKind,
   type LedgerEntry,
   type ProFormaRoundResult,
   availableAuthorized,
@@ -57,7 +57,12 @@ export const capTableEngine: CapTableEngine = {
 export type InstrumentTerms = {
   id: string;
   publicId: string;
-  kind: InstrumentKind;
+  /** Conversion formula, from the instrument's template. */
+  method: ConversionMethod;
+  /** `instrumentTemplateCode` of the record, when set. */
+  templateCode: string | null;
+  /** Display name (template name, pack label or method default). */
+  label: string;
   stakeholderId: string;
   holderName: string;
   currency: string;
@@ -206,7 +211,7 @@ const pickScenario = (
 export const buildCapTableViewModel = (
   inputs: CapTableInputs,
   engine: CapTableEngine = capTableEngine,
-  pack: Pick<JurisdictionPack, "checkAuthorizedShares" | "instrumentTypes"> = getPack(
+  pack: Pick<JurisdictionPack, "checkAuthorizedShares"> = getPack(
     inputs.settings.jurisdictionCode,
   ),
 ): CapTableViewModel => {
@@ -233,7 +238,7 @@ export const buildCapTableViewModel = (
         {
           id: term.id,
           stakeholderId: position.stakeholderId,
-          kind: term.kind,
+          method: term.method,
           principal: position.principal,
           currency: position.currency,
           issueDate: term.issueDate,
@@ -319,9 +324,6 @@ export const buildCapTableViewModel = (
   const conversions = new Map(
     (proForma?.conversions ?? []).map((c) => [c.instrumentId, c]),
   );
-  const instrumentLabel = (kind: InstrumentKind) =>
-    pack.instrumentTypes.find((type) => type.kind === kind)?.label ?? kind;
-
   const convertibleRows: ConvertibleProFormaRow[] = instruments.map(
     (instrument) => {
       const term = terms.get(instrument.id) as InstrumentTerms;
@@ -366,8 +368,8 @@ export const buildCapTableViewModel = (
       return {
         id: instrument.id,
         publicId: term.publicId,
-        instrument: instrument.kind,
-        instrumentLabel: instrumentLabel(instrument.kind),
+        instrument: term.templateCode ?? term.method,
+        instrumentLabel: term.label,
         holderName: term.holderName,
         principal: money(instrument.principal, instrument.currency),
         accruedInterest: null,

@@ -47,7 +47,9 @@ const inputs = (overrides: Partial<CapTableInputs> = {}): CapTableInputs => ({
     {
       id: "safe_1",
       publicId: "SAFE-01",
-      kind: "SAFE_POST_MONEY",
+      method: "POST_MONEY_SAFE",
+      templateCode: "POST_MONEY_SAFE",
+      label: "Post-money SAFE",
       stakeholderId: "sh_s",
       holderName: "Angel Testperson",
       currency: "USD",
@@ -187,11 +189,7 @@ const makeEngine = (overrides: Partial<CapTableEngine> = {}) => ({
   ...overrides,
 });
 
-const genericPack = {
-  instrumentTypes: [
-    { kind: "SAFE_POST_MONEY" as const, label: "Post-money SAFE", securityKind: "SAFE" as const },
-  ],
-};
+const genericPack = {};
 
 describe("buildCapTableViewModel", () => {
   test("replays the ledger up to the end of the as-of day", () => {
@@ -242,6 +240,7 @@ describe("buildCapTableViewModel", () => {
 
     expect(safe).toMatchObject({
       publicId: "SAFE-01",
+      instrument: "POST_MONEY_SAFE",
       instrumentLabel: "Post-money SAFE",
       principal: { amount: "400000", currency: "USD" },
       conversionPrice: { amount: "0.8", currency: "USD" },
