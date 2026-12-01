@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { READ_ONLY, ToolError, defineTool } from "../types";
-import { nextCursorOutput, pageArgs, paginationInput, toPage } from "./pagination";
+import {
+  nextCursorOutput,
+  pageArgs,
+  paginationInput,
+  toPage,
+} from "./pagination";
 
 const StakeholderSummary = z.object({
   id: z.string(),
@@ -8,7 +13,9 @@ const StakeholderSummary = z.object({
   email: z.string(),
   institutionName: z.string().nullable(),
   stakeholderType: z.enum(["INDIVIDUAL", "INSTITUTION"]),
-  currentRelationship: z.string().describe("e.g. FOUNDER, EMPLOYEE, INVESTOR, ADVISOR"),
+  currentRelationship: z
+    .string()
+    .describe("e.g. FOUNDER, EMPLOYEE, INVESTOR, ADVISOR"),
   createdAt: z.string().datetime(),
 });
 
@@ -32,10 +39,19 @@ export const listStakeholders = defineTool({
   annotations: READ_ONLY,
   sideEffects: "None.",
   input: z.object({
-    query: z.string().trim().min(1).max(100).optional().describe("Filter by name or email (case-insensitive substring)."),
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Filter by name or email (case-insensitive substring)."),
     ...paginationInput,
   }),
-  output: z.object({ items: z.array(StakeholderSummary), nextCursor: nextCursorOutput }),
+  output: z.object({
+    items: z.array(StakeholderSummary),
+    nextCursor: nextCursorOutput,
+  }),
   examples: [
     {
       title: "First page of stakeholders",
@@ -61,7 +77,10 @@ export const listStakeholders = defineTool({
     });
     const page = toPage(rows, input.limit);
     return {
-      items: page.items.map((s) => ({ ...s, createdAt: s.createdAt.toISOString() })),
+      items: page.items.map((s) => ({
+        ...s,
+        createdAt: s.createdAt.toISOString(),
+      })),
       nextCursor: page.nextCursor,
     };
   },
@@ -76,7 +95,13 @@ export const getStakeholder = defineTool({
   permission: { subject: "stakeholder", action: "read" },
   annotations: READ_ONLY,
   sideEffects: "None.",
-  input: z.object({ stakeholderId: z.string().min(1).max(64).describe("Stakeholder id from list_stakeholders.") }),
+  input: z.object({
+    stakeholderId: z
+      .string()
+      .min(1)
+      .max(64)
+      .describe("Stakeholder id from list_stakeholders."),
+  }),
   output: z.object({
     stakeholder: StakeholderSummary.extend({
       address: z.object({
@@ -106,11 +131,31 @@ export const getStakeholder = defineTool({
         state: true,
         zipcode: true,
         country: true,
-        _count: { select: { shares: true, options: true, safes: true, convertibleNotes: true } },
+        _count: {
+          select: {
+            shares: true,
+            options: true,
+            safes: true,
+            convertibleNotes: true,
+          },
+        },
       },
     });
-    if (!s) throw new ToolError("not_found", `Stakeholder ${input.stakeholderId} not found`);
-    const { streetAddress, city, state, zipcode, country, _count, createdAt, ...rest } = s;
+    if (!s)
+      throw new ToolError(
+        "not_found",
+        `Stakeholder ${input.stakeholderId} not found`,
+      );
+    const {
+      streetAddress,
+      city,
+      state,
+      zipcode,
+      country,
+      _count,
+      createdAt,
+      ...rest
+    } = s;
     return {
       stakeholder: {
         ...rest,

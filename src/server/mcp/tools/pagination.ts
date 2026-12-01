@@ -23,7 +23,9 @@ export const paginationInput = {
 export const nextCursorOutput = z
   .string()
   .nullable()
-  .describe("Pass as `cursor` to fetch the next page; null when there are no more items.");
+  .describe(
+    "Pass as `cursor` to fetch the next page; null when there are no more items.",
+  );
 
 export function encodeCursor(id: string): string {
   return Buffer.from(JSON.stringify({ id }), "utf8").toString("base64url");
@@ -32,8 +34,11 @@ export function encodeCursor(id: string): string {
 export function decodeCursor(cursor: string | undefined): string | undefined {
   if (!cursor) return undefined;
   try {
-    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { id?: unknown };
-    if (typeof parsed.id === "string" && parsed.id.length <= 64) return parsed.id;
+    const parsed = JSON.parse(
+      Buffer.from(cursor, "base64url").toString("utf8"),
+    ) as { id?: unknown };
+    if (typeof parsed.id === "string" && parsed.id.length <= 64)
+      return parsed.id;
   } catch {
     // fall through
   }
@@ -63,6 +68,8 @@ export function toPage<T extends { id: string }>(rows: T[], limit: number) {
 }
 
 /** Decimal-safe string for numeric DB values (Float today, Decimal after W3). */
-export function num(v: { toString(): string } | null | undefined): string | null {
+export function num(
+  v: { toString(): string } | null | undefined,
+): string | null {
   return v == null ? null : v.toString();
 }

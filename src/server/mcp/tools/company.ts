@@ -94,7 +94,9 @@ export const getCompanySettings = defineTool({
         pricePerShare: String(num(s.pricePerShare)),
         votesPerShare: s.votesPerShare,
         seniority: s.seniority,
-        liquidationPreferenceMultiple: String(num(s.liquidationPreferenceMultiple)),
+        liquidationPreferenceMultiple: String(
+          num(s.liquidationPreferenceMultiple),
+        ),
         participationCapMultiple: String(num(s.participationCapMultiple)),
       })),
       equityPlans: c.equityPlans.map((p) => ({

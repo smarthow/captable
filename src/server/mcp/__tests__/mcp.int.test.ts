@@ -1,8 +1,5 @@
 import { OAUTH_SCOPE_NAMES } from "@/lib/oauth/scopes";
 import type { TPrisma } from "@/server/db";
-import { approveAuthorization, validateAuthorizationRequest } from "@/server/oauth/authorize";
-import { handleRegister, handleToken } from "@/server/oauth/handlers";
-import { RateLimiter } from "@/server/oauth/rate-limit";
 import {
   TEST_DATABASE_URL,
   createCompany,
@@ -13,6 +10,12 @@ import {
   pkcePair,
   testConfig,
 } from "@/server/oauth/__tests__/fixtures";
+import {
+  approveAuthorization,
+  validateAuthorizationRequest,
+} from "@/server/oauth/authorize";
+import { handleRegister, handleToken } from "@/server/oauth/handlers";
+import { RateLimiter } from "@/server/oauth/rate-limit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handleMcpRequest } from "../http";
 import { TOOLS } from "../tools";
@@ -36,9 +39,17 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
   let stakeholderA: string;
   let stakeholderB: string;
   const members: Record<RoleName, string> = {} as Record<RoleName, string>;
-  const deps = () => ({ db, config: testConfig, rateLimiter: new RateLimiter(10_000, 60_000) });
+  const deps = () => ({
+    db,
+    config: testConfig,
+    rateLimiter: new RateLimiter(10_000, 60_000),
+  });
 
-  async function tokenFor(userId: string, companyId: string, scopes: readonly string[]) {
+  async function tokenFor(
+    userId: string,
+    companyId: string,
+    scopes: readonly string[],
+  ) {
     const { verifier, challenge } = pkcePair();
     const v = await validateAuthorizationRequest(
       db,
@@ -75,7 +86,11 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     return ((await res.json()) as { access_token: string }).access_token;
   }
 
-  async function rpc(token: string | null, method: string, params: unknown = {}) {
+  async function rpc(
+    token: string | null,
+    method: string,
+    params: unknown = {},
+  ) {
     const res = await handleMcpRequest(
       deps(),
       new Request(testConfig.mcpResource, {
@@ -90,7 +105,11 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       }),
     );
     const text = await res.text();
-    return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
+    return {
+      status: res.status,
+      headers: res.headers,
+      body: text ? JSON.parse(text) : null,
+    };
   }
 
   const callTool = (token: string, name: string, args: unknown = {}) =>
@@ -113,19 +132,39 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     companyB = (await createCompany(db, "Beta Test Co")).id;
     const mk = (companyId: string, name: string) =>
       db.stakeholder.create({
-        data: { companyId, name, email: `${name.toLowerCase().replace(/\s/g, ".")}.${Math.random().toString(36).slice(2)}@example.test` },
+        data: {
+          companyId,
+          name,
+          email: `${name.toLowerCase().replace(/\s/g, ".")}.${Math.random()
+            .toString(36)
+            .slice(2)}@example.test`,
+        },
       });
     stakeholderA = (await mk(companyA, "Ada Founder")).id;
     await mk(companyA, "Grace Investor");
     await mk(companyA, "Linus Advisor");
     stakeholderB = (await mk(companyB, "Beta Secret")).id;
 
-    for (const [name, perms] of Object.entries(ROLES) as [RoleName, (typeof ROLES)[RoleName]][]) {
+    for (const [name, perms] of Object.entries(ROLES) as [
+      RoleName,
+      (typeof ROLES)[RoleName],
+    ][]) {
       if (perms === "ADMIN") {
         members[name] = (await createMember(db, companyA)).user.id;
       } else {
-        const role = await db.customRole.create({ data: { companyId: companyA, name, permissions: perms as unknown as object[] } });
-        members[name] = (await createMember(db, companyA, { role: "CUSTOM", customRoleId: role.id })).user.id;
+        const role = await db.customRole.create({
+          data: {
+            companyId: companyA,
+            name,
+            permissions: perms as unknown as object[],
+          },
+        });
+        members[name] = (
+          await createMember(db, companyA, {
+            role: "CUSTOM",
+            customRoleId: role.id,
+          })
+        ).user.id;
       }
     }
   });
@@ -138,7 +177,9 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       expect(status).toBe(401);
       const h = headers.get("www-authenticate") ?? "";
       expect(h).toMatch(/^Bearer /);
-      expect(h).toContain(`resource_metadata="${testConfig.issuer}/.well-known/oauth-protected-resource/api/mcp"`);
+      expect(h).toContain(
+        `resource_metadata="${testConfig.issuer}/.well-known/oauth-protected-resource/api/mcp"`,
+      );
       expect(h).not.toContain("invalid_token");
     });
 
@@ -146,13 +187,21 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       for (const t of ["nope", "cto_at_forged", "eyJhbGciOiJIUzI1NiJ9.e30.x"]) {
         const { status, headers } = await rpc(t, "tools/list");
         expect(status).toBe(401);
-        expect(headers.get("www-authenticate")).toContain('error="invalid_token"');
+        expect(headers.get("www-authenticate")).toContain(
+          'error="invalid_token"',
+        );
       }
     });
 
     it("rejects GET (no standalone SSE stream in stateless mode)", async () => {
       const token = await tokenFor(members.admin, companyA, ["captable:read"]);
-      const res = await handleMcpRequest(deps(), new Request(testConfig.mcpResource, { method: "GET", headers: { authorization: `Bearer ${token}` } }));
+      const res = await handleMcpRequest(
+        deps(),
+        new Request(testConfig.mcpResource, {
+          method: "GET",
+          headers: { authorization: `Bearer ${token}` },
+        }),
+      );
       expect(res.status).toBe(405);
     });
 
@@ -164,8 +213,16 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
           { db, config: testConfig, rateLimiter: limiter },
           new Request(testConfig.mcpResource, {
             method: "POST",
-            headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
-            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+            headers: {
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+              authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/list",
+            }),
           }),
         );
       expect((await call()).status).toBe(200);
@@ -178,9 +235,13 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
 
   describe("scopes", () => {
     it("lists only tools within the token's scopes, with annotations and output schemas", async () => {
-      const token = await tokenFor(members.admin, companyA, ["stakeholders:read"]);
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:read",
+      ]);
       const { body } = await rpc(token, "tools/list");
-      const names = body.result.tools.map((t: { name: string }) => t.name).sort();
+      const names = body.result.tools
+        .map((t: { name: string }) => t.name)
+        .sort();
       expect(names).toEqual(["get_stakeholder", "list_stakeholders"]);
       for (const t of body.result.tools) {
         expect(t.annotations.readOnlyHint).toBe(true);
@@ -189,8 +250,12 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     });
 
     it("answers a call outside the token's scopes with 403 insufficient_scope (step-up)", async () => {
-      const token = await tokenFor(members.admin, companyA, ["stakeholders:read"]);
-      const { status, headers } = await callTool(token, "list_securities", { type: "share" });
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:read",
+      ]);
+      const { status, headers } = await callTool(token, "list_securities", {
+        type: "share",
+      });
       expect(status).toBe(403);
       const h = headers.get("www-authenticate") ?? "";
       expect(h).toContain('error="insufficient_scope"');
@@ -210,55 +275,89 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     function roleAllows(role: RoleName, subject: string, action: string) {
       const perms = ROLES[role];
       if (perms === "ADMIN") return true;
-      return (perms as readonly { subject: string; actions: readonly string[] }[]).some(
-        (p) => p.subject === subject && (p.actions.includes(action) || p.actions.includes("*")),
+      return (
+        perms as readonly { subject: string; actions: readonly string[] }[]
+      ).some(
+        (p) =>
+          p.subject === subject &&
+          (p.actions.includes(action) || p.actions.includes("*")),
       );
     }
 
-    it.each(cases.map((c) => [c.tool.name, c.role, c.withScope ? "with scope" : "without scope", c] as const))(
-      "%s / %s / %s",
-      async (_n, _r, _s, { tool, role, withScope }) => {
-        const scopes = withScope ? [tool.scope] : OAUTH_SCOPE_NAMES.filter((s) => s !== tool.scope);
-        const token = await tokenFor(members[role], companyA, scopes);
-        const args = tool.name === "get_stakeholder" ? { stakeholderId: stakeholderA } : tool.name === "list_securities" ? { type: "share" } : {};
-        const { status, body } = await callTool(token, tool.name, args);
+    it.each(
+      cases.map(
+        (c) =>
+          [
+            c.tool.name,
+            c.role,
+            c.withScope ? "with scope" : "without scope",
+            c,
+          ] as const,
+      ),
+    )("%s / %s / %s", async (_n, _r, _s, { tool, role, withScope }) => {
+      const scopes = withScope
+        ? [tool.scope]
+        : OAUTH_SCOPE_NAMES.filter((s) => s !== tool.scope);
+      const token = await tokenFor(members[role], companyA, scopes);
+      const args =
+        tool.name === "get_stakeholder"
+          ? { stakeholderId: stakeholderA }
+          : tool.name === "list_securities"
+            ? { type: "share" }
+            : {};
+      const { status, body } = await callTool(token, tool.name, args);
 
-        if (!withScope) {
-          expect(status).toBe(403);
-          return;
-        }
-        expect(status).toBe(200);
-        if (roleAllows(role, tool.permission.subject, tool.permission.action)) {
-          expect(body.result.isError ?? false).toBe(false);
-          // Contract: structuredContent matches the declared outputSchema.
-          expect(() => tool.output.parse(body.result.structuredContent)).not.toThrow();
-        } else {
-          expect(body.result.isError).toBe(true);
-          expect(body.result.content[0].text).toMatch(/^forbidden:/);
-        }
-      },
-    );
+      if (!withScope) {
+        expect(status).toBe(403);
+        return;
+      }
+      expect(status).toBe(200);
+      if (roleAllows(role, tool.permission.subject, tool.permission.action)) {
+        expect(body.result.isError ?? false).toBe(false);
+        // Contract: structuredContent matches the declared outputSchema.
+        expect(() =>
+          tool.output.parse(body.result.structuredContent),
+        ).not.toThrow();
+      } else {
+        expect(body.result.isError).toBe(true);
+        expect(body.result.content[0].text).toMatch(/^forbidden:/);
+      }
+    });
   });
 
   describe("tenant isolation", () => {
     it("never returns another company's stakeholders", async () => {
-      const token = await tokenFor(members.admin, companyA, ["stakeholders:read"]);
-      const { body } = await callTool(token, "list_stakeholders", { limit: 100 });
-      const names = body.result.structuredContent.items.map((s: { name: string }) => s.name);
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:read",
+      ]);
+      const { body } = await callTool(token, "list_stakeholders", {
+        limit: 100,
+      });
+      const names = body.result.structuredContent.items.map(
+        (s: { name: string }) => s.name,
+      );
       expect(names).toContain("Ada Founder");
       expect(names).not.toContain("Beta Secret");
 
-      const other = await callTool(token, "get_stakeholder", { stakeholderId: stakeholderB });
+      const other = await callTool(token, "get_stakeholder", {
+        stakeholderId: stakeholderB,
+      });
       expect(other.body.result.isError).toBe(true);
       expect(other.body.result.content[0].text).toMatch(/^not_found:/);
     });
 
     it("ignores a cursor pointing at another company's rows", async () => {
-      const token = await tokenFor(members.admin, companyA, ["stakeholders:read"]);
-      const cursor = Buffer.from(JSON.stringify({ id: stakeholderB })).toString("base64url");
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:read",
+      ]);
+      const cursor = Buffer.from(JSON.stringify({ id: stakeholderB })).toString(
+        "base64url",
+      );
       const { body } = await callTool(token, "list_stakeholders", { cursor });
       const items = body.result.structuredContent?.items ?? [];
-      expect(items.every((s: { name: string }) => s.name !== "Beta Secret")).toBe(true);
+      expect(
+        items.every((s: { name: string }) => s.name !== "Beta Secret"),
+      ).toBe(true);
     });
 
     it("binds the token to the consented company only", async () => {
@@ -273,11 +372,16 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
 
   describe("pagination", () => {
     it("walks all pages with opaque cursors", async () => {
-      const token = await tokenFor(members.admin, companyA, ["stakeholders:read"]);
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:read",
+      ]);
       const seen: string[] = [];
       let cursor: string | undefined;
       for (let i = 0; i < 10; i++) {
-        const { body } = await callTool(token, "list_stakeholders", { limit: 1, ...(cursor ? { cursor } : {}) });
+        const { body } = await callTool(token, "list_stakeholders", {
+          limit: 1,
+          ...(cursor ? { cursor } : {}),
+        });
         const { items, nextCursor } = body.result.structuredContent;
         seen.push(...items.map((s: { id: string }) => s.id));
         if (!nextCursor) break;
@@ -288,8 +392,12 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     });
 
     it("rejects a malformed cursor", async () => {
-      const token = await tokenFor(members.admin, companyA, ["stakeholders:read"]);
-      const { body } = await callTool(token, "list_stakeholders", { cursor: "%%%" });
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:read",
+      ]);
+      const { body } = await callTool(token, "list_stakeholders", {
+        cursor: "%%%",
+      });
       expect(body.result.isError).toBe(true);
       expect(body.result.content[0].text).toMatch(/^invalid_argument:/);
     });
@@ -299,10 +407,18 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     it("a role downgrade applies to existing tokens on the next call", async () => {
       const { user, member } = await createMember(db, companyA);
       const token = await tokenFor(user.id, companyA, ["stakeholders:read"]);
-      expect((await callTool(token, "list_stakeholders")).body.result.isError ?? false).toBe(false);
+      expect(
+        (await callTool(token, "list_stakeholders")).body.result.isError ??
+          false,
+      ).toBe(false);
 
-      const role = await db.customRole.create({ data: { companyId: companyA, name: "none", permissions: [] } });
-      await db.member.update({ where: { id: member.id }, data: { role: "CUSTOM", customRoleId: role.id } });
+      const role = await db.customRole.create({
+        data: { companyId: companyA, name: "none", permissions: [] },
+      });
+      await db.member.update({
+        where: { id: member.id },
+        data: { role: "CUSTOM", customRoleId: role.id },
+      });
       const after = await callTool(token, "list_stakeholders");
       expect(after.body.result.isError).toBe(true);
     });
@@ -314,7 +430,9 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       await db.member.delete({ where: { id: member.id } });
       const { status, headers } = await callTool(token, "list_stakeholders");
       expect(status).toBe(401);
-      expect(headers.get("www-authenticate")).toContain("no longer an active member");
+      expect(headers.get("www-authenticate")).toContain(
+        "no longer an active member",
+      );
     });
   });
 });

@@ -1,24 +1,54 @@
 import { z } from "zod";
 import { READ_ONLY, ToolError, defineTool } from "../types";
-import { nextCursorOutput, num, pageArgs, paginationInput, toPage } from "./pagination";
+import {
+  nextCursorOutput,
+  num,
+  pageArgs,
+  paginationInput,
+  toPage,
+} from "./pagination";
 
 const SECURITY_TYPES = ["share", "option", "safe", "convertible_note"] as const;
 
 const Security = z.object({
   id: z.string(),
   type: z.enum(SECURITY_TYPES),
-  identifier: z.string().describe("Certificate id (shares), grant id (options) or public id (SAFEs, notes)."),
+  identifier: z
+    .string()
+    .describe(
+      "Certificate id (shares), grant id (options) or public id (SAFEs, notes).",
+    ),
   status: z.string(),
   stakeholder: z.object({ id: z.string(), name: z.string() }),
   issueDate: z.string().datetime(),
-  quantity: z.string().nullable().describe("Number of shares/options as an integer string; null for SAFEs and notes."),
-  amount: z.string().nullable().describe("Invested capital for SAFEs and notes, as a decimal string."),
-  currency: z.string().nullable().describe("ISO 4217 currency of `amount` (null until per-company currency is configured)."),
-  pricePerShare: z.string().nullable().describe("Price per share (shares) or exercise price (options), decimal string."),
+  quantity: z
+    .string()
+    .nullable()
+    .describe(
+      "Number of shares/options as an integer string; null for SAFEs and notes.",
+    ),
+  amount: z
+    .string()
+    .nullable()
+    .describe("Invested capital for SAFEs and notes, as a decimal string."),
+  currency: z
+    .string()
+    .nullable()
+    .describe(
+      "ISO 4217 currency of `amount` (null until per-company currency is configured).",
+    ),
+  pricePerShare: z
+    .string()
+    .nullable()
+    .describe(
+      "Price per share (shares) or exercise price (options), decimal string.",
+    ),
   instrument: z
     .string()
     .nullable()
-    .describe("Share class name (shares), equity plan name (options), or SAFE/note type."),
+    .describe(
+      "Share class name (shares), equity plan name (options), or SAFE/note type.",
+    ),
 });
 
 type SecurityOut = z.infer<typeof Security>;
@@ -34,11 +64,21 @@ export const listSecurities = defineTool({
   sideEffects: "None.",
   input: z.object({
     type: z.enum(SECURITY_TYPES).describe("Which kind of security to list."),
-    stakeholderId: z.string().max(64).optional().describe("Only securities held by this stakeholder."),
+    stakeholderId: z
+      .string()
+      .max(64)
+      .optional()
+      .describe("Only securities held by this stakeholder."),
     ...paginationInput,
   }),
   output: z.object({ items: z.array(Security), nextCursor: nextCursorOutput }),
-  examples: [{ title: "First 10 share certificates", input: { type: "share", limit: 10 }, output: {} }],
+  examples: [
+    {
+      title: "First 10 share certificates",
+      input: { type: "share", limit: 10 },
+      output: {},
+    },
+  ],
   async handler(ctx, input) {
     const where = {
       companyId: ctx.auth.companyId,
@@ -54,7 +94,10 @@ export const listSecurities = defineTool({
         const r = await ctx.db.share.findMany({
           where,
           ...page,
-          include: { stakeholder: holder, shareClass: { select: { name: true } } },
+          include: {
+            stakeholder: holder,
+            shareClass: { select: { name: true } },
+          },
         });
         rows = r;
         items = r.map((s) => ({
@@ -76,7 +119,10 @@ export const listSecurities = defineTool({
         const r = await ctx.db.option.findMany({
           where,
           ...page,
-          include: { stakeholder: holder, equityPlan: { select: { name: true } } },
+          include: {
+            stakeholder: holder,
+            equityPlan: { select: { name: true } },
+          },
         });
         rows = r;
         items = r.map((o) => ({
@@ -95,7 +141,11 @@ export const listSecurities = defineTool({
         break;
       }
       case "safe": {
-        const r = await ctx.db.safe.findMany({ where, ...page, include: { stakeholder: holder } });
+        const r = await ctx.db.safe.findMany({
+          where,
+          ...page,
+          include: { stakeholder: holder },
+        });
         rows = r;
         items = r.map((s) => ({
           id: s.id,
@@ -113,7 +163,11 @@ export const listSecurities = defineTool({
         break;
       }
       case "convertible_note": {
-        const r = await ctx.db.convertibleNote.findMany({ where, ...page, include: { stakeholder: holder } });
+        const r = await ctx.db.convertibleNote.findMany({
+          where,
+          ...page,
+          include: { stakeholder: holder },
+        });
         rows = r;
         items = r.map((n) => ({
           id: n.id,

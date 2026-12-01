@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { TOOLS } from "./tools";
-import { type McpContext, ToolError, type ToolDefinition } from "./types";
+import { type McpContext, type ToolDefinition, ToolError } from "./types";
 
 export const MCP_SERVER_NAME = "captable";
 export const MCP_SERVER_VERSION = "0.1.0";
@@ -27,7 +27,10 @@ export async function callTool(
   // Re-checked on every call: scope may have been narrowed and the role may
   // have changed since the token was issued.
   if (!ctx.auth.scopes.includes(tool.scope)) {
-    return errorResult("insufficient_scope", `This connection was not granted ${tool.scope}. Reconnect the app and allow it.`);
+    return errorResult(
+      "insufficient_scope",
+      `This connection was not granted ${tool.scope}. Reconnect the app and allow it.`,
+    );
   }
   if (!(await ctx.can(tool.permission.subject, tool.permission.action))) {
     return errorResult(
@@ -45,7 +48,10 @@ export async function callTool(
   } catch (e) {
     if (e instanceof ToolError) return errorResult(e.code, e.message);
     console.error(`[mcp] tool ${tool.name} failed`, e);
-    return errorResult("internal_error", "The tool failed unexpectedly. Try again later.");
+    return errorResult(
+      "internal_error",
+      "The tool failed unexpectedly. Try again later.",
+    );
   }
 }
 

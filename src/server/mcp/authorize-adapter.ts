@@ -37,12 +37,23 @@ export type McpSubject =
 export type McpAction = Exclude<TActions, "*">;
 
 /** Re-evaluated on every call: reflects the member's role at call time. */
-export type Authorizer = (subject: McpSubject, action: McpAction) => Promise<boolean>;
+export type Authorizer = (
+  subject: McpSubject,
+  action: McpAction,
+) => Promise<boolean>;
 
-export function createAuthorizer(db: TPrismaOrTransaction, auth: VerifiedAccessToken): Authorizer {
+export function createAuthorizer(
+  db: TPrismaOrTransaction,
+  auth: VerifiedAccessToken,
+): Authorizer {
   return async (subject, action) => {
     const member = await db.member.findFirst({
-      where: { userId: auth.userId, companyId: auth.companyId, status: "ACTIVE", isOnboarded: true },
+      where: {
+        userId: auth.userId,
+        companyId: auth.companyId,
+        status: "ACTIVE",
+        isOnboarded: true,
+      },
       select: { role: true, customRoleId: true },
     });
     if (!member) return false;
@@ -55,7 +66,9 @@ export function createAuthorizer(db: TPrismaOrTransaction, auth: VerifiedAccessT
     });
     const parsed = z.array(permissionSchema).safeParse(role?.permissions);
     if (!parsed.success) return false;
-    const actions = RBAC.normalizePermissionsMap(parsed.data).get(subject as TSubjects);
+    const actions = RBAC.normalizePermissionsMap(parsed.data).get(
+      subject as TSubjects,
+    );
     return !!actions && (actions.includes(action) || actions.includes("*"));
   };
 }

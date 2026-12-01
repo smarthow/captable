@@ -8,12 +8,19 @@ import { TOOLS } from "../tools";
  * declared a permission its scope does not cover, the delegated check would
  * deny it for everyone; this test catches that at build time.
  */
-const ALIASES: Record<string, string> = { stakeholders: "stakeholder", settings: "company-settings" };
+const ALIASES: Record<string, string> = {
+  stakeholders: "stakeholder",
+  settings: "company-settings",
+};
 
 function scopeCovers(scope: string, subject: string, action: string) {
   const [raw, verb] = scope.split(":") as [string, string];
   if ((ALIASES[raw] ?? raw) !== subject) return false;
-  return verb === action || verb === "*" || (verb === "write" && ["create", "update", "delete"].includes(action));
+  return (
+    verb === action ||
+    verb === "*" ||
+    (verb === "write" && ["create", "update", "delete"].includes(action))
+  );
 }
 
 describe("MCP tool registry", () => {
@@ -23,23 +30,39 @@ describe("MCP tool registry", () => {
     for (const n of names) expect(n).toMatch(/^[a-z][a-z0-9_]*$/);
   });
 
-  it.each(TOOLS.map((t) => [t.name, t] as const))("%s: scope covers its RBAC permission", (_n, tool) => {
-    expect(OAUTH_SCOPE_NAMES).toContain(tool.scope);
-    expect(scopeCovers(tool.scope, tool.permission.subject, tool.permission.action)).toBe(true);
-  });
+  it.each(TOOLS.map((t) => [t.name, t] as const))(
+    "%s: scope covers its RBAC permission",
+    (_n, tool) => {
+      expect(OAUTH_SCOPE_NAMES).toContain(tool.scope);
+      expect(
+        scopeCovers(
+          tool.scope,
+          tool.permission.subject,
+          tool.permission.action,
+        ),
+      ).toBe(true);
+    },
+  );
 
-  it.each(TOOLS.map((t) => [t.name, t] as const))("%s: annotations are consistent", (_n, tool) => {
-    const { readOnlyHint, destructiveHint } = tool.annotations;
-    if (readOnlyHint) {
-      expect(destructiveHint).toBe(false);
-      expect(tool.permission.action).toBe("read");
-      expect(tool.scope.endsWith(":read")).toBe(true);
-    }
-    expect(tool.description.length).toBeGreaterThan(40);
-    expect(tool.sideEffects).toBeTruthy();
-  });
+  it.each(TOOLS.map((t) => [t.name, t] as const))(
+    "%s: annotations are consistent",
+    (_n, tool) => {
+      const { readOnlyHint, destructiveHint } = tool.annotations;
+      if (readOnlyHint) {
+        expect(destructiveHint).toBe(false);
+        expect(tool.permission.action).toBe("read");
+        expect(tool.scope.endsWith(":read")).toBe(true);
+      }
+      expect(tool.description.length).toBeGreaterThan(40);
+      expect(tool.sideEffects).toBeTruthy();
+    },
+  );
 
-  it.each(TOOLS.map((t) => [t.name, t] as const))("%s: examples satisfy the input schema", (_n, tool) => {
-    for (const ex of tool.examples) expect(() => tool.input.parse(ex.input)).not.toThrow();
-  });
+  it.each(TOOLS.map((t) => [t.name, t] as const))(
+    "%s: examples satisfy the input schema",
+    (_n, tool) => {
+      for (const ex of tool.examples)
+        expect(() => tool.input.parse(ex.input)).not.toThrow();
+    },
+  );
 });
