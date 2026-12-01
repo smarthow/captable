@@ -37,3 +37,16 @@ export const nameOf = (scenario: Scenario, key: string) => {
   if (!holder) throw new Error(`Unknown stakeholder ${key}`);
   return holder.name;
 };
+
+/** Asserts an overview stat card (e.g. "Stakeholders") shows `value`. */
+export const expectOverviewStat = async (
+  page: Page,
+  title: string,
+  value: string,
+) => {
+  await expect(
+    page
+      .locator("div", { hasText: new RegExp(`^${title}\\s*${value}$`) })
+      .first(),
+  ).toBeVisible();
+};

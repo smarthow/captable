@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { test } from "@playwright/test";
 import { scenarios } from "../fixtures/scenarios";
 import {
+  expectOverviewStat,
   expectTableToList,
   nameOf,
   openCompanyPage,
@@ -13,9 +14,13 @@ const scenario = scenarios.usStartup;
 test.use({ storageState: authFile(scenario) });
 
 test.describe("Scenario 1 — US-DE startup (founders, pool, SAFEs, seed)", () => {
-  test("overview loads for the company", async ({ page }) => {
+  test("overview shows the seeded stakeholder count", async ({ page }) => {
     await openCompanyPage(page, scenario, "", "Overview");
-    await expect(page.getByText(scenario.company.name).first()).toBeVisible();
+    await expectOverviewStat(
+      page,
+      "Stakeholders",
+      String(scenario.stakeholders.length),
+    );
   });
 
   test("stakeholders list founders, employees and investors", async ({
