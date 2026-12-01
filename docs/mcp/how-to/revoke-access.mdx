@@ -1,0 +1,12 @@
+---
+title: Revoke an app's access
+description: Disconnect an MCP client from your company.
+---
+
+# Revoke an app's access
+
+**As a user:** open **Settings › Connected apps** and select **Disconnect** next to the app. All of the app's access and refresh tokens for that company stop working immediately, and the action is recorded in the company audit log (`oauthGrant.revoked`).
+
+**As a company admin:** removing a member or deactivating them cuts off every app they connected on the next request. Downgrading their role narrows what their apps can do on the next request; no token needs to be revoked.
+
+**As a client developer:** call the [revocation endpoint](../reference/oauth-endpoints.mdx#revocation) with the refresh token; this ends the whole session.

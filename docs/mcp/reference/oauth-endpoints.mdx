@@ -1,0 +1,48 @@
+---
+title: OAuth endpoints
+description: Endpoints, parameters and token lifetimes of the embedded authorization server.
+---
+
+# OAuth endpoints
+
+| Endpoint | Path | Spec |
+| --- | --- | --- |
+| Authorization server metadata | `GET /.well-known/oauth-authorization-server` | RFC 8414 |
+| Protected resource metadata | `GET /.well-known/oauth-protected-resource/api/mcp` | RFC 9728 |
+| Authorization (consent screen) | `GET /oauth/authorize` | OAuth 2.1 §4.1 |
+| Token | `POST /api/oauth/token` | OAuth 2.1 §3.2 |
+| Dynamic client registration | `POST /api/oauth/register` | RFC 7591 |
+| Revocation | `POST /api/oauth/revoke` | RFC 7009 |
+| MCP resource | `POST /api/mcp` | MCP Streamable HTTP |
+
+## Authorization
+
+| Parameter | Required | Notes |
+| --- | --- | --- |
+| `response_type` | yes | `code` |
+| `client_id` | yes | Registered id, or an https Client ID Metadata Document URL |
+| `redirect_uri` | yes | Must match a registered URI exactly (loopback: any port) |
+| `code_challenge` | yes | base64url SHA-256 of the verifier |
+| `code_challenge_method` | yes | `S256` (`plain` is refused) |
+| `resource` | recommended | Must be the MCP resource URL; defaults to it when omitted |
+| `scope` | no | Space-separated; defaults to all scopes, the user can narrow them |
+| `state` | recommended | Returned unchanged |
+
+The response includes `iss` (RFC 9207).
+
+## Token
+
+`grant_type=authorization_code`: `code`, `code_verifier`, `redirect_uri`, `client_id`, optional `resource`.
+`grant_type=refresh_token`: `refresh_token`, `client_id`, optional narrower `scope`, optional `resource`.
+
+| Token | Lifetime | Notes |
+| --- | --- | --- |
+| Authorization code | 5 minutes | Single use; reuse revokes tokens issued from it |
+| Access token | 15 minutes | Opaque, audience-bound to `/api/mcp` |
+| Refresh token | 30 days | Rotated on every use; reuse revokes the session |
+
+Client authentication: `none` (public clients, PKCE only), `client_secret_basic`, `client_secret_post`.
+
+## Revocation
+
+`POST /api/oauth/revoke` with `token` and client authentication. Always returns `200`. Revoking a refresh token ends the whole session; revoking an access token ends only that token.

@@ -1,0 +1,99 @@
+---
+title: Build your own client (OAuth 2.1 + PKCE)
+description: Connect a custom agent or script to the MCP server with standard OAuth.
+---
+
+# Build your own client (OAuth 2.1 + PKCE)
+
+Use an MCP SDK if you can: the official TypeScript and Python SDKs implement this whole flow. This page shows the raw protocol so you can debug or implement it yourself.
+
+## 1. Discover
+
+```bash
+curl -i -X POST https://captable.example.com/api/mcp
+# HTTP/1.1 401
+# WWW-Authenticate: Bearer resource_metadata="https://captable.example.com/.well-known/oauth-protected-resource/api/mcp", scope="…"
+
+curl https://captable.example.com/.well-known/oauth-protected-resource/api/mcp
+# { "resource": "https://captable.example.com/api/mcp", "authorization_servers": ["https://captable.example.com"], … }
+
+curl https://captable.example.com/.well-known/oauth-authorization-server
+# { "authorization_endpoint": ".../oauth/authorize", "token_endpoint": ".../api/oauth/token", … }
+```
+
+## 2. Identify your client
+
+Pick one:
+
+- **Client ID Metadata Document (preferred).** Host a JSON document at an https URL you control and use that URL as `client_id`:
+
+  ```json
+  {
+    "client_id": "https://agent.example.com/oauth/client.json",
+    "client_name": "Example agent",
+    "redirect_uris": ["http://127.0.0.1/callback"],
+    "token_endpoint_auth_method": "none",
+    "grant_types": ["authorization_code", "refresh_token"]
+  }
+  ```
+
+- **Dynamic registration (RFC 7591).**
+
+  ```bash
+  curl -X POST https://captable.example.com/api/oauth/register \
+    -H 'content-type: application/json' \
+    -d '{"client_name":"Example agent","redirect_uris":["http://127.0.0.1/callback"],"token_endpoint_auth_method":"none","grant_types":["authorization_code","refresh_token"]}'
+  ```
+
+Redirect URIs must be `https://`, loopback `http://127.0.0.1|localhost|[::1]` (any port is accepted at runtime), or a private-use scheme such as `com.example.agent:/cb`.
+
+## 3. Authorize with PKCE
+
+```js
+const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+const challenge = base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+```
+
+Open in the user's browser:
+
+```
+https://captable.example.com/oauth/authorize
+  ?response_type=code
+  &client_id=<client_id>
+  &redirect_uri=http://127.0.0.1:53682/callback
+  &code_challenge=<challenge>
+  &code_challenge_method=S256
+  &scope=captable:read stakeholders:read
+  &resource=https://captable.example.com/api/mcp
+  &state=<random>
+```
+
+`code_challenge_method=S256` is mandatory. The callback receives `code`, your `state` and `iss` (RFC 9207). Check both.
+
+## 4. Exchange the code
+
+```bash
+curl -X POST https://captable.example.com/api/oauth/token \
+  -d grant_type=authorization_code -d code=<code> -d code_verifier=<verifier> \
+  -d redirect_uri=http://127.0.0.1:53682/callback -d client_id=<client_id> \
+  -d resource=https://captable.example.com/api/mcp
+```
+
+Access tokens live **15 minutes**. Refresh tokens rotate: every refresh returns a new one and **the old one stops working**. Presenting an old refresh token again revokes the whole session (reuse detection), so store the newest token atomically.
+
+## 5. Call the MCP endpoint
+
+```bash
+curl -X POST https://captable.example.com/api/mcp \
+  -H "authorization: Bearer <access_token>" \
+  -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_company_settings","arguments":{}}}'
+```
+
+On `401` refresh and retry once. On `403` with `error="insufficient_scope"` start a new authorization asking for the scopes listed in the header.
+
+## 6. Revoke when done
+
+```bash
+curl -X POST https://captable.example.com/api/oauth/revoke -d token=<refresh_token> -d client_id=<client_id>
+```

@@ -1,0 +1,18 @@
+---
+title: Self-host the authorization server
+description: Run the MCP server and its OAuth authorization server on your own Captable deployment.
+---
+
+# Self-host the authorization server
+
+The authorization server is built into the Captable app; there is nothing extra to deploy.
+
+1. **Set the public URL.** `NEXTAUTH_URL` must be the exact external origin users and MCP clients reach (for example `https://captable.example.com`, no trailing slash). It becomes the OAuth `issuer`, and the MCP resource is `${NEXTAUTH_URL}/api/mcp`. Tokens minted under one origin are rejected under another.
+2. **Serve HTTPS.** MCP clients refuse plain-http servers except on localhost.
+3. **Run migrations.** `pnpm prisma migrate deploy` creates the `OAuth*` tables.
+4. **Allow the endpoints through your proxy**, without stripping the `Authorization` or `WWW-Authenticate` headers:
+   `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/api/mcp`, `/oauth/authorize`, `/api/oauth/*`, `/api/mcp`.
+5. **Outbound HTTPS.** Clients that use Client ID Metadata Documents require the server to fetch their metadata URL (public addresses only; private and loopback addresses are refused).
+6. **Verify.** `MCP_BASE_URL=https://captable.example.com pnpm mcp:conformance`.
+
+**Scaling note:** per-token rate limits are kept in process memory. With several app instances the effective limit is multiplied by the instance count.

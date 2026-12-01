@@ -1,0 +1,13 @@
+---
+title: Tenant isolation
+description: How the MCP server guarantees one company's data never reaches another company's connection.
+---
+
+# Tenant isolation
+
+- **The company comes from the token, never from arguments.** No tool accepts a company id.
+- **Every query is filtered by that company.** Lookups by id (`get_stakeholder`) use `id AND companyId`, so an id from another company is indistinguishable from one that doesn't exist (`not_found`). That leaks nothing, not even existence.
+- **Cursors are opaque and re-filtered.** A cursor pointing at another company's row still yields only the connected company's rows.
+- **Membership is re-checked per request.** A token stops working the moment its user is no longer an active member of its company.
+
+These properties are covered by automated tests that create two companies and try each cross-tenant access path.

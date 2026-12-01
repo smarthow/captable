@@ -1,0 +1,62 @@
+---
+title: Connect Claude to your cap table in 5 minutes
+description: Add Captable as a custom connector in Claude and ask your first questions.
+---
+
+# Connect Claude to your cap table in 5 minutes
+
+In this tutorial you add Captable to Claude as a connector, approve access to one company, and ask Claude about your stakeholders. You need:
+
+- a Captable account that is an **active member** of at least one company, and
+- a Claude plan that supports custom connectors.
+
+## 1. Copy your server URL
+
+Your MCP server URL is your Captable address followed by `/api/mcp`, for example:
+
+```
+https://captable.example.com/api/mcp
+```
+
+## 2. Add the connector in Claude
+
+1. In Claude, open **Settings › Connectors**.
+2. Choose **Add custom connector**.
+3. Name it `Captable`, paste the URL from step 1 and select **Add**.
+
+You do not need a client ID or secret: Claude registers itself automatically.
+
+## 3. Approve access
+
+Select **Connect**. A Captable window opens:
+
+1. Log in (password, passkey or Google) if you are not already.
+2. Pick **the company** Claude may access. One connection covers one company.
+3. Review the **permissions**. Uncheck anything you don't want Claude to have. Write permissions are marked <code>write</code>.
+4. Select **Allow access**. The window closes and Claude shows the connector as connected.
+
+## 4. Ask your first questions
+
+Start a new chat with the Captable connector enabled and try:
+
+> Which company am I connected to, and what share classes does it have?
+
+Claude calls `get_company_settings` and summarizes the company profile, share classes and equity plans.
+
+> List our stakeholders who are investors.
+
+Claude calls `list_stakeholders` and pages through the results.
+
+Claude asks before calling a tool unless you allow it to always run that tool. Every tool in this version is **read-only**.
+
+## 5. Check what you granted
+
+In Captable, open **Settings › Connected apps**. You'll see Claude, the company, the permissions you granted and when the connection was last used. **Disconnect** revokes access immediately.
+
+## What you learned
+
+- MCP clients discover Captable's OAuth server on their own; you only paste a URL.
+- A connection is bound to one company and to the permissions you choose. It never exceeds your own role.
+- You can see and revoke connections at any time.
+
+Next: read [how permissions work](../explanation/security-model.mdx) or browse the [tools reference](../reference/tools.mdx).

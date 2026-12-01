@@ -1,0 +1,16 @@
+---
+title: Audit and retention
+description: What is recorded about MCP access and for how long.
+---
+
+# Audit and retention
+
+| Event | Audit action | Recorded |
+| --- | --- | --- |
+| User approves a connection | `oauthGrant.created` | user, company, client name, scopes, IP, user agent |
+| User disconnects an app | `oauthGrant.revoked` | user, company, client name |
+| Agent writes data (next release) | domain action, e.g. `stakeholder.added` | actor "user X via client Y" |
+
+Read-only tool calls are not individually audited; the connection's *last used* time is shown in **Settings › Connected apps**.
+
+Tokens are stored only as SHA-256 hashes. Revoked and expired token rows are kept for forensic purposes and can be purged by operators; grants are kept while the user's account exists.

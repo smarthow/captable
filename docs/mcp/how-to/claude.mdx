@@ -1,0 +1,24 @@
+---
+title: Connect Claude (claude.ai and Claude Desktop)
+description: Add Captable as a custom connector in Claude.
+---
+
+# Connect Claude (claude.ai and Claude Desktop)
+
+Connectors added on claude.ai are also available in Claude Desktop and Claude mobile.
+
+1. Open **Settings › Connectors** and select **Add custom connector**.
+2. Enter `https://<your-captable-host>/api/mcp`. Leave the advanced OAuth fields empty.
+3. Select **Connect**, log in to Captable, choose the company and permissions, then **Allow access**.
+
+**Organization plans:** an owner may need to add the connector for the organization first; members then connect individually, each with their own Captable login and permissions.
+
+**Troubleshooting**
+
+| Symptom | Fix |
+| --- | --- |
+| "This connection request is invalid" in Captable | Remove and re-add the connector so Claude registers again. |
+| Claude says a tool is forbidden | Your role in the company doesn't allow it. Ask a company admin. |
+| Claude asks to reconnect | The connection was revoked, expired after 30 days of inactivity, or you left the company. |
+
+To connect a second company, add the connector again with a different name and choose the other company.
