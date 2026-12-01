@@ -24,7 +24,8 @@ Docker Hub release were removed from this fork. `docker/Dockerfile` + root `comp
 4. Runs `backup.sh` (pg_dump + MinIO/R2 copy into `/opt/captable/backups`).
 5. Retags `current` → `previous`, new image → `current` / `deps-current`, runs `migrate`
    (`prisma migrate deploy`), recreates `app`.
-6. Health check `http://127.0.0.1:3020/login` (2xx/3xx, ~90 s). On failure: retags `previous` → `current`,
+6. Health check `http://127.0.0.1:3020/api/health` (200 only when the app is up and Postgres answers; falls
+   back to `/login` for images that predate that route; ~90 s). On failure: retags `previous` → `current`,
    recreates `app` and the job fails.
    Prisma migrations are forward-only: a rollback restores the old image, not the old schema. Use the
    pre-deploy backup if a migration has to be undone.
@@ -37,6 +38,15 @@ change what root runs). After changing `deploy/selfhost/ci-deploy.sh`, review an
     scp deploy/selfhost/ci-deploy.sh root@VPS:/opt/captable/ci-deploy.sh && ssh root@VPS chmod 700 /opt/captable/ci-deploy.sh
 
 `compose.yaml`, `apply-public.sh`, `backup.sh` are copies of what is installed in `/opt/captable`; same rule.
+
+## Health endpoint
+
+`GET /api/health` → `{ status, version, timestamp, checks: { database: { status, latencyMs } } }`, HTTP 200 when
+healthy and 503 when Postgres is unreachable or slower than 2 s (no error details are exposed). `version` is the
+commit SHA the image was built from (`COMMIT_SHA` build arg → `APP_VERSION`). It is excluded from the request
+logging middleware so probes don't flood the logs.
+
+    ssh root@VPS 'curl -s http://127.0.0.1:3020/api/health'
 
 ## Deploy key & secrets
 
