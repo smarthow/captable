@@ -1,0 +1,101 @@
+# Captable (smarthow/captable fork) - self-hosted, localhost-only.
+# Image tags "current"/"deps-current" are moved by ci-deploy.sh on every deploy of main.
+name: captable
+services:
+  pg:
+    image: postgres:15-alpine
+    container_name: captable-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: captable
+      POSTGRES_DB: captable
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    ports:
+      - "127.0.0.1:15434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U captable -d captable"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e  # minio/minio was removed from Docker Hub; using the copy already on this host
+    container_name: captable-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    ports:
+      - "127.0.0.1:3021:9000"
+      - "127.0.0.1:3022:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: minio/mc@sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+    container_name: captable-minio-init
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        mc alias set m http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null
+        mc mb -p m/captable-private-bucket
+        mc mb -p m/captable-public-bucket
+        mc anonymous set download m/captable-public-bucket
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: captable-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1026:1025"
+      - "127.0.0.1:8026:8025"
+
+  migrate:
+    image: captable-local:deps-current
+    container_name: captable-migrate
+    restart: "no"
+    network_mode: host
+    env_file: .env
+    working_dir: /app
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      pg:
+        condition: service_healthy
+
+  app:
+    image: captable-local:current
+    container_name: captable-app
+    restart: unless-stopped
+    network_mode: host   # needed so the S3 endpoint 127.0.0.1:3021 is the same for server and browser (SDK path-style on IP endpoints)
+    env_file: .env
+    environment:
+      HOSTNAME: 127.0.0.1
+      PORT: "3020"
+    command: ["node", "server.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,1 @@
+30 3 * * * root /opt/captable/backup.sh >> /opt/captable/backups/backup.log 2>&1
