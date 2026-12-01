@@ -1,3 +1,5 @@
+/** @jsxRuntime automatic */
+// Pragma: vitest (esbuild) defaults to the classic runtime; Next uses automatic.
 import {
   Document,
   Page,
