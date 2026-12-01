@@ -42,7 +42,11 @@ Status: landed by PR "contract". Engine functions marked _(stub)_ throw
 | `SecurityTransaction` | See §3. |
 
 `relationMode = "prisma"`: `Restrict`/`Cascade` are enforced by Prisma Client,
-not by database foreign keys.
+not by database foreign keys. Prisma cannot express self-relations in this mode
+on PostgreSQL, so `Company.parentCompanyId`, `SecurityTransaction.reversalOfId`
+and `SecurityTransaction.parentTransactionId` are plain columns (no relation
+fields): query with `where`, and validate references inside the writing
+transaction.
 
 ## 3. Ledger: `SecurityTransaction`
 
