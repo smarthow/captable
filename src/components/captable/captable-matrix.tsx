@@ -16,10 +16,10 @@ import {
   formatShares,
   relationshipLabel,
 } from "@/lib/captable-view/format";
-import type { CapTableView } from "@/lib/captable-view/types";
+import type { CapTableViewModel } from "@/lib/captable-view/types";
 
 type CapTableMatrixProps = {
-  view: CapTableView;
+  view: CapTableViewModel;
 };
 
 const NumericCell = ({ children }: { children: React.ReactNode }) => (
@@ -33,14 +33,14 @@ const NumericHead = ({ children }: { children: React.ReactNode }) => (
 );
 
 const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
-  const { locale, shareClasses, rows, pools, totals } = view;
+  const { locale, shareClasses, rows, pool, totals } = view;
   const fullyDiluted = view.mode === "fully-diluted";
   const shares = (value: string) =>
     formatShares(value, locale, { blankZero: true });
   const blankClassCells = shareClasses.map((shareClass) => (
     <NumericCell key={shareClass.id}>—</NumericCell>
   ));
-  const columnCount = shareClasses.length + (fullyDiluted ? 7 : 5);
+  const columnCount = shareClasses.length + (fullyDiluted ? 8 : 5);
 
   return (
     <Card data-testid="captable-matrix">
@@ -54,6 +54,7 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
             ))}
             {fullyDiluted && <NumericHead>Options</NumericHead>}
             {fullyDiluted && <NumericHead>Warrants</NumericHead>}
+            {fullyDiluted && <NumericHead>Convertibles</NumericHead>}
             <NumericHead>
               {fullyDiluted ? "Fully diluted" : "Outstanding"}
             </NumericHead>
@@ -62,7 +63,7 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.length === 0 && pools.length === 0 && (
+          {rows.length === 0 && !pool && (
             <TableRow className="border-none">
               <TableCell
                 colSpan={columnCount}
@@ -88,45 +89,27 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
               {fullyDiluted && (
                 <NumericCell>{shares(row.warrants)}</NumericCell>
               )}
+              {fullyDiluted && (
+                <NumericCell>{shares(row.convertibles)}</NumericCell>
+              )}
               <NumericCell>{formatShares(row.total, locale)}</NumericCell>
               <NumericCell>{formatPercent(row.ownership, locale)}</NumericCell>
               <NumericCell>{formatMoney(row.invested, locale)}</NumericCell>
             </TableRow>
           ))}
 
-          {fullyDiluted &&
-            pools.map((pool) => (
-              <TableRow key={pool.id} className="border-none">
-                <TableCell className="font-medium">{pool.name}</TableCell>
-                <TableCell className="text-muted-foreground">
-                  Unallocated pool
-                </TableCell>
-                {blankClassCells}
-                <NumericCell>—</NumericCell>
-                <NumericCell>—</NumericCell>
-                <NumericCell>{formatShares(pool.available, locale)}</NumericCell>
-                <NumericCell>
-                  {formatPercent(pool.ownership, locale)}
-                </NumericCell>
-                <NumericCell>—</NumericCell>
-              </TableRow>
-            ))}
-
-          {fullyDiluted && view.convertiblesAsConverted && (
+          {fullyDiluted && pool && (
             <TableRow className="border-none">
-              <TableCell className="font-medium">Convertibles</TableCell>
+              <TableCell className="font-medium">Unallocated pool</TableCell>
               <TableCell className="text-muted-foreground">
-                As-converted (pro forma)
+                Available for grants
               </TableCell>
               {blankClassCells}
               <NumericCell>—</NumericCell>
               <NumericCell>—</NumericCell>
-              <NumericCell>
-                {formatShares(view.convertiblesAsConverted.shares, locale)}
-              </NumericCell>
-              <NumericCell>
-                {formatPercent(view.convertiblesAsConverted.ownership, locale)}
-              </NumericCell>
+              <NumericCell>—</NumericCell>
+              <NumericCell>{formatShares(pool.available, locale)}</NumericCell>
+              <NumericCell>{formatPercent(pool.ownership, locale)}</NumericCell>
               <NumericCell>—</NumericCell>
             </TableRow>
           )}
@@ -142,6 +125,9 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
             {fullyDiluted && <NumericCell>{shares(totals.options)}</NumericCell>}
             {fullyDiluted && (
               <NumericCell>{shares(totals.warrants)}</NumericCell>
+            )}
+            {fullyDiluted && (
+              <NumericCell>{shares(totals.convertibles)}</NumericCell>
             )}
             <NumericCell>{formatShares(totals.total, locale)}</NumericCell>
             <NumericCell>{formatPercent(totals.ownership, locale)}</NumericCell>

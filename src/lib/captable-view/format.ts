@@ -9,7 +9,7 @@
 import type {
   ConvertibleAssumptionValue,
   Money,
-  PercentString,
+  FractionString,
   ShareCount,
 } from "./types";
 
@@ -55,12 +55,13 @@ export const formatMoney = (money: Money, locale: string) =>
     money.amount,
   );
 
-/** Formats a percentage expressed in points ("12.5" → "12.50 %"). */
-export const formatPercent = (value: PercentString, locale: string) =>
-  `${getFormatter(locale, {
+/** Formats an engine fraction as a percentage ("0.125" → "12.50%"). */
+export const formatPercent = (value: FractionString, locale: string) =>
+  getFormatter(locale, {
+    style: "percent",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })(value)} %`;
+  })(value);
 
 export const formatIsoDate = (value: string, locale: string) =>
   new Intl.DateTimeFormat(locale, {

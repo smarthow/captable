@@ -35,23 +35,27 @@ describe("capTableToCsv", () => {
   test("fully-diluted export carries metadata, matrix, pool, totals and classes", () => {
     const lines = rows(capTableToCsv(fullyDilutedFixture));
 
-    expect(lines.slice(0, 4)).toEqual([
+    expect(lines.slice(0, 5)).toEqual([
       "Cap table",
       "As of,2026-11-30",
       "View,Fully diluted",
       "Currency,USD",
+      "Ownership,Fraction of total (1 = 100%)",
     ]);
     expect(lines).toContain(
-      "Stakeholder,Relationship,Common,Series Seed Preferred,Options,Warrants,Total shares,Ownership %,Invested (USD)",
+      "Stakeholder,Relationship,Common,Series Seed Preferred,Options,Warrants,Convertibles (as-converted),Total shares,Ownership,Invested (USD)",
     );
     expect(lines).toContain(
-      "Ada Placeholder,Founder,4000000,0,0,0,4000000,42.1053,40.00",
+      "Ada Placeholder,Founder,4000000,0,0,0,0,4000000,0.3902439024,40.00",
     );
     expect(lines).toContain(
-      "2026 Equity Incentive Plan,Unallocated pool,0,0,0,0,600000,6.3158,",
+      "Angel Testperson,Investor,0,0,0,0,500000,500000,0.0487804878,0",
     );
     expect(lines).toContain(
-      "Total,,7000000,1500000,400000,0,9500000,100,1500070.00",
+      "Unallocated pool,Available for grants,0,0,0,0,0,600000,0.0585365854,",
+    );
+    expect(lines).toContain(
+      "Total,,7000000,1500000,400000,0,750000,10250000,1,1500070.00",
     );
     expect(lines).toContain(
       "Series Seed Preferred,PREFERRED,1600000,1500000,0,100000,near-limit",
@@ -76,45 +80,55 @@ describe("capTableToCsv", () => {
     const lines = rows(capTableToCsv(fullyDilutedFixture));
 
     expect(lines).toContain(
-      'Convertible note,CN-01,"Note Holder, ""Test"" Fund",250000.00,12500.00,262500.00,1.00,Discount,Series A Preferred,262500,2.6200,USD',
+      'Convertible note,CN-01,"Note Holder, ""Test"" Fund",250000.00,,250000.00,1.00,Discount,,250000,,USD',
     );
     expect(lines).toContain(
       "All instruments,Assumed round price per share,1.25 USD",
     );
+    expect(lines).toContain("All instruments,Accrued interest,Not included");
     expect(lines).toContain("SAFE-01,Valuation cap,10000000.00 USD");
+    expect(lines).toContain("SAFE-01,Discount,0.2");
     expect(lines).toContain("CN-01,Maturity date,2027-06-30");
   });
 
-  test("outstanding export omits options, warrants and pools", () => {
+  test("instruments that cannot convert export empty share cells", () => {
+    const [first, ...rest] = fullyDilutedFixture.convertibles.rows;
+    const csv = capTableToCsv({
+      ...fullyDilutedFixture,
+      convertibles: {
+        ...fullyDilutedFixture.convertibles,
+        rows: [
+          { ...first!, asConvertedShares: null, conversionPrice: null },
+          ...rest,
+        ],
+      },
+    });
+
+    expect(csv).toContain(
+      "Post-money SAFE,SAFE-01,Angel Testperson,500000.00,,500000.00,,Valuation cap,,,,USD",
+    );
+  });
+
+  test("outstanding export omits options, warrants, convertibles and pool", () => {
     const csv = capTableToCsv(outstandingFixture);
     const lines = rows(csv);
 
     expect(lines).toContain("View,Outstanding");
     expect(lines).toContain(
-      "Stakeholder,Relationship,Common,Series Seed Preferred,Total shares,Ownership %,Invested (USD)",
+      "Stakeholder,Relationship,Common,Series Seed Preferred,Total shares,Ownership,Invested (USD)",
     );
+    expect(lines).toContain("Total,,7000000,1500000,8500000,1,1500070.00");
     expect(csv).not.toContain("Unallocated pool");
     expect(csv).not.toContain("Cy Fictional");
-  });
-
-  test("includes the as-converted row when convertibles count toward FD", () => {
-    const csv = capTableToCsv({
-      ...fullyDilutedFixture,
-      convertiblesAsConverted: { shares: "788815", ownership: "7.6" },
-    });
-
-    expect(csv).toContain(
-      "Convertibles (as-converted),Pro forma,0,0,0,0,788815,7.6,",
-    );
   });
 
   test("empty cap table still produces a valid header and total", () => {
     const lines = rows(capTableToCsv(emptyFixture));
 
     expect(lines).toContain(
-      "Stakeholder,Relationship,Options,Warrants,Total shares,Ownership %,Invested (USD)",
+      "Stakeholder,Relationship,Options,Warrants,Convertibles (as-converted),Total shares,Ownership,Invested (USD)",
     );
-    expect(lines).toContain("Total,,0,0,0,0,0");
+    expect(lines).toContain("Total,,0,0,0,0,0,0");
     expect(lines.join("\n")).not.toContain("Convertibles (pro forma)");
   });
 

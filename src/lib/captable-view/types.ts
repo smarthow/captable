@@ -19,8 +19,11 @@ export type ShareCount = string;
 /** Base-10 decimal string produced from a Decimal, no exponent (e.g. "12.5"). */
 export type DecimalString = string;
 
-/** Percentage expressed in points, as a decimal string ("12.5" means 12.5 %). */
-export type PercentString = DecimalString;
+/**
+ * Fraction of a whole as a decimal string, as produced by the engine
+ * ("0.125" means 12.5 %). Rates (discount, interest) use the same convention.
+ */
+export type FractionString = DecimalString;
 
 /** Monetary amount with its ISO 4217 currency code. */
 export type Money = {
@@ -49,7 +52,7 @@ export type CapTableShareClassView = {
   issued: ShareCount;
   /** Reserved for equity plans, warrants and convertibles of this class. */
   reserved: ShareCount;
-  /** authorized − issued − reserved; may be negative when over the limit. */
+  /** Authorized but unused (engine `availableAuthorized`, never negative). */
   available: ShareCount;
   usage: ShareClassUsage;
 };
@@ -63,23 +66,16 @@ export type CapTableHolderRow = {
   options: ShareCount;
   /** Outstanding warrants. Always "0" in the outstanding view. */
   warrants: ShareCount;
+  /** Convertibles as-converted (pro forma). Always "0" in the outstanding view. */
+  convertibles: ShareCount;
   total: ShareCount;
-  ownership: PercentString;
+  ownership: FractionString;
   invested: Money;
-};
-
-export type CapTablePoolRow = {
-  id: string;
-  name: string;
-  reserved: ShareCount;
-  granted: ShareCount;
-  available: ShareCount;
-  ownership: PercentString;
 };
 
 export type ConvertibleAssumptionValue =
   | { type: "money"; value: Money }
-  | { type: "percent"; value: PercentString }
+  | { type: "percent"; value: FractionString }
   | { type: "shares"; value: ShareCount }
   | { type: "date"; value: string }
   | { type: "text"; value: string };
@@ -103,8 +99,10 @@ export type ConvertibleProFormaRow = {
   /** Which term produced the conversion price (e.g. "Valuation cap"). */
   conversionMethod: string;
   targetShareClassName: string | null;
-  asConvertedShares: ShareCount;
-  ownership: PercentString;
+  /** Null when the instrument cannot be converted under the assumptions. */
+  asConvertedShares: ShareCount | null;
+  /** Post-money fully-diluted ownership, when the engine provides it. */
+  ownership: FractionString | null;
   assumptions: ConvertibleAssumption[];
 };
 
@@ -117,11 +115,10 @@ export type ConvertiblesProForma = {
   totals: {
     principal: Money;
     asConvertedShares: ShareCount;
-    ownership: PercentString;
   };
 };
 
-export type CapTableView = {
+export type CapTableViewModel = {
   companyId: string;
   /** ISO calendar date (YYYY-MM-DD) the positions were computed for. */
   asOf: string;
@@ -132,21 +129,16 @@ export type CapTableView = {
   locale: string;
   shareClasses: CapTableShareClassView[];
   rows: CapTableHolderRow[];
-  /** Unallocated equity-plan pools; empty in the outstanding view. */
-  pools: CapTablePoolRow[];
-  /** Convertibles as-converted, when included in the fully-diluted total. */
-  convertiblesAsConverted: {
-    shares: ShareCount;
-    ownership: PercentString;
-  } | null;
+  /** Unallocated equity-plan pool; null in the outstanding view. */
+  pool: { available: ShareCount; ownership: FractionString } | null;
   totals: {
     sharesByClass: Record<string, ShareCount>;
     options: ShareCount;
     warrants: ShareCount;
-    poolAvailable: ShareCount;
+    convertibles: ShareCount;
     total: ShareCount;
-    /** Engine-computed sum of ownership; "100" whenever total > 0. */
-    ownership: PercentString;
+    /** Engine-computed sum of ownership: "1" whenever total > 0, else "0". */
+    ownership: FractionString;
     invested: Money;
   };
   convertibles: ConvertiblesProForma;

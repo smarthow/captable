@@ -1,6 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type {
-  CapTableView,
+  CapTableViewModel,
   CapTableWarningSeverity,
 } from "@/lib/captable-view/types";
 import { RiAlertLine, RiErrorWarningLine, RiInformationLine } from "@remixicon/react";
@@ -18,7 +18,7 @@ const ICONS = {
 } as const;
 
 /** Renders the jurisdiction-pack and engine warnings for the current view. */
-const CapTableWarnings = ({ view }: { view: CapTableView }) => {
+const CapTableWarnings = ({ view }: { view: CapTableViewModel }) => {
   if (view.warnings.length === 0) {
     return null;
   }

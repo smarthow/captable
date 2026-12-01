@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { formatShares } from "@/lib/captable-view/format";
 import type {
-  CapTableView,
+  CapTableViewModel,
   ShareClassUsage,
 } from "@/lib/captable-view/types";
 
@@ -24,7 +24,7 @@ const USAGE_BADGE: Record<
 };
 
 type ShareClassCapacityProps = {
-  view: CapTableView;
+  view: CapTableViewModel;
 };
 
 /**

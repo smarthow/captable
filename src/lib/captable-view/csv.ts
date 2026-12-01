@@ -6,7 +6,7 @@
  * re-import them without locale ambiguity. No arithmetic happens here.
  */
 import { relationshipLabel } from "./format";
-import type { CapTableView } from "./types";
+import type { CapTableViewModel } from "./types";
 
 type Cell = string | null | undefined;
 
@@ -39,31 +39,41 @@ export const escapeCsvCell = (value: Cell): string => {
 
 const toLine = (cells: Cell[]) => cells.map(escapeCsvCell).join(",");
 
-export const capTableCsvFilename = (view: CapTableView) =>
+export const capTableCsvFilename = (view: CapTableViewModel) =>
   `captable-${view.mode}-${view.asOf}.csv`;
 
-export const capTableToCsv = (view: CapTableView): string => {
+export const capTableToCsv = (view: CapTableViewModel): string => {
   const fullyDiluted = view.mode === "fully-diluted";
   const lines: string[] = [];
+  // Instruments, options and warrants only count in the fully-diluted view.
+  const dilutiveColumns = (values: {
+    options: string;
+    warrants: string;
+    convertibles: string;
+  }) =>
+    fullyDiluted ? [values.options, values.warrants, values.convertibles] : [];
+  const emptyClassCells = view.shareClasses.map(() => "0");
 
   lines.push(toLine(["Cap table"]));
   lines.push(toLine(["As of", view.asOf]));
-  lines.push(
-    toLine(["View", fullyDiluted ? "Fully diluted" : "Outstanding"]),
-  );
+  lines.push(toLine(["View", fullyDiluted ? "Fully diluted" : "Outstanding"]));
   lines.push(toLine(["Currency", view.currency]));
+  lines.push(toLine(["Ownership", "Fraction of total (1 = 100%)"]));
   lines.push("");
 
-  const header = [
-    "Stakeholder",
-    "Relationship",
-    ...view.shareClasses.map((shareClass) => shareClass.name),
-    ...(fullyDiluted ? ["Options", "Warrants"] : []),
-    "Total shares",
-    "Ownership %",
-    `Invested (${view.currency})`,
-  ];
-  lines.push(toLine(header));
+  lines.push(
+    toLine([
+      "Stakeholder",
+      "Relationship",
+      ...view.shareClasses.map((shareClass) => shareClass.name),
+      ...(fullyDiluted
+        ? ["Options", "Warrants", "Convertibles (as-converted)"]
+        : []),
+      "Total shares",
+      "Ownership",
+      `Invested (${view.currency})`,
+    ]),
+  );
 
   for (const row of view.rows) {
     lines.push(
@@ -73,7 +83,7 @@ export const capTableToCsv = (view: CapTableView): string => {
         ...view.shareClasses.map(
           (shareClass) => row.sharesByClass[shareClass.id] ?? "0",
         ),
-        ...(fullyDiluted ? [row.options, row.warrants] : []),
+        ...dilutiveColumns(row),
         row.total,
         row.ownership,
         row.invested.amount,
@@ -81,36 +91,18 @@ export const capTableToCsv = (view: CapTableView): string => {
     );
   }
 
-  if (fullyDiluted) {
-    for (const pool of view.pools) {
-      lines.push(
-        toLine([
-          pool.name,
-          "Unallocated pool",
-          ...view.shareClasses.map(() => "0"),
-          "0",
-          "0",
-          pool.available,
-          pool.ownership,
-          "",
-        ]),
-      );
-    }
-
-    if (view.convertiblesAsConverted) {
-      lines.push(
-        toLine([
-          "Convertibles (as-converted)",
-          "Pro forma",
-          ...view.shareClasses.map(() => "0"),
-          "0",
-          "0",
-          view.convertiblesAsConverted.shares,
-          view.convertiblesAsConverted.ownership,
-          "",
-        ]),
-      );
-    }
+  if (fullyDiluted && view.pool) {
+    lines.push(
+      toLine([
+        "Unallocated pool",
+        "Available for grants",
+        ...emptyClassCells,
+        ...dilutiveColumns({ options: "0", warrants: "0", convertibles: "0" }),
+        view.pool.available,
+        view.pool.ownership,
+        "",
+      ]),
+    );
   }
 
   lines.push(
@@ -120,7 +112,7 @@ export const capTableToCsv = (view: CapTableView): string => {
       ...view.shareClasses.map(
         (shareClass) => view.totals.sharesByClass[shareClass.id] ?? "0",
       ),
-      ...(fullyDiluted ? [view.totals.options, view.totals.warrants] : []),
+      ...dilutiveColumns(view.totals),
       view.totals.total,
       view.totals.ownership,
       view.totals.invested.amount,
@@ -169,7 +161,7 @@ export const capTableToCsv = (view: CapTableView): string => {
         "Method",
         "Converts into",
         "As-converted shares",
-        "Ownership %",
+        "Ownership (post-money)",
         "Currency",
       ]),
     );
@@ -214,7 +206,7 @@ export const capTableToCsv = (view: CapTableView): string => {
 };
 
 const assumptionRaw = (
-  assumption: CapTableView["convertibles"]["assumptions"][number],
+  assumption: CapTableViewModel["convertibles"]["assumptions"][number],
 ) => {
   if (assumption.type === "money") {
     return `${assumption.value.amount} ${assumption.value.currency}`;

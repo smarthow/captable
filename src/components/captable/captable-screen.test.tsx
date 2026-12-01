@@ -3,7 +3,7 @@ import {
   fullyDilutedFixture,
   outstandingFixture,
 } from "@/lib/captable-view/__fixtures__/captable-view";
-import type { CapTableView } from "@/lib/captable-view/types";
+import type { CapTableViewModel } from "@/lib/captable-view/types";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import { CapTableControls } from "./captable-controls";
@@ -62,7 +62,7 @@ const attributesOf = (root: Rendered, tagPattern: RegExp) => {
 };
 
 describe("CapTableMatrix", () => {
-  test("fully-diluted view shows options, warrants, pool and totals", () => {
+  test("fully-diluted view shows options, warrants, convertibles, pool and totals", () => {
     const root = render(<CapTableMatrix view={fullyDilutedFixture} />);
 
     expect(headers(root)).toEqual([
@@ -72,6 +72,7 @@ describe("CapTableMatrix", () => {
       "Series Seed Preferred",
       "Options",
       "Warrants",
+      "Convertibles",
       "Fully diluted",
       "Ownership",
       "Invested",
@@ -83,21 +84,33 @@ describe("CapTableMatrix", () => {
       "—",
       "—",
       "—",
+      "—",
       "4,000,000",
-      "42.11 %",
+      "39.02%",
       "$40.00",
     ]);
-    expect(
-      rowCells(root, "2026 Equity Incentive Plan"),
-    ).toEqual([
-      "2026 Equity Incentive Plan",
+    expect(rowCells(root, "Angel Testperson")).toEqual([
+      "Angel Testperson",
+      "Investor",
+      "—",
+      "—",
+      "—",
+      "—",
+      "500,000",
+      "500,000",
+      "4.88%",
+      "$0.00",
+    ]);
+    expect(rowCells(root, "Unallocated pool")).toEqual([
       "Unallocated pool",
+      "Available for grants",
+      "—",
       "—",
       "—",
       "—",
       "—",
       "600,000",
-      "6.32 %",
+      "5.85%",
       "—",
     ]);
     expect(rowCells(root, "Total")).toEqual([
@@ -106,13 +119,14 @@ describe("CapTableMatrix", () => {
       "1,500,000",
       "400,000",
       "—",
-      "9,500,000",
-      "100.00 %",
+      "750,000",
+      "10,250,000",
+      "100.00%",
       "$1,500,070.00",
     ]);
   });
 
-  test("outstanding view hides options, warrants and pools", () => {
+  test("outstanding view hides options, warrants, convertibles and pool", () => {
     const root = render(<CapTableMatrix view={outstandingFixture} />);
 
     expect(headers(root)).toEqual([
@@ -131,26 +145,13 @@ describe("CapTableMatrix", () => {
       "—",
       "1,500,000",
       "1,500,000",
-      "17.65 %",
+      "17.65%",
       "$1,500,000.00",
     ]);
   });
 
-  test("shows the as-converted row only when the engine includes it", () => {
-    const withConverted: CapTableView = {
-      ...fullyDilutedFixture,
-      convertiblesAsConverted: { shares: "788815", ownership: "7.6" },
-    };
-    expect(render(<CapTableMatrix view={fullyDilutedFixture} />).textContent).not.toContain(
-      "As-converted (pro forma)",
-    );
-    expect(
-      rowCells(render(<CapTableMatrix view={withConverted} />), "Convertibles"),
-    ).toContain("788,815");
-  });
-
   test("formats amounts in the company's functional currency and locale", () => {
-    const brl: CapTableView = {
+    const brl: CapTableViewModel = {
       ...fullyDilutedFixture,
       currency: "BRL",
       locale: "pt-BR",
@@ -167,7 +168,7 @@ describe("CapTableMatrix", () => {
   });
 
   test("never shows a precision-losing value for huge share counts", () => {
-    const huge: CapTableView = {
+    const huge: CapTableViewModel = {
       ...fullyDilutedFixture,
       totals: { ...fullyDilutedFixture.totals, total: "9007199254740993" },
     };
@@ -199,19 +200,19 @@ describe("ShareClassCapacity", () => {
     ]);
   });
 
-  test("renders negative availability and over-limit status as given", () => {
-    const over: CapTableView = {
+  test("renders the pack's over-limit status as given", () => {
+    const over: CapTableViewModel = {
       ...fullyDilutedFixture,
       shareClasses: [
         {
           ...fullyDilutedFixture.shareClasses[0]!,
-          available: "-50000",
+          available: "0",
           usage: "over-limit",
         },
       ],
     };
     const cells = rowCells(render(<ShareClassCapacity view={over} />), "Common");
-    expect(cells.slice(-2)).toEqual(["-50,000", "Over limit"]);
+    expect(cells.slice(-2)).toEqual(["0", "Over limit"]);
   });
 
   test("renders nothing without share classes", () => {
@@ -223,20 +224,19 @@ describe("ConvertiblesProFormaSection", () => {
   test("shows each instrument with its conversion terms and assumptions", () => {
     const root = render(<ConvertiblesProFormaSection view={fullyDilutedFixture} />);
 
-    const safe = rowCells(root, "Post-money SAFESAFE-01");
-    expect(safe).toEqual([
+    expect(rowCells(root, "Post-money SAFESAFE-01")).toEqual([
       "Post-money SAFESAFE-01",
       "Angel Testperson",
       "$500,000.00",
       "—",
-      "$0.95Valuation cap",
-      "526,315Series A Preferred",
-      "5.25 %",
-      "Valuation cap$10,000,000.00Discount20.00 %",
+      "$1.00Valuation cap",
+      "500,000",
+      "—",
+      "Valuation cap$10,000,000.00Discount20.00%",
     ]);
-    expect(root.textContent).toContain("Interest rate (simple)5.00 %");
+    expect(root.textContent).toContain("Interest rate5.00%");
     expect(root.textContent).toContain("Maturity dateJun 30, 2027");
-    expect(root.textContent).toContain("Illustrative conversion");
+    expect(root.textContent).toContain("included in the fully-diluted total");
   });
 
   test("global conversion assumptions are visible", () => {
@@ -245,19 +245,35 @@ describe("ConvertiblesProFormaSection", () => {
       root.html.split('data-testid="conversion-assumptions"')[1]?.split("<table")[0],
     );
 
-    expect(assumptions).toContain("Conversion triggerNext priced equity round");
+    expect(assumptions).toContain(
+      "Conversion scenarioPriced round at a pre-money valuation equal to the lowest valuation cap",
+    );
     expect(assumptions).toContain("Assumed round price per share$1.25");
-    expect(assumptions).toContain("Interest accrued untilNov 30, 2026");
+    expect(assumptions).toContain("Conversion dateNov 30, 2026");
+    expect(assumptions).toContain("Accrued interestNot included");
   });
 
-  test("states when convertibles are part of fully-diluted totals", () => {
-    const included: CapTableView = {
+  test("shows a dash for instruments that cannot convert, and states when not in totals", () => {
+    const [first, ...rest] = fullyDilutedFixture.convertibles.rows;
+    const view: CapTableViewModel = {
       ...fullyDilutedFixture,
-      convertibles: { ...fullyDilutedFixture.convertibles, includedInFullyDiluted: true },
+      convertibles: {
+        ...fullyDilutedFixture.convertibles,
+        includedInFullyDiluted: false,
+        rows: [
+          { ...first!, asConvertedShares: null, conversionPrice: null, ownership: "0.05" },
+          ...rest,
+        ],
+      },
     };
-    expect(render(<ConvertiblesProFormaSection view={included} />).textContent).toContain(
-      "included in the fully-diluted total",
-    );
+    const root = render(<ConvertiblesProFormaSection view={view} />);
+
+    expect(rowCells(root, "Post-money SAFESAFE-01").slice(4, 7)).toEqual([
+      "—Valuation cap",
+      "—",
+      "5.00%",
+    ]);
+    expect(root.textContent).toContain("Illustrative conversion");
   });
 
   test("renders nothing without convertibles", () => {
@@ -286,7 +302,7 @@ describe("CapTableWarnings", () => {
       ["warning", "status"],
       ["error", "alert"],
     ]);
-    expect(root.textContent).toContain("93.75 % of its authorized shares");
+    expect(root.textContent).toContain("93.75% of its authorized shares");
   });
 
   test("renders nothing when there are no warnings", () => {

@@ -36,9 +36,10 @@ describe("formatters", () => {
     ).toBe("R$ 1.234,50");
   });
 
-  test("percent shows two decimals", () => {
-    expect(formatPercent("42.1053", "en-US")).toBe("42.11 %");
-    expect(formatPercent("100", "pt-BR")).toBe("100,00 %");
+  test("ownership fractions render as percentages with two decimals", () => {
+    expect(formatPercent("0.4210526316", "en-US")).toBe("42.11%");
+    expect(formatPercent("1", "en-US")).toBe("100.00%");
+    expect(formatPercent("0.2", "pt-BR").replace(/\s/g, " ")).toBe("20,00%");
   });
 
   test("dates are formatted in UTC so they never shift a day", () => {
@@ -47,7 +48,7 @@ describe("formatters", () => {
 
   test("assumption values dispatch on type", () => {
     expect(formatAssumptionValue({ type: "shares", value: "1000" }, "en-US")).toBe("1,000");
-    expect(formatAssumptionValue({ type: "percent", value: "20" }, "en-US")).toBe("20.00 %");
+    expect(formatAssumptionValue({ type: "percent", value: "0.2" }, "en-US")).toBe("20.00%");
     expect(formatAssumptionValue({ type: "date", value: "2027-06-30" }, "en-US")).toBe("Jun 30, 2027");
   });
 

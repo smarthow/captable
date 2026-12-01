@@ -1,6 +1,6 @@
 import { capTableCsvFilename, capTableToCsv } from "@/lib/captable-view/csv";
 import {
-  type CapTableView,
+  type CapTableViewModel,
   type CapTableViewMode,
   CapTableQuerySchema,
 } from "@/lib/captable-view/types";
@@ -27,7 +27,7 @@ export type CapTableRouterDeps = {
     companyId: string;
     asOf: string;
     mode: CapTableViewMode;
-  }) => Promise<CapTableView>;
+  }) => Promise<CapTableViewModel>;
   /** Records the CSV export in the company audit log. */
   auditExport: (
     ctx: CapTableActorContext,

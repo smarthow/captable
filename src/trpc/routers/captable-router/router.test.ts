@@ -1,5 +1,5 @@
 import { fullyDilutedFixture } from "@/lib/captable-view/__fixtures__/captable-view";
-import type { CapTableView } from "@/lib/captable-view/types";
+import type { CapTableViewModel } from "@/lib/captable-view/types";
 import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -30,7 +30,7 @@ const makeDeps = (overrides: Partial<Deps> = {}) => {
     authorizeRead: vi.fn<Parameters<Deps["authorizeRead"]>, Promise<void>>(
       async () => {},
     ),
-    loadView: vi.fn<Parameters<Deps["loadView"]>, Promise<CapTableView>>(
+    loadView: vi.fn<Parameters<Deps["loadView"]>, Promise<CapTableViewModel>>(
       async ({ asOf, mode }) => ({ ...fullyDilutedFixture, asOf, mode }),
     ),
     auditExport: vi.fn<Parameters<Deps["auditExport"]>, Promise<void>>(

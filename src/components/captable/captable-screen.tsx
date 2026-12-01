@@ -1,6 +1,6 @@
 import EmptyState from "@/components/common/empty-state";
 import { formatIsoDate } from "@/lib/captable-view/format";
-import type { CapTableView } from "@/lib/captable-view/types";
+import type { CapTableViewModel } from "@/lib/captable-view/types";
 import { RiPieChartFill } from "@remixicon/react";
 import CapTableMatrix from "./captable-matrix";
 import CapTableWarnings from "./captable-warnings";
@@ -8,7 +8,7 @@ import ConvertiblesProFormaSection from "./convertibles-pro-forma";
 import ShareClassCapacity from "./share-class-capacity";
 
 type CapTableScreenProps = {
-  view: CapTableView;
+  view: CapTableViewModel;
   /** View toggle / date picker / export controls (client component). */
   toolbar: React.ReactNode;
   /** Shown instead of the tables when nothing has been issued yet. */

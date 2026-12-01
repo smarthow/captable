@@ -16,7 +16,7 @@ import {
   formatShares,
 } from "@/lib/captable-view/format";
 import type {
-  CapTableView,
+  CapTableViewModel,
   ConvertibleAssumption,
 } from "@/lib/captable-view/types";
 
@@ -40,7 +40,7 @@ const AssumptionList = ({
 );
 
 type ConvertiblesProFormaProps = {
-  view: CapTableView;
+  view: CapTableViewModel;
 };
 
 /**
@@ -114,7 +114,9 @@ const ConvertiblesProFormaSection = ({ view }: ConvertiblesProFormaProps) => {
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
-                  {formatShares(row.asConvertedShares, locale)}
+                  {row.asConvertedShares
+                    ? formatShares(row.asConvertedShares, locale)
+                    : EMPTY_CELL}
                   {row.targetShareClassName && (
                     <div className="text-xs text-muted-foreground">
                       {row.targetShareClassName}
@@ -122,7 +124,9 @@ const ConvertiblesProFormaSection = ({ view }: ConvertiblesProFormaProps) => {
                   )}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
-                  {formatPercent(row.ownership, locale)}
+                  {row.ownership
+                    ? formatPercent(row.ownership, locale)
+                    : EMPTY_CELL}
                 </TableCell>
                 <TableCell>
                   <AssumptionList
@@ -143,10 +147,7 @@ const ConvertiblesProFormaSection = ({ view }: ConvertiblesProFormaProps) => {
               <TableCell className="whitespace-nowrap text-right tabular-nums">
                 {formatShares(convertibles.totals.asConvertedShares, locale)}
               </TableCell>
-              <TableCell className="whitespace-nowrap text-right tabular-nums">
-                {formatPercent(convertibles.totals.ownership, locale)}
-              </TableCell>
-              <TableCell />
+              <TableCell colSpan={2} />
             </TableRow>
           </TableFooter>
         </Table>
