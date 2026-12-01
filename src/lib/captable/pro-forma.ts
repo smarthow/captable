@@ -1,0 +1,175 @@
+import DecimalJs from "decimal.js";
+import {
+  conversionAmount,
+  conversionPrice,
+  convertInstrument,
+  normalizeInstrument,
+  resolveMfnTerms,
+} from "./conversion";
+import { Decimal, ONE, ZERO, bigintToDecimal } from "./decimal";
+import type {
+  ConversionMethod,
+  ConvertibleInstrument,
+  ProFormaRoundInput,
+  ProFormaRoundResult,
+} from "./types";
+
+const MAX_ITERATIONS = 500;
+const TOLERANCE = new Decimal("1e-12");
+
+/**
+ * Which capitalization each instrument's cap price is measured against.
+ *  - Post-money SAFE (and MFN, which is post-money): existing shares and grants
+ *    + current pool + all converting securities; excludes the new pool increase
+ *    (YC Post-Money Safe, "Company Capitalization").
+ *  - Pre-money SAFE / convertible note: existing shares and grants + pool
+ *    including the increase; excludes converting securities.
+ */
+function capitalizationFor(
+  method: ConversionMethod,
+  base: Decimal,
+  conversions: Decimal,
+  poolIncrease: Decimal,
+): Decimal {
+  return method === "POST_MONEY_SAFE" || method === "MFN_SAFE"
+    ? base.plus(conversions)
+    : base.plus(poolIncrease);
+}
+
+function defaultPriceScale(price: Decimal): number {
+  // At least 4 decimal places and at least 4 significant digits.
+  if (price.gte(1)) return 4;
+  const magnitude = Math.floor(Math.log10(price.toNumber()));
+  return Math.max(4, 3 - magnitude);
+}
+
+/**
+ * Model a priced round with the option-pool shuffle and conversion of all
+ * outstanding convertibles. The headline pre-money valuation is divided by the
+ * pre-money fully-diluted capitalization, which includes converting securities
+ * and the pool increase ("pre-money includes everything"):
+ *
+ *   S_pre = E + P0 + ΔP + ΣC,   price = V / S_pre,   N_i = A_i / price
+ *   P0 + ΔP = t · S_post,       S_post = S_pre + ΣN = S_pre · (V + M) / V
+ *
+ * ΣC depends on the price (discounts) and on the capitalization (caps), so it
+ * is solved by fixed-point iteration, then rounded: price down to
+ * `priceScale` places, pool increase up, all share counts down.
+ */
+export function modelPricedRound(input: ProFormaRoundInput): ProFormaRoundResult {
+  const V = new Decimal(input.preMoneyValuation.toString());
+  if (V.lte(0)) throw new RangeError("preMoneyValuation must be positive");
+  const investments = input.investments.map((i) => ({
+    stakeholderId: i.stakeholderId,
+    amount: new Decimal(i.amount.toString()),
+  }));
+  if (investments.some((i) => i.amount.isNegative())) {
+    throw new RangeError("investment amounts must be non-negative");
+  }
+  const M = investments.reduce((s, i) => s.plus(i.amount), ZERO);
+  const E = bigintToDecimal(input.existingSharesAndGrants);
+  const P0 = bigintToDecimal(input.existingAvailablePool);
+  const base = E.plus(P0);
+  const t = input.targetPoolPct ? new Decimal(input.targetPoolPct.toString()) : null;
+  if (t && (t.isNegative() || t.gte(1))) {
+    throw new RangeError("targetPoolPct must be in [0, 1)");
+  }
+  const shuffleDenominator = t ? ONE.minus(t.mul(V.plus(M)).div(V)) : ONE;
+  if (shuffleDenominator.lte(0)) {
+    throw new RangeError("targetPoolPct is too large for this round");
+  }
+
+  const normalized = input.convertibles.map(normalizeInstrument);
+  const instruments: ConvertibleInstrument[] = normalized.map(
+    (c) => resolveMfnTerms(c, normalized).instrument,
+  );
+  const amounts = instruments.map((c) => conversionAmount(c, input.roundDate));
+
+  const solve = (sumC: Decimal) => {
+    let preShares = base.plus(sumC);
+    let poolIncrease = ZERO;
+    if (t) {
+      const target = E.plus(sumC).div(shuffleDenominator);
+      if (target.minus(E).minus(sumC).gt(P0)) {
+        preShares = target;
+        poolIncrease = target.minus(E).minus(sumC).minus(P0);
+      }
+    }
+    return { preShares, poolIncrease, price: V.div(preShares) };
+  };
+
+  let sumC = ZERO;
+  let state = solve(sumC);
+  let converged = instruments.length === 0;
+  for (let i = 0; i < MAX_ITERATIONS && !converged; i++) {
+    const next = instruments.reduce((s, c, idx) => {
+      const cap = capitalizationFor(c.method, base, sumC, state.poolIncrease);
+      const { price } = conversionPrice(c, state.price, cap);
+      return s.plus((amounts[idx] as Decimal).div(price));
+    }, ZERO);
+    converged = next.minus(sumC).abs().lte(TOLERANCE);
+    sumC = next;
+    state = solve(sumC);
+  }
+  if (!converged) {
+    throw new Error("pro-forma solver did not converge; check convertible terms");
+  }
+
+  const scale = input.priceScale ?? defaultPriceScale(state.price);
+  const pricePerShare = state.price.toDecimalPlaces(scale, DecimalJs.ROUND_DOWN);
+  if (pricePerShare.lte(0)) {
+    throw new RangeError("price per share rounds to zero; increase priceScale");
+  }
+  const poolIncrease = BigInt(
+    state.poolIncrease.toDecimalPlaces(0, DecimalJs.ROUND_CEIL).toFixed(0),
+  );
+
+  const conversions = normalized.map((c, idx) => {
+    const resolved = instruments[idx] as ConvertibleInstrument;
+    const cap = capitalizationFor(resolved.method, base, sumC, state.poolIncrease);
+    return convertInstrument(c, {
+      conversionDate: input.roundDate,
+      roundPricePerShare: pricePerShare,
+      companyCapitalization: BigInt(cap.toDecimalPlaces(0, DecimalJs.ROUND_HALF_UP).toFixed(0)),
+      peers: normalized,
+    });
+  });
+  const conversionShares = conversions.reduce((s, c) => s + c.shares, 0n);
+
+  const newInvestorShares = investments.map((i) => ({
+    stakeholderId: i.stakeholderId,
+    amount: i.amount,
+    shares: BigInt(i.amount.div(pricePerShare).toDecimalPlaces(0, DecimalJs.ROUND_FLOOR).toFixed(0)),
+  }));
+  const newShares = newInvestorShares.reduce((s, i) => s + i.shares, 0n);
+
+  const preMoneyFullyDilutedShares =
+    input.existingSharesAndGrants + input.existingAvailablePool + poolIncrease + conversionShares;
+  const postMoneyFullyDilutedShares = preMoneyFullyDilutedShares + newShares;
+
+  const assumptions = [
+    `Price = pre-money ${V.toFixed()} ${input.currency} / ${preMoneyFullyDilutedShares} pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to ${scale} decimals.`,
+  ];
+  if (t) {
+    assumptions.push(
+      poolIncrease > 0n
+        ? `Pool increased by ${poolIncrease} shares pre-money to reach ${t.mul(100).toFixed()}% of post-money (option pool shuffle).`
+        : `Existing pool already meets the ${t.mul(100).toFixed()}% target; no increase.`,
+    );
+  }
+  for (const c of conversions) {
+    for (const a of c.assumptions) if (!assumptions.includes(a)) assumptions.push(a);
+  }
+
+  return {
+    pricePerShare,
+    preMoneyFullyDilutedShares,
+    poolIncrease,
+    postMoneyAvailablePool: input.existingAvailablePool + poolIncrease,
+    conversions,
+    newInvestorShares,
+    postMoneyFullyDilutedShares,
+    postMoneyValuation: pricePerShare.mul(postMoneyFullyDilutedShares.toString()),
+    assumptions,
+  };
+}
