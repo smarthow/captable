@@ -6,11 +6,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  formatDate,
-  formatMoney,
-  formatShares,
-} from "@/lib/fundraise/format";
+import { formatDate, formatMoney, formatShares } from "@/lib/fundraise/format";
 import type { InvestmentView } from "@/lib/fundraise/types";
 
 export function InvestmentsTable({

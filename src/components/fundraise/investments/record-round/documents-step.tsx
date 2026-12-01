@@ -57,9 +57,9 @@ export function DocumentsStep() {
   return (
     <div className="flex flex-col gap-y-4">
       <p className="text-sm text-muted-foreground">
-        Attach the signed round documents (term sheet, purchase agreement,
-        board and stockholder consents, amended charter). Optional, but
-        recommended for audit.
+        Attach the signed round documents (term sheet, purchase agreement, board
+        and stockholder consents, amended charter). Optional, but recommended
+        for audit.
       </p>
       <Uploader
         multiple

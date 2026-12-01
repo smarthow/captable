@@ -32,7 +32,9 @@ import { z } from "zod";
 import type { RecordRoundFormValues, RecordRoundOptions } from "./types";
 
 const formSchema = z.object({
-  investors: z.array(ZodRoundInvestorSchema).min(1, "Add at least one investor"),
+  investors: z
+    .array(ZodRoundInvestorSchema)
+    .min(1, "Add at least one investor"),
 });
 type TFormInput = z.input<typeof formSchema>;
 
@@ -81,7 +83,10 @@ export function InvestorsStep({ stakeholders, currency }: RecordRoundOptions) {
                   render={({ field }) => (
                     <FormItem className="col-span-3">
                       <FormLabel>Investor</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value}
+                      >
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select stakeholder" />

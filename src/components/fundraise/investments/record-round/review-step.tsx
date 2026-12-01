@@ -14,11 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  formatMoney,
-  formatPrice,
-  formatShares,
-} from "@/lib/fundraise/format";
+import { formatMoney, formatPrice, formatShares } from "@/lib/fundraise/format";
 import { useFormValueState } from "@/providers/form-value-provider";
 import { api } from "@/trpc/react";
 import { PackWarnings } from "../pack-warnings";
@@ -36,8 +32,7 @@ export function ReviewStep({ stakeholders }: RecordRoundOptions) {
     stakeholders.find((s) => s.id === id)?.name ?? id;
 
   const blocked =
-    !preview.data ||
-    preview.data.warnings.some((w) => w.severity === "error");
+    !preview.data || preview.data.warnings.some((w) => w.severity === "error");
 
   return (
     <div className="flex flex-col gap-y-4">
@@ -69,7 +64,10 @@ export function ReviewStep({ stakeholders }: RecordRoundOptions) {
                   <TableCell className="text-right tabular-nums">
                     {i.originalCurrency === preview.data.currency
                       ? "—"
-                      : `${formatMoney(i.originalAmount, i.originalCurrency)} @ ${i.fxRate}`}
+                      : `${formatMoney(
+                          i.originalAmount,
+                          i.originalCurrency,
+                        )} @ ${i.fxRate}`}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatMoney(i.amount, preview.data.currency)}
@@ -94,10 +92,7 @@ export function ReviewStep({ stakeholders }: RecordRoundOptions) {
                 </TableCell>
                 <TableCell />
                 <TableCell className="text-right tabular-nums">
-                  {formatMoney(
-                    preview.data.totalAmount,
-                    preview.data.currency,
-                  )}
+                  {formatMoney(preview.data.totalAmount, preview.data.currency)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatShares(preview.data.totalShares)}

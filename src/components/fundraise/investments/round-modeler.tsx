@@ -85,10 +85,10 @@ export function RoundModeler({
   const [submitted, setSubmitted] = useState<TModelRound | null>(null);
   const [scenarioName, setScenarioName] = useState("");
 
-  const model = api.fundraise.modelRound.useQuery(
-    submitted as TModelRound,
-    { enabled: submitted !== null, retry: false },
-  );
+  const model = api.fundraise.modelRound.useQuery(submitted as TModelRound, {
+    enabled: submitted !== null,
+    retry: false,
+  });
 
   const save = api.fundraise.saveScenario.useMutation({
     onSuccess: () => {

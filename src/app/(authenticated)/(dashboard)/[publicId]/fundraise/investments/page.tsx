@@ -89,7 +89,11 @@ const InvestmentsPage = async () => {
         </TabsContent>
 
         <TabsContent value="modeler" className="mt-3">
-          <RoundModeler currency={currency} canSave={canWrite} locale={locale} />
+          <RoundModeler
+            currency={currency}
+            canSave={canWrite}
+            locale={locale}
+          />
         </TabsContent>
       </Tabs>
     </div>

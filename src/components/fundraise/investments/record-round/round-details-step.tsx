@@ -32,7 +32,10 @@ import type { RecordRoundFormValues, RecordRoundOptions } from "./types";
 
 type TDetailsInput = z.input<typeof ZodRoundDetailsSchema>;
 
-export function RoundDetailsStep({ shareClasses, currency }: RecordRoundOptions) {
+export function RoundDetailsStep({
+  shareClasses,
+  currency,
+}: RecordRoundOptions) {
   const { next } = useStepper();
   const setValue = useFormValueUpdater<Partial<RecordRoundFormValues>>();
   const form = useForm<TDetailsInput>({
