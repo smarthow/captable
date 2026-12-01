@@ -6,7 +6,8 @@ export const ptBR: Record<MessageKey, string> = {
     "Jurisdição, tipo societário, moeda, idioma, módulos e modelos usados em todo o cap table.",
   "corporateStructure.save": "Salvar alterações",
   "corporateStructure.saved": "Estrutura societária atualizada",
-  "corporateStructure.saveError": "Não foi possível atualizar a estrutura societária",
+  "corporateStructure.saveError":
+    "Não foi possível atualizar a estrutura societária",
   "corporateStructure.noPermission":
     "Você não tem permissão para alterar as configurações da empresa.",
 
@@ -104,7 +105,8 @@ export const ptBR: Record<MessageKey, string> = {
     "Ações preferenciais sem voto ({nonVoting}) excedem 50% do total de ações ({total}).",
   "br.authorized_capital_exceeded":
     "O capital subscrito ({subscribed}) excede o capital autorizado ({authorized}).",
-  "br.anjo_principal_required": "O aporte do investidor-anjo deve ser maior que zero.",
+  "br.anjo_principal_required":
+    "O aporte do investidor-anjo deve ser maior que zero.",
   "br.anjo_remuneration_term":
     "O investidor-anjo pode ser remunerado por no máximo 84 meses (7 anos).",
   "br.anjo_redemption_lock":
@@ -115,7 +117,8 @@ export const ptBR: Record<MessageKey, string> = {
     "{name} não tem residência fiscal informada e foi excluído do relatório.",
 
   "us-de.83b_election": "Eleição 83(b)",
-  "us-de.annual_report_franchise_tax": "Annual report e franchise tax de Delaware",
+  "us-de.annual_report_franchise_tax":
+    "Annual report e franchise tax de Delaware",
   "us-de.llc_annual_tax": "Taxa anual de LLC em Delaware",
   "us-de.form_d": "Registro do Form D",
   "br.annual_meeting": "Reunião/assembleia anual (aprovação de contas)",

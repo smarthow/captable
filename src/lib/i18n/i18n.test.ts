@@ -15,7 +15,11 @@ describe("i18n", () => {
     const t = createTranslator("pt-BR");
     expect(t("corporateStructure.title")).toBe("Estrutura societária");
     expect(
-      t("corporateStructure.vesting.summary", { months: 48, cliff: 12, frequency: 1 }),
+      t("corporateStructure.vesting.summary", {
+        months: 48,
+        cliff: 12,
+        frequency: 1,
+      }),
     ).toBe("48 meses, cliff de 12 meses, a cada 1 mês(es)");
   });
 
@@ -37,7 +41,9 @@ describe("i18n", () => {
     const t = createTranslator("pt-BR");
     expect(
       translateCode(t, "br.tax_residence_unknown", "x", { name: "Ana" }),
-    ).toBe("Ana não tem residência fiscal informada e foi excluído do relatório.");
+    ).toBe(
+      "Ana não tem residência fiscal informada e foi excluído do relatório.",
+    );
     expect(translateCode(t, "zz.unknown", "fallback")).toBe("fallback");
   });
 });

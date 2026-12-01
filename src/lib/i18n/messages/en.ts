@@ -110,7 +110,8 @@ export const en = {
     "Non-voting preferred shares ({nonVoting}) exceed 50% of all shares ({total}).",
   "br.authorized_capital_exceeded":
     "Subscribed capital ({subscribed}) exceeds the authorized capital ({authorized}).",
-  "br.anjo_principal_required": "The angel contribution must be greater than zero.",
+  "br.anjo_principal_required":
+    "The angel contribution must be greater than zero.",
   "br.anjo_remuneration_term":
     "Angel investors may be remunerated for at most 84 months (7 years).",
   "br.anjo_redemption_lock":
@@ -122,7 +123,8 @@ export const en = {
 
   // Compliance events
   "us-de.83b_election": "83(b) election",
-  "us-de.annual_report_franchise_tax": "Delaware annual report and franchise tax",
+  "us-de.annual_report_franchise_tax":
+    "Delaware annual report and franchise tax",
   "us-de.llc_annual_tax": "Delaware LLC annual tax",
   "us-de.form_d": "Form D filing",
   "br.annual_meeting": "Annual meeting (approval of accounts)",

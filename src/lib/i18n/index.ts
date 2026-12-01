@@ -12,7 +12,9 @@ const catalogs: Record<SupportedLocale, Record<MessageKey, string>> = {
 };
 
 /** Maps any BCP 47 tag (e.g. "pt", "pt-PT", "en-GB") to a supported locale. */
-export function resolveLocale(locale: string | null | undefined): SupportedLocale {
+export function resolveLocale(
+  locale: string | null | undefined,
+): SupportedLocale {
   const lang = (locale ?? "").toLowerCase().split(/[-_]/)[0];
   return lang === "pt" ? "pt-BR" : "en-US";
 }

@@ -12,9 +12,9 @@ describe("buildCompanyPreset", () => {
       functionalCurrency: "USD",
       locale: "en-US",
     });
-    expect(p.shareClasses.map((c) => [c.name, c.parValue, c.authorizedShares])).toEqual([
-      ["Common Stock", "0.00001", "10000000"],
-    ]);
+    expect(
+      p.shareClasses.map((c) => [c.name, c.parValue, c.authorizedShares]),
+    ).toEqual([["Common Stock", "0.00001", "10000000"]]);
     expect(
       p.settings.instrumentTemplates.filter((t) => t.enabled).map((t) => t.key),
     ).toEqual(["safe-post-money", "safe-pre-money", "convertible-note"]);
@@ -56,7 +56,9 @@ describe("buildCompanyPreset", () => {
     const a = buildCompanyPreset(BR_PRESET, "LTDA");
     const first = a.shareClasses[0];
     if (first) first.name = "changed";
-    expect(buildCompanyPreset(BR_PRESET, "LTDA").shareClasses[0]?.name).toBe("Quotas");
+    expect(buildCompanyPreset(BR_PRESET, "LTDA").shareClasses[0]?.name).toBe(
+      "Quotas",
+    );
   });
 
   test("rejects unknown entity types", () => {

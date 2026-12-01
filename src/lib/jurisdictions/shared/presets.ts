@@ -76,7 +76,10 @@ export function buildCompanyPreset(
       locale: overrides.locale ?? preset.locale,
       enabledModules: [...DEFAULT_ENABLED_MODULES],
       vestingTemplates: vesting,
-      instrumentTemplates: templatesForEntity(preset.instrumentTemplates, entity),
+      instrumentTemplates: templatesForEntity(
+        preset.instrumentTemplates,
+        entity,
+      ),
     },
     shareClasses: entity.defaultShareClasses.map((c) => ({ ...c })),
     equityUnit: entity.equityUnit,
