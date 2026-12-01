@@ -104,3 +104,5 @@ export function modelPricedRound(
 }
 
 export { availableAuthorized, checkAuthorizedShares } from "./authorized";
+
+export * from "./vesting";
