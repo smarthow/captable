@@ -372,7 +372,7 @@ describe("planReversal", () => {
       ...original,
       id: "tx_ex",
       type: "EXERCISE" as const,
-      kind: "OPTION",
+      kind: "OPTION" as const,
       optionId: "opt_1",
       shareId: null,
       certificateNumber: null,
