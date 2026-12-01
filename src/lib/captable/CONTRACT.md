@@ -111,8 +111,9 @@ Key types (see `types.ts`): `LedgerEntry`, `Position`, `PoolState`,
 `ProFormaRoundInput`, `ProFormaRoundResult` (incl. `postRoundTable`).
 
 Additions in the engine PR (W4): `PositionsSnapshot.investedByStakeholder`
-(cash paid on SHARE issuances), `CapTableRow.invested`, `CapTable.totalInvested`
-(Decimal, functional currency), `ConversionResult.postMoneyOwnership?` (set by
+(cash paid on SHARE issuances), `CapTableRow.invested` (per shown holder),
+`CapTable.totalInvested` (ALL cash paid for SHARE issuances as of the date,
+including holders who have fully exited; Decimal, functional currency), `ConversionResult.postMoneyOwnership?` (set by
 `modelPricedRound`).
 
 **Engine extensions owned by other workers** (added after the contract merges;

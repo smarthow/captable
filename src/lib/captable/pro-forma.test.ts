@@ -102,6 +102,64 @@ describe("modelPricedRound", () => {
     ).toBe("0.1");
   });
 
+  test("post-money SAFEs near 100% of capitalization solve exactly", () => {
+    // $9M at a $10M post-money cap owns 90%: C = 0.9 · (1M + C) → C = 9M shares
+    const r = modelPricedRound(
+      round({
+        preMoneyValuation: d("20000000"),
+        investments: [],
+        existingSharesAndGrants: 1_000_000n,
+        existingAvailablePool: 0n,
+        convertibles: [
+          safe({ principal: d("9000000"), valuationCap: d("10000000") }),
+        ],
+      }),
+    );
+    expect(r.conversions[0]).toMatchObject({
+      priceBasis: "CAP",
+      shares: 9_000_000n,
+    });
+    expect(r.preMoneyFullyDilutedShares).toBe(10_000_000n);
+    expect(r.pricePerShare.toString()).toBe("2");
+  });
+
+  test("several SAFEs at 99.9% of capitalization still solve", () => {
+    const r = modelPricedRound(
+      round({
+        investments: [],
+        existingSharesAndGrants: 1_000n,
+        existingAvailablePool: 0n,
+        convertibles: [
+          safe({
+            id: "a",
+            principal: d("5000000"),
+            valuationCap: d("10000000"),
+          }),
+          safe({
+            id: "b",
+            principal: d("4990000"),
+            valuationCap: d("10000000"),
+          }),
+        ],
+      }),
+    );
+    // ΣC = 0.999 · (1000 + ΣC) → ΣC = 999,000
+    const total = r.conversions.reduce((s, c) => s + c.shares, 0n);
+    expect(total >= 998_999n && total <= 999_000n).toBe(true);
+  });
+
+  test("convertibles claiming ≥100% of capitalization raise a clear error", () => {
+    expect(() =>
+      modelPricedRound(
+        round({
+          convertibles: [
+            safe({ principal: d("10000000"), valuationCap: d("10000000") }),
+          ],
+        }),
+      ),
+    ).toThrow(/100% or more/);
+  });
+
   test("note with pre-money cap, discount and simple interest", () => {
     // amount = 500k · 1.08 = 540k; cap price = 8M / 10M = 0.80 beats 0.8 × 1.8735
     const r = modelPricedRound(

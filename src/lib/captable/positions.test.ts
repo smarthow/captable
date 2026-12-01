@@ -53,6 +53,71 @@ describe("positionsAsOf", () => {
     ).toBe("common");
   });
 
+  test("transfer without class/plan inherits them from the source lots (never a null-class lot)", () => {
+    const ledger = [
+      entry({
+        type: "ISSUANCE",
+        kind: "SHARE",
+        toStakeholderId: "a",
+        shareClassId: "common",
+        shareId: "cs1",
+        quantity: 100n,
+      }),
+      entry({
+        type: "ISSUANCE",
+        kind: "SHARE",
+        toStakeholderId: "a",
+        shareClassId: "pref",
+        shareId: "ps1",
+        quantity: 100n,
+      }),
+      // no shareClassId / shareId: FIFO across both lots
+      entry({
+        type: "TRANSFER",
+        kind: "SHARE",
+        fromStakeholderId: "a",
+        toStakeholderId: "b",
+        quantity: 150n,
+      }),
+      entry({
+        type: "ISSUANCE",
+        kind: "OPTION",
+        toStakeholderId: "e",
+        equityPlanId: "plan",
+        optionId: "o1",
+        quantity: 40n,
+      }),
+      // option transfer without equityPlanId / optionId
+      entry({
+        type: "TRANSFER",
+        kind: "OPTION",
+        fromStakeholderId: "e",
+        toStakeholderId: "f",
+        quantity: 10n,
+      }),
+    ];
+    const snap = positionsAsOf(ledger, date("2025-12-31"), {
+      equityPlans: [plan],
+    });
+    const b = snap.positions.filter((p) => p.stakeholderId === "b");
+    expect(b.map((p) => [p.shareClassId, p.quantity])).toEqual([
+      ["common", 100n],
+      ["pref", 50n],
+    ]);
+    expect(
+      snap.positions.some((p) => p.kind === "SHARE" && p.shareClassId === null),
+    ).toBe(false);
+    const f = snap.positions.find((p) => p.stakeholderId === "f");
+    expect(f).toMatchObject({
+      kind: "OPTION",
+      equityPlanId: "plan",
+      shareClassId: "common",
+      quantity: 10n,
+    });
+    // pool unchanged by a transfer between holders
+    expect(snap.pools[0]).toMatchObject({ granted: 40n, available: 960n });
+  });
+
   test("FIFO debit across lots when no security id is given", () => {
     const ledger = [
       entry({

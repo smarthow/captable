@@ -90,6 +90,7 @@ export function positionsAsOf(
     quantity: bigint,
     securityId: string,
     principal: Decimal | null,
+    lot?: { shareClassId: string | null; equityPlanId: string | null },
   ) => {
     const key = keyOf(holder, e.kind, securityId);
     const existing = positions.get(key);
@@ -103,8 +104,8 @@ export function positionsAsOf(
       stakeholderId: holder,
       kind: e.kind,
       securityId,
-      shareClassId: classOf(e),
-      equityPlanId: e.equityPlanId ?? null,
+      shareClassId: lot ? lot.shareClassId : classOf(e),
+      equityPlanId: lot ? lot.equityPlanId : e.equityPlanId ?? null,
       quantity,
       principal,
       currency: e.currency,
@@ -112,8 +113,20 @@ export function positionsAsOf(
     });
   };
 
-  /** Debit `quantity` from a holder: from the named security if given, else FIFO within kind/class. */
-  const debit = (e: LedgerEntry, holder: string, quantity: bigint) => {
+  /**
+   * Debit `quantity` from a holder: from the named security if given, else FIFO
+   * within kind/class (and plan, when given). Returns the amounts taken per
+   * source lot so transfers can carry the lot's class and plan.
+   */
+  const debit = (
+    e: LedgerEntry,
+    holder: string,
+    quantity: bigint,
+  ): Array<{
+    shareClassId: string | null;
+    equityPlanId: string | null;
+    quantity: bigint;
+  }> => {
     const securityId = securityIdOf(e);
     const shareClassId =
       e.kind === "SHARE" || e.kind === "WARRANT" ? classOf(e) : null;
@@ -125,16 +138,34 @@ export function positionsAsOf(
           p.quantity > 0n &&
           (securityId
             ? p.securityId === securityId
-            : !shareClassId || p.shareClassId === shareClassId),
+            : (!shareClassId || p.shareClassId === shareClassId) &&
+              (!e.equityPlanId || p.equityPlanId === e.equityPlanId)),
       )
       .sort((a, b) => a.openedAt - b.openedAt);
 
+    const taken: Array<{
+      shareClassId: string | null;
+      equityPlanId: string | null;
+      quantity: bigint;
+    }> = [];
     let remaining = quantity;
     for (const p of candidates) {
       if (remaining === 0n) break;
       const take = p.quantity < remaining ? p.quantity : remaining;
       p.quantity -= take;
       remaining -= take;
+      const same = taken.find(
+        (t) =>
+          t.shareClassId === p.shareClassId &&
+          t.equityPlanId === p.equityPlanId,
+      );
+      if (same) same.quantity += take;
+      else
+        taken.push({
+          shareClassId: p.shareClassId,
+          equityPlanId: p.equityPlanId,
+          quantity: take,
+        });
     }
     if (remaining > 0n) {
       throw new LedgerIntegrityError(
@@ -142,6 +173,7 @@ export function positionsAsOf(
         e.id,
       );
     }
+    return taken;
   };
 
   const requireHolder = (
@@ -195,8 +227,13 @@ export function positionsAsOf(
           positions.delete(keyOf(holder, e.kind, from.securityId));
           credit(e, to, 0n, from.securityId, from.principal);
         } else {
-          debit(e, holder, e.quantity);
-          credit(e, to, e.quantity, `tx:${e.id}`, null);
+          // The receiver's lots inherit class and plan from the source lots,
+          // even when the entry omits shareClassId / equityPlanId.
+          const parts = debit(e, holder, e.quantity);
+          parts.forEach((part, i) => {
+            const lotId = parts.length === 1 ? `tx:${e.id}` : `tx:${e.id}:${i}`;
+            credit(e, to, part.quantity, lotId, null, part);
+          });
         }
         break;
       }

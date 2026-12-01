@@ -114,3 +114,39 @@ describe("invested", () => {
     expect(t.totalInvested.toString()).toBe("150070.5");
   });
 });
+
+describe("totalInvested", () => {
+  test("includes holders who have fully exited", () => {
+    const exitLedger = [
+      entry({
+        type: "ISSUANCE",
+        kind: "SHARE",
+        toStakeholderId: "x",
+        shareClassId: "common",
+        quantity: 10n,
+        amount: d("5"),
+      }),
+      entry({
+        type: "ISSUANCE",
+        kind: "SHARE",
+        toStakeholderId: "y",
+        shareClassId: "common",
+        quantity: 10n,
+        amount: d("7"),
+      }),
+      entry({
+        type: "TRANSFER",
+        kind: "SHARE",
+        fromStakeholderId: "x",
+        toStakeholderId: "y",
+        quantity: 10n,
+      }),
+    ];
+    const t = buildCapTable(positionsAsOf(exitLedger, date("2025-12-31")), {
+      view: "OUTSTANDING",
+    });
+    expect(t.rows.map((r) => r.stakeholderId)).toEqual(["y"]);
+    expect(t.rows[0]?.invested.toString()).toBe("7");
+    expect(t.totalInvested.toString()).toBe("12");
+  });
+});

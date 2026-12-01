@@ -156,7 +156,10 @@ export interface CapTable {
   /** Pool ownership fraction (FD view only, 0 otherwise). */
   availablePoolOwnership: Decimal;
   total: bigint;
-  /** Sum of `rows[].invested`. */
+  /**
+   * All cash paid for SHARE issuances as of the date, including holders who
+   * have fully exited (so it may exceed the sum of `rows[].invested`).
+   */
   totalInvested: Decimal;
   /** Human-readable conversion assumptions, shown next to the FD view. */
   assumptions: string[];

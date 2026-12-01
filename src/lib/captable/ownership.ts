@@ -154,8 +154,10 @@ export function buildCapTable(
           : 1,
     );
 
-  const totalInvested = outRows.reduce(
-    (s, r) => s.plus(r.invested),
+  // All cash paid for share issuances as of the date, including holders who
+  // have since fully exited (so it can exceed the sum of rows[].invested).
+  const totalInvested = Object.values(snapshot.investedByStakeholder).reduce(
+    (sum, v) => sum.plus(v),
     new Decimal(0),
   );
 

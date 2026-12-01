@@ -15,8 +15,8 @@ import type {
   ProFormaRoundResult,
 } from "./types";
 
-const MAX_ITERATIONS = 500;
-const TOLERANCE = new Decimal("1e-12");
+/** Passes to settle each instrument's price basis (each pass is exact). */
+const MAX_PASSES = 32;
 
 /**
  * Which capitalization each instrument's cap price is measured against.
@@ -53,9 +53,9 @@ function defaultPriceScale(price: Decimal): number {
  *   S_pre = E + P0 + ΔP + ΣC,   price = V / S_pre,   N_i = A_i / price
  *   P0 + ΔP = t · S_post,       S_post = S_pre + ΣN = S_pre · (V + M) / V
  *
- * ΣC depends on the price (discounts) and on the capitalization (caps), so it
- * is solved by fixed-point iteration, then rounded: price down to
- * `priceScale` places, pool increase up, all share counts down.
+ * ΣC depends on the price (discounts) and on the capitalization (caps); it is
+ * solved exactly (see below), then rounded: price down to `priceScale`
+ * places, pool increase up, all share counts down.
  */
 export function modelPricedRound(
   input: ProFormaRoundInput,
@@ -101,22 +101,79 @@ export function modelPricedRound(
     return { preShares, poolIncrease, price: V.div(preShares) };
   };
 
+  // For a fixed choice of price basis per instrument (cap / discount / round)
+  // and of whether the pool shuffle is active, pre-money shares, the pool
+  // increase and every conversion are affine in ΣC:
+  //   S_pre = sA + sB·ΣC,  ΔP = pA + pB·ΣC,  C_i = a_i + b_i·ΣC
+  // so ΣC = a + b·ΣC has the closed form ΣC = a / (1 − b). The bases are then
+  // re-evaluated at the solution; a handful of passes settles them.
+  const D = shuffleDenominator;
+  const shuffleActive = (sumC: Decimal) =>
+    t !== null && E.plus(sumC).div(D).minus(E).minus(sumC).gt(P0);
+  const basesAt = (sumC: Decimal, st: ReturnType<typeof solve>) =>
+    instruments.map(
+      (c) =>
+        conversionPrice(
+          c,
+          st.price,
+          capitalizationFor(c.method, base, sumC, st.poolIncrease),
+        ).basis,
+    );
+
   let sumC = ZERO;
   let state = solve(sumC);
-  let converged = instruments.length === 0;
-  for (let i = 0; i < MAX_ITERATIONS && !converged; i++) {
-    const next = instruments.reduce((s, c, idx) => {
-      const cap = capitalizationFor(c.method, base, sumC, state.poolIncrease);
-      const { price } = conversionPrice(c, state.price, cap);
-      return s.plus((amounts[idx] as Decimal).div(price));
-    }, ZERO);
-    converged = next.minus(sumC).abs().lte(TOLERANCE);
+  let solved = instruments.length === 0;
+  for (let pass = 0; pass < MAX_PASSES && !solved; pass++) {
+    const shuffle = shuffleActive(sumC);
+    const sA = shuffle ? E.div(D) : base;
+    const sB = shuffle ? ONE.div(D) : ONE;
+    const pA = shuffle ? E.div(D).minus(E).minus(P0) : ZERO;
+    const pB = shuffle ? ONE.div(D).minus(ONE) : ZERO;
+    const bases = basesAt(sumC, state);
+
+    let a = ZERO;
+    let b = ZERO;
+    instruments.forEach((c, idx) => {
+      const amount = amounts[idx] as Decimal;
+      const basis = bases[idx];
+      if (basis === "CAP" && c.valuationCap) {
+        const k = amount.div(c.valuationCap);
+        if (c.method === "POST_MONEY_SAFE" || c.method === "MFN_SAFE") {
+          // C = A / (cap / (base + ΣC))
+          a = a.plus(k.mul(base));
+          b = b.plus(k);
+        } else {
+          // C = A / (cap / (base + ΔP))
+          a = a.plus(k.mul(base.plus(pA)));
+          b = b.plus(k.mul(pB));
+        }
+      } else {
+        // C = A / ((V / S_pre) · (1 − d))
+        const d =
+          basis === "DISCOUNT" && c.discountRate ? c.discountRate : ZERO;
+        const k = amount.div(V.mul(ONE.minus(d)));
+        a = a.plus(k.mul(sA));
+        b = b.plus(k.mul(sB));
+      }
+    });
+
+    if (b.gte(ONE)) {
+      throw new RangeError(
+        "Convertibles would convert into 100% or more of the company's capitalization; check their caps and discounts",
+      );
+    }
+    const next = a.div(ONE.minus(b));
+    const nextState = solve(next);
+    const nextBases = basesAt(next, nextState);
+    solved =
+      shuffleActive(next) === shuffle &&
+      nextBases.every((basis, i) => basis === bases[i]);
     sumC = next;
-    state = solve(sumC);
+    state = nextState;
   }
-  if (!converged) {
+  if (!solved) {
     throw new Error(
-      "pro-forma solver did not converge; check convertible terms",
+      "pro-forma solver could not settle conversion price bases; check convertible terms",
     );
   }
 
