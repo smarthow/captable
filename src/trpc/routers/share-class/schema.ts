@@ -1,3 +1,4 @@
+import type { ShareClass } from "@prisma/client";
 import { z } from "zod";
 
 export const ShareClassMutationSchema = z.object({
@@ -48,3 +49,30 @@ export const ShareClassMutationSchema = z.object({
 });
 
 export type ShareClassMutationType = z.infer<typeof ShareClassMutationSchema>;
+
+/**
+ * Map a DB row to form values for client components. Converts Decimal/BigInt
+ * (not serializable across the RSC boundary) to the form's numeric inputs.
+ */
+export function toShareClassFormValues(
+  row: ShareClass,
+): ShareClassMutationType {
+  return {
+    id: row.id,
+    idx: row.idx,
+    name: row.name,
+    classType: row.classType,
+    prefix: row.prefix,
+    initialSharesAuthorized: Number(row.initialSharesAuthorized),
+    boardApprovalDate: row.boardApprovalDate,
+    stockholderApprovalDate: row.stockholderApprovalDate,
+    votesPerShare: row.votesPerShare,
+    parValue: row.parValue.toNumber(),
+    pricePerShare: row.pricePerShare.toNumber(),
+    seniority: row.seniority,
+    conversionRights: row.conversionRights,
+    convertsToShareClassId: row.convertsToShareClassId,
+    liquidationPreferenceMultiple: row.liquidationPreferenceMultiple.toNumber(),
+    participationCapMultiple: row.participationCapMultiple.toNumber(),
+  };
+}
