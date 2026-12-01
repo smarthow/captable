@@ -1,12 +1,21 @@
 import { PrismaClient } from "@prisma/client";
 
 import { env } from "@/env";
+import type { InstrumentTemplate, VestingTemplate } from "@/lib/captable/types";
 import type { TTemplateFieldMetaType } from "@/trpc/routers/template-field-router/schema";
 import { pagination } from "prisma-extension-pagination";
 
 declare global {
   namespace PrismaJson {
     type TemplateFieldMeta = TTemplateFieldMetaType;
+    type VestingTemplates = VestingTemplate[];
+    type InstrumentTemplates = InstrumentTemplate[];
+    /**
+     * Pro-forma modeler snapshot. Shape owned by W5 (fundraise); decimals and
+     * bigints must be stored as strings.
+     */
+    type FundingRoundScenario = Record<string, unknown>;
+    type SecurityTransactionMetadata = Record<string, unknown>;
   }
 }
 

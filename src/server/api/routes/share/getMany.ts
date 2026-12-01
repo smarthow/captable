@@ -3,7 +3,7 @@ import {
   PaginationQuerySchema,
   PaginationResponseSchema,
 } from "../../schema/pagination";
-import { ShareSchema } from "../../schema/shares";
+import { ShareSchema, toShareResponse } from "../../schema/shares";
 
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
 
@@ -61,15 +61,7 @@ export const getMany = withAuthApiV1
 
     const response: z.infer<typeof ResponseSchema> = {
       meta,
-      data: data.map((i) => ({
-        ...i,
-        createdAt: i.createdAt.toISOString(),
-        updatedAt: i.updatedAt.toISOString(),
-        issueDate: i.issueDate.toISOString(),
-        rule144Date: i.rule144Date?.toISOString(),
-        vestingStartDate: i.vestingStartDate?.toISOString(),
-        boardApprovalDate: i.boardApprovalDate?.toISOString(),
-      })),
+      data: data.map(toShareResponse),
     };
 
     return c.json(response, 200);

@@ -161,7 +161,49 @@ model Company {
 
   BankAccount BankAccount[]
 
+  // Optional group structure (holding / subsidiaries). Companies without a
+  // group leave these null. `ownershipPct` is the parent's ownership of this
+  // company, as a fraction in [0, 1]. Plain column (no @relation): Prisma's
+  // relationMode "prisma" cannot express self-relations on PostgreSQL; query
+  // subsidiaries with `where: { parentCompanyId }`.
+  parentCompanyId String?
+  ownershipPct    Decimal? @db.Decimal(38, 18)
+
+  settings             CompanySettings?
+  securityTransactions SecurityTransaction[]
+  fundingRounds        FundingRound[]
+  valuations           Valuation[]
+
   @@unique([publicId])
+  @@index([parentCompanyId])
+}
+
+/// Per-company configuration. Jurisdiction-specific behavior is resolved from
+/// `jurisdictionCode` through the JurisdictionPack registry
+/// (src/lib/jurisdictions); the core never hard-codes a jurisdiction.
+model CompanySettings {
+  id        String  @id @default(cuid())
+  companyId String  @unique
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  /// Pack code, e.g. "GENERIC", "US-DE", "BR". Unknown codes fall back to GENERIC.
+  jurisdictionCode   String  @default("GENERIC")
+  /// Entity type as declared by the pack, e.g. "C_CORP", "LLC", "LTDA", "SA".
+  entityType         String  @default("CORPORATION")
+  /// ISO-4217 functional currency for the company.
+  functionalCurrency String  @default("USD") @db.Char(3)
+  /// BCP-47 locale, e.g. "en-US", "pt-BR".
+  locale             String  @default("en-US")
+  /// Enabled product modules (see src/lib/company-settings MODULES).
+  enabledModules     String[] @default(["captable", "securities", "fundraise", "transactions", "reports"])
+
+  /// [VestingTemplates]
+  vestingTemplates    Json @default("[]")
+  /// [InstrumentTemplates]
+  instrumentTemplates Json @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 enum BankAccountTypeEnum {
@@ -233,6 +275,9 @@ model Member {
   dataRooms        DataRoomRecipient[]
   UpdateRecipient  UpdateRecipient[]
 
+  ledgerApproved SecurityTransaction[] @relation("LedgerApprovedBy")
+  ledgerCreated  SecurityTransaction[] @relation("LedgerCreatedBy")
+
   @@unique([companyId, userId])
   @@index([companyId])
   @@index([status])
@@ -300,6 +345,9 @@ model Stakeholder {
   updates          UpdateRecipient[]
   dataRooms        DataRoomRecipient[]
 
+  securityTransactionsFrom SecurityTransaction[] @relation("LedgerFrom")
+  securityTransactionsTo   SecurityTransaction[] @relation("LedgerTo")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -347,22 +395,32 @@ model ShareClass {
   boardApprovalDate       DateTime
   stockholderApprovalDate DateTime
   votesPerShare           Int
-  parValue                Float
-  pricePerShare           Float
+  parValue                Decimal         @db.Decimal(38, 18)
+  pricePerShare           Decimal         @db.Decimal(38, 18)
+  /// ISO-4217 currency of parValue / pricePerShare.
+  currency                String          @default("USD") @db.Char(3)
   seniority               Int
+
+  /// Certificate numbering: "<certificatePrefix ?? prefix>-<n>". Increment
+  /// nextCertificateNumber atomically inside the issuing DB transaction.
+  certificatePrefix     String?
+  nextCertificateNumber Int     @default(1)
 
   // Conversion Rights
   conversionRights       ConversionRightsEnum @default(CONVERTS_TO_FUTURE_ROUND)
   convertsToShareClassId String?
 
-  liquidationPreferenceMultiple Float
-  participationCapMultiple      Float
+  liquidationPreferenceMultiple Decimal @db.Decimal(38, 18)
+  participationCapMultiple      Decimal @db.Decimal(38, 18)
 
-  companyId   String
-  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  equityPlans EquityPlan[]
-  investments Investment[]
-  shares      Share[]
+  companyId            String
+  company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  equityPlans          EquityPlan[]
+  investments          Investment[]
+  shares               Share[]
+  securityTransactions SecurityTransaction[]
+  fundingRounds        FundingRound[]
+  valuations           Valuation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -393,7 +451,8 @@ model EquityPlan {
   shareClassId String
   shareClass   ShareClass @relation(fields: [shareClassId], references: [id], onDelete: Cascade)
 
-  options Option[]
+  options              Option[]
+  securityTransactions SecurityTransaction[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -443,8 +502,13 @@ model Document {
   convertibleNoteId String?
   convertibleNote   ConvertibleNote? @relation(fields: [convertibleNoteId], references: [id], onDelete: SetNull)
 
-  documentShares DocumentShare[]
-  dataRooms      DataRoomDocument[]
+  fundingRoundId String?
+  fundingRound   FundingRound? @relation(fields: [fundingRoundId], references: [id], onDelete: SetNull)
+
+  documentShares       DocumentShare[]
+  dataRooms            DataRoomDocument[]
+  securityTransactions SecurityTransaction[]
+  valuations           Valuation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -457,6 +521,7 @@ model Document {
   @@index([optionId])
   @@index([safeId])
   @@index([convertibleNoteId])
+  @@index([fundingRoundId])
 }
 
 model DataRoom {
@@ -683,12 +748,14 @@ model Share {
   status SecuritiesStatusEnum @default(DRAFT)
 
   certificateId       String
-  quantity            Int // Number of shares
-  pricePerShare       Float?
-  capitalContribution Float? // Total amount of money contributed/invested
-  ipContribution      Float? // Value of the intellectual property contributed
-  debtCancelled       Float? // Amount of debt cancelled
-  otherContributions  Float? // Other contributions
+  quantity            BigInt // Number of shares
+  pricePerShare       Decimal? @db.Decimal(38, 18)
+  capitalContribution Decimal? @db.Decimal(38, 18) // Total amount of money contributed/invested
+  ipContribution      Decimal? @db.Decimal(38, 18) // Value of the intellectual property contributed
+  debtCancelled       Decimal? @db.Decimal(38, 18) // Amount of debt cancelled
+  otherContributions  Decimal? @db.Decimal(38, 18) // Other contributions
+  /// ISO-4217 currency of all monetary fields on this record.
+  currency            String   @default("USD") @db.Char(3)
 
   cliffMonths   Int @default(0) // vesting cliff in months; 0 means no cliff
   vestingMonths Int @default(0) // total vesting period in months; 0 means immediate vesting
@@ -701,7 +768,7 @@ model Share {
   boardApprovalDate DateTime
 
   stakeholderId String
-  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Restrict)
 
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -709,7 +776,8 @@ model Share {
   shareClassId String
   shareClass   ShareClass @relation(fields: [shareClassId], references: [id], onDelete: Cascade)
 
-  documents Document[]
+  documents            Document[]
+  securityTransactions SecurityTransaction[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -737,8 +805,10 @@ enum OptionStatusEnum {
 model Option {
   id            String @id @default(cuid())
   grantId       String
-  quantity      Int
-  exercisePrice Float
+  quantity      BigInt
+  exercisePrice Decimal @db.Decimal(38, 18)
+  /// ISO-4217 currency of exercisePrice.
+  currency      String  @default("USD") @db.Char(3)
 
   type          OptionTypeEnum
   status        OptionStatusEnum @default(DRAFT)
@@ -751,10 +821,11 @@ model Option {
   boardApprovalDate DateTime
   rule144Date       DateTime
 
-  documents Document[]
+  documents            Document[]
+  securityTransactions SecurityTransaction[]
 
   stakeholderId String
-  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Restrict)
 
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -773,10 +844,19 @@ model Option {
 
 model Investment {
   id       String   @id @default(cuid())
-  amount   Float // Amount of money invested
+  amount   Decimal  @db.Decimal(38, 18) // Amount of money invested, in `currency`
+  /// ISO-4217 currency of `amount` (the company's functional currency).
+  currency String   @default("USD") @db.Char(3)
   shares   BigInt // Number of shares issued to the investor at the time of investment
   date     DateTime
   comments String?
+
+  // Foreign-currency contribution: the amount as actually wired, and the rate
+  // used to translate it into `currency` (amount = originalAmount * fxRate).
+  originalAmount   Decimal?  @db.Decimal(38, 18)
+  originalCurrency String?   @db.Char(3)
+  fxRate           Decimal?  @db.Decimal(38, 18)
+  fxDate           DateTime?
 
   shareClassId String
   shareClass   ShareClass @relation(fields: [shareClassId], references: [id], onDelete: Cascade)
@@ -784,15 +864,68 @@ model Investment {
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  fundingRoundId String?
+  fundingRound   FundingRound? @relation(fields: [fundingRoundId], references: [id], onDelete: SetNull)
+
   // Investors => StakeholderRelationshipEnum["INVESTOR"]
   stakeholderId String
-  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Restrict)
+
+  securityTransactions SecurityTransaction[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([companyId])
   @@index([stakeholderId])
+  @@index([shareClassId])
+  @@index([fundingRoundId])
+}
+
+enum FundingRoundStatusEnum {
+  SCENARIO // saved pro-forma model; nothing issued
+  DRAFT // being prepared; nothing issued yet
+  CLOSED // closed; issuances posted to the ledger
+  CANCELLED
+}
+
+model FundingRound {
+  id        String                 @id @default(cuid())
+  name      String // e.g. "Seed", "Series A"
+  /// Free-form round kind, e.g. "PRE_SEED", "SEED", "SERIES", "BRIDGE", "OTHER".
+  roundType String?
+  status    FundingRoundStatusEnum @default(DRAFT)
+
+  currency          String   @default("USD") @db.Char(3)
+  preMoneyValuation Decimal? @db.Decimal(38, 18)
+  /// Total new money raised in the round (excludes converting instruments).
+  newMoney          Decimal? @db.Decimal(38, 18)
+  pricePerShare     Decimal? @db.Decimal(38, 18)
+  /// Target post-money unallocated option pool, as a fraction in [0, 1].
+  targetPoolPct     Decimal? @db.Decimal(38, 18)
+
+  closingDate       DateTime?
+  boardApprovalDate DateTime?
+  notes             String?
+
+  /// Snapshot of the pro-forma modeler inputs and outputs (decimals/bigints as strings).
+  /// [FundingRoundScenario]
+  scenario Json?
+
+  shareClassId String?
+  shareClass   ShareClass? @relation(fields: [shareClassId], references: [id], onDelete: SetNull)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  investments          Investment[]
+  securityTransactions SecurityTransaction[]
+  documents            Document[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
   @@index([shareClassId])
 }
 
@@ -827,20 +960,32 @@ model Safe {
   publicId     String // eg. SAFE-01
   type         SafeTypeEnum      @default(POST_MONEY)
   status       SafeStatusEnum    @default(DRAFT)
-  capital      Float // Amount of money invested
+  capital      Decimal           @db.Decimal(38, 18) // Amount of money invested, in `currency`
+  /// ISO-4217 currency of capital / valuationCap.
+  currency     String            @default("USD") @db.Char(3)
   safeTemplate SafeTemplateEnum?
   safeId       String?
+  /// `code` of the CompanySettings.instrumentTemplates entry this SAFE was created from.
+  instrumentTemplateCode String?
 
-  valuationCap    Float?
-  discountRate    Float?
-  mfn             Boolean @default(false) // Most Favored Nation
-  proRata         Boolean @default(false) // Pro Rata Rights
+  valuationCap    Decimal? @db.Decimal(38, 18)
+  /// Discount as a FRACTION (0.2 = 20%). UI forms convert percent <-> fraction.
+  discountRate    Decimal? @db.Decimal(38, 18)
+  mfn             Boolean  @default(false) // Most Favored Nation
+  proRata         Boolean  @default(false) // Pro Rata Rights
   additionalTerms String?
 
-  documents Document[]
+  // Foreign-currency contribution (capital = originalAmount * fxRate).
+  originalAmount   Decimal?  @db.Decimal(38, 18)
+  originalCurrency String?   @db.Char(3)
+  fxRate           Decimal?  @db.Decimal(38, 18)
+  fxDate           DateTime?
+
+  documents            Document[]
+  securityTransactions SecurityTransaction[]
 
   stakeholderId String
-  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Restrict)
 
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -861,6 +1006,8 @@ enum ConvertibleStatusEnum {
   PENDING
   EXPIRED
   CANCELLED
+  CONVERTED
+  REPAID
 }
 
 enum ConvertibleTypeEnum {
@@ -893,27 +1040,43 @@ model ConvertibleNote {
   publicId String // eg. CN-01
   status   ConvertibleStatusEnum @default(DRAFT)
   type     ConvertibleTypeEnum   @default(NOTE)
-  capital  Float // Amount of money invested
+  capital  Decimal               @db.Decimal(38, 18) // Amount of money invested, in `currency`
+  /// ISO-4217 currency of capital / conversionCap.
+  currency String                @default("USD") @db.Char(3)
+  /// `code` of the CompanySettings.instrumentTemplates entry this note was created from.
+  instrumentTemplateCode String?
 
-  conversionCap   Float?
-  discountRate    Float?
+  conversionCap   Decimal? @db.Decimal(38, 18)
+  /// Discount as a FRACTION (0.2 = 20%). UI forms convert percent <-> fraction.
+  discountRate    Decimal? @db.Decimal(38, 18)
   mfn             Boolean? // Most Favored Nation
   additionalTerms String?
 
-  interestRate            Float?
+  /// Annual interest rate as a FRACTION (0.08 = 8%). UI forms convert percent <-> fraction.
+  interestRate            Decimal?                                @db.Decimal(38, 18)
   interestMethod          ConvertibleInterestMethodEnum?
   interestAccrual         ConvertibleInterestAccrualEnum?
   interestPaymentSchedule ConvertibleInterestPaymentScheduleEnum?
 
-  documents Document[]
+  // Foreign-currency contribution (capital = originalAmount * fxRate).
+  originalAmount   Decimal?  @db.Decimal(38, 18)
+  originalCurrency String?   @db.Char(3)
+  fxRate           Decimal?  @db.Decimal(38, 18)
+  fxDate           DateTime?
+
+  documents            Document[]
+  securityTransactions SecurityTransaction[]
 
   stakeholderId String
-  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  stakeholder   Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Restrict)
 
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   issueDate         DateTime
+  maturityDate      DateTime?
+  /// Date the note stopped accruing interest (conversion or repayment).
+  settledAt         DateTime?
   boardApprovalDate DateTime
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -921,6 +1084,176 @@ model ConvertibleNote {
   @@unique([publicId, companyId])
   @@index([companyId])
   @@index([stakeholderId])
+}
+
+enum SecurityTransactionTypeEnum {
+  ISSUANCE
+  TRANSFER
+  CANCELLATION
+  REPURCHASE
+  EXERCISE
+  CONVERSION
+  SPLIT
+  RETURN_TO_POOL
+}
+
+enum SecurityKindEnum {
+  SHARE
+  OPTION
+  SAFE
+  CONVERTIBLE_NOTE
+  WARRANT
+}
+
+enum SecurityTransactionStatusEnum {
+  DRAFT // not yet effective; ignored by the engine
+  PENDING_APPROVAL // awaiting approval; ignored by the engine
+  POSTED // effective and immutable
+}
+
+/// Append-only securities ledger. The cap table is a projection of POSTED rows
+/// as of a date (src/lib/captable). Corrections are made by posting a new row
+/// with `reversalOfId` pointing at the row being reversed — never by editing.
+/// A database trigger rejects UPDATE/DELETE of POSTED rows (annotation columns
+/// excepted). See src/lib/captable/CONTRACT.md.
+///
+/// Direction comes from `type`; `quantity` is never negative.
+/// `fromStakeholderId` is the holder debited, `toStakeholderId` the holder credited:
+///  - ISSUANCE: to += quantity (for SAFE/CONVERTIBLE_NOTE: `amount` = principal, quantity 0).
+///  - TRANSFER: from -= quantity, to += quantity (convertibles move whole).
+///  - CANCELLATION / REPURCHASE: from -= quantity (convertibles close whole).
+///  - EXERCISE: from -= quantity options; resulting shares are a separate ISSUANCE row with parentTransactionId.
+///  - CONVERSION: closes the convertible of `from` (safeId / convertibleNoteId); resulting shares are an ISSUANCE row with parentTransactionId.
+///  - SPLIT: multiplies positions in `shareClassId` by splitNumerator/splitDenominator.
+///  - RETURN_TO_POOL: +quantity back to `equityPlanId`'s available pool.
+model SecurityTransaction {
+  id       String                        @id @default(cuid())
+  /// Monotonic tie-breaker for ordering rows with the same effectiveDate.
+  sequence BigInt                        @default(autoincrement())
+  type     SecurityTransactionTypeEnum
+  kind     SecurityKindEnum
+  status   SecurityTransactionStatusEnum @default(POSTED)
+
+  effectiveDate DateTime
+
+  quantity         BigInt   @default(0)
+  pricePerShare    Decimal? @db.Decimal(38, 18)
+  amount           Decimal? @db.Decimal(38, 18)
+  currency         String   @default("USD") @db.Char(3)
+  splitNumerator   BigInt?
+  splitDenominator BigInt?
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  fromStakeholderId String?
+  fromStakeholder   Stakeholder? @relation("LedgerFrom", fields: [fromStakeholderId], references: [id], onDelete: Restrict)
+
+  toStakeholderId String?
+  toStakeholder   Stakeholder? @relation("LedgerTo", fields: [toStakeholderId], references: [id], onDelete: Restrict)
+
+  shareClassId String?
+  shareClass   ShareClass? @relation(fields: [shareClassId], references: [id], onDelete: Restrict)
+
+  equityPlanId String?
+  equityPlan   EquityPlan? @relation(fields: [equityPlanId], references: [id], onDelete: Restrict)
+
+  shareId String?
+  share   Share?  @relation(fields: [shareId], references: [id], onDelete: Restrict)
+
+  optionId String?
+  option   Option? @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  safeId String?
+  safe   Safe?   @relation(fields: [safeId], references: [id], onDelete: Restrict)
+
+  convertibleNoteId String?
+  convertibleNote   ConvertibleNote? @relation(fields: [convertibleNoteId], references: [id], onDelete: Restrict)
+
+  investmentId String?
+  investment   Investment? @relation(fields: [investmentId], references: [id], onDelete: Restrict)
+
+  fundingRoundId String?
+  fundingRound   FundingRound? @relation(fields: [fundingRoundId], references: [id], onDelete: Restrict)
+
+  /// Certificate issued by this row (e.g. "CS-12"); unique per company.
+  certificateNumber          String?
+  /// Certificate cancelled by this row (transfers, cancellations, repurchases).
+  cancelledCertificateNumber String?
+
+  /// Row this one reverses (at most one reversal per row). Plain column (no
+  /// @relation): relationMode "prisma" cannot express self-relations on
+  /// PostgreSQL; ledger services validate the reference in the same transaction.
+  reversalOfId String? @unique
+
+  /// Links derived rows (e.g. shares issued by an EXERCISE or CONVERSION) to
+  /// their origin. Plain column, like reversalOfId.
+  parentTransactionId String?
+
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  boardApprovalDate DateTime?
+  approvalDate      DateTime?
+  approvedById      String?
+  approvedBy        Member?   @relation("LedgerApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  createdById       String?
+  createdBy         Member?   @relation("LedgerCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  notes             String?
+  /// [SecurityTransactionMetadata]
+  metadata          Json      @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, certificateNumber])
+  @@index([companyId, effectiveDate, id])
+  @@index([companyId, type])
+  @@index([companyId, shareClassId])
+  @@index([fromStakeholderId])
+  @@index([toStakeholderId])
+  @@index([shareClassId])
+  @@index([equityPlanId])
+  @@index([shareId])
+  @@index([optionId])
+  @@index([safeId])
+  @@index([convertibleNoteId])
+  @@index([investmentId])
+  @@index([fundingRoundId])
+  @@index([parentTransactionId])
+  @@index([documentId])
+  @@index([approvedById])
+  @@index([createdById])
+}
+
+/// Fair-market-value appraisal (409A in the US, equivalent elsewhere — the
+/// allowed `type` values come from the jurisdiction pack).
+model Valuation {
+  id            String    @id @default(cuid())
+  /// e.g. "409A", "BOARD_DETERMINATION", "INDEPENDENT_APPRAISAL".
+  type          String
+  effectiveDate DateTime
+  expiresAt     DateTime?
+  fmvPerShare   Decimal   @db.Decimal(38, 18)
+  currency      String    @default("USD") @db.Char(3)
+  provider      String?
+  notes         String?
+
+  shareClassId String?
+  shareClass   ShareClass? @relation(fields: [shareClassId], references: [id], onDelete: SetNull)
+
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, effectiveDate])
+  @@index([shareClassId])
+  @@index([documentId])
 }
 
 enum UpdateStatusEnum {
