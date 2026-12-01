@@ -1,4 +1,5 @@
-import { type InstrumentKind, toDecimal, toDecimalOrNull } from "@/lib/captable";
+import type { InstrumentKind } from "@/lib/captable";
+import { toDecimal, toDecimalOrNull } from "@/lib/captable/decimal";
 import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
 import type { CapTableViewMode } from "@/lib/captable-view/types";
 import { instrumentTemplatesSchema } from "@/lib/company-settings";

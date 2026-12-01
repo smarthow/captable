@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     environment: "node",
     env: { SKIP_ENV_VALIDATION: "1" },
-    include: ["src/**/*.test.{ts,tsx}"],
+    // Unit tests only; Playwright specs (e2e/**, *.spec.ts) run separately.
+    include: ["**/*.test.{ts,tsx}"],
+    exclude: ["**/node_modules/**", "**/.next/**", "e2e/**"],
   },
 });

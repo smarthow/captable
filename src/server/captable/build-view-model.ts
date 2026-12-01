@@ -10,7 +10,6 @@ import {
   type CapTable,
   type ConversionResult,
   type ConvertibleInstrument,
-  type Decimal,
   type EquityPlanInput,
   type InstrumentKind,
   type LedgerEntry,
@@ -20,8 +19,8 @@ import {
   checkAuthorizedShares,
   modelPricedRound,
   positionsAsOf,
-  toDecimal,
 } from "@/lib/captable";
+import { type Decimal, toDecimal } from "@/lib/captable/decimal";
 import type {
   CapTableViewModel,
   CapTableViewMode,

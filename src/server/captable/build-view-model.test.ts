@@ -1,13 +1,13 @@
 import {
   type BuildCapTableOptions,
   type CapTable,
-  Decimal,
   type PositionsSnapshot,
   type ProFormaRoundInput,
   type ProFormaRoundResult,
   availableAuthorized,
   checkAuthorizedShares,
 } from "@/lib/captable";
+import { Decimal } from "@/lib/captable/decimal";
 import type { ValidationIssue } from "@/lib/jurisdictions";
 import { describe, expect, test, vi } from "vitest";
 import {
