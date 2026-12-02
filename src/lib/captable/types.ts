@@ -135,15 +135,15 @@ export interface PositionsSnapshot {
    */
   investedByStakeholder: Record<string, Decimal>;
   /** Functional currency used for `investedByStakeholder`. */
-  functionalCurrency: string | null;
+  functionalCurrency?: string | null;
   /** Raw cash paid per stakeholder, per ISO-4217 currency (functional included). */
-  investedByStakeholderByCurrency: Record<string, Record<string, Decimal>>;
+  investedByStakeholderByCurrency?: Record<string, Record<string, Decimal>>;
   /**
    * True when some cash was paid in another currency without a stored FX
    * conversion, so it is missing from the functional totals; show the
    * per-currency amounts alongside.
    */
-  investedInOtherCurrencies: boolean;
+  investedInOtherCurrencies?: boolean;
 }
 
 export type CapTableView = "OUTSTANDING" | "FULLY_DILUTED";
@@ -166,7 +166,7 @@ export interface CapTableRow {
    */
   invested: Decimal;
   /** Raw cash paid per ISO-4217 currency (functional included). */
-  investedByCurrency: Record<string, Decimal>;
+  investedByCurrency?: Record<string, Decimal>;
 }
 
 export interface CapTable {
@@ -184,11 +184,11 @@ export interface CapTable {
    */
   totalInvested: Decimal;
   /** Functional currency of `totalInvested` / `rows[].invested`. */
-  functionalCurrency: string | null;
+  functionalCurrency?: string | null;
   /** Raw cash paid per ISO-4217 currency, all holders incl. exited. */
-  investedByCurrency: Record<string, Decimal>;
+  investedByCurrency?: Record<string, Decimal>;
   /** See PositionsSnapshot.investedInOtherCurrencies. */
-  investedInOtherCurrencies: boolean;
+  investedInOtherCurrencies?: boolean;
   /** Human-readable conversion assumptions, shown next to the FD view. */
   assumptions: string[];
 }

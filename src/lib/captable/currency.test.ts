@@ -1,6 +1,6 @@
 import { Prisma, type SecurityTransaction } from "@prisma/client";
 import { describe, expect, test } from "vitest";
-import { ledgerEntryFromPrisma } from "./from-prisma";
+import { ledgerEntriesFromPrisma, ledgerEntryFromPrisma } from "./from-prisma";
 import { buildCapTable } from "./ownership";
 import { outstandingPrincipal, positionsAsOf } from "./positions";
 import { d, date, entry } from "./test-utils";
@@ -42,7 +42,10 @@ describe("mixed-currency invested totals (USD company)", () => {
     const t = buildCapTable(snap, { view: "OUTSTANDING" });
     expect(t.functionalCurrency).toBe("USD");
     expect(t.totalInvested.toString()).toBe("100");
-    expect(asStrings(t.investedByCurrency)).toEqual({ USD: "100", BRL: "500" });
+    expect(asStrings(t.investedByCurrency ?? {})).toEqual({
+      USD: "100",
+      BRL: "500",
+    });
     expect(t.investedInOtherCurrencies).toBe(true);
     const b = t.rows.find((r) => r.stakeholderId === "b");
     expect(b?.invested.toString()).toBe("0");
@@ -58,7 +61,10 @@ describe("mixed-currency invested totals (USD company)", () => {
     );
     expect(t.totalInvested.toString()).toBe("195.5");
     expect(t.investedInOtherCurrencies).toBe(false);
-    expect(asStrings(t.investedByCurrency)).toEqual({ USD: "100", BRL: "500" });
+    expect(asStrings(t.investedByCurrency ?? {})).toEqual({
+      USD: "100",
+      BRL: "500",
+    });
     expect(
       t.rows.find((r) => r.stakeholderId === "b")?.invested.toString(),
     ).toBe("95.5");
@@ -154,7 +160,7 @@ describe("conversion of a foreign-currency note in a USD company", () => {
       { view: "OUTSTANDING" },
     );
     expect(t.totalInvested.toString()).toBe("10");
-    expect(asStrings(t.investedByCurrency)).toEqual({
+    expect(asStrings(t.investedByCurrency ?? {})).toEqual({
       USD: "10",
       BRL: "54000",
     });
@@ -200,5 +206,73 @@ describe("ledgerEntryFromPrisma", () => {
         amountInFunctionalCurrency: new Prisma.Decimal("9.5"),
       }).amountInFunctionalCurrency?.toString(),
     ).toBe("9.5");
+  });
+});
+
+describe("ledgerEntriesFromPrisma (stored FX from the linked Investment)", () => {
+  const row = (
+    currency: string,
+    investment: { amount: string; currency: string } | null,
+  ) =>
+    ({
+      id: `tx_${currency}`,
+      sequence: 1n,
+      type: "ISSUANCE",
+      kind: "SHARE",
+      status: "POSTED",
+      effectiveDate: date("2025-01-01"),
+      quantity: 10n,
+      amount: new Prisma.Decimal("500"),
+      currency,
+      investmentId: investment ? "inv_1" : null,
+      investment: investment
+        ? {
+            amount: new Prisma.Decimal(investment.amount),
+            currency: investment.currency,
+          }
+        : null,
+    }) as unknown as Parameters<typeof ledgerEntriesFromPrisma>[0][number];
+
+  test("foreign row linked to a functional-currency investment gets its amount", () => {
+    const [e] = ledgerEntriesFromPrisma(
+      [row("BRL", { amount: "95.5", currency: "USD" })],
+      "USD",
+    );
+    expect(e?.amountInFunctionalCurrency?.toString()).toBe("95.5");
+  });
+
+  test("no FX for functional rows, unlinked rows, or investments in other currencies", () => {
+    const entries = ledgerEntriesFromPrisma(
+      [
+        row("USD", { amount: "500", currency: "USD" }),
+        row("BRL", null),
+        row("BRL", { amount: "500", currency: "BRL" }),
+      ],
+      "USD",
+    );
+    expect(entries.map((e) => e.amountInFunctionalCurrency)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  test("end to end: mapped rows convert in positionsAsOf", () => {
+    const snap = positionsAsOf(
+      ledgerEntriesFromPrisma(
+        [
+          {
+            ...row("BRL", { amount: "95.5", currency: "USD" }),
+            toStakeholderId: "b",
+            shareClassId: "c",
+          },
+        ],
+        "USD",
+      ),
+      date("2025-12-31"),
+      { functionalCurrency: "USD" },
+    );
+    expect(snap.investedByStakeholder.b?.toString()).toBe("95.5");
+    expect(snap.investedInOtherCurrencies).toBe(false);
   });
 });

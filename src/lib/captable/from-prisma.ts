@@ -44,3 +44,29 @@ export function ledgerEntryFromPrisma(
     amountInFunctionalCurrency: toDecimalOrNull(fx.amountInFunctionalCurrency),
   };
 }
+
+/** A ledger row optionally loaded with its linked Investment (for stored FX). */
+export type LedgerRowWithInvestment = SecurityTransaction & {
+  investment?: { amount: DecimalLike; currency: string } | null;
+};
+
+/**
+ * Map ledger rows for the engine, attaching stored FX: a row in a currency
+ * other than `functionalCurrency` that is linked to an Investment recorded in
+ * the functional currency gets `amountInFunctionalCurrency = Investment.amount`.
+ * Load rows with `include: { investment: { select: { amount: true, currency: true } } }`.
+ */
+export function ledgerEntriesFromPrisma(
+  rows: readonly LedgerRowWithInvestment[],
+  functionalCurrency: string,
+): LedgerEntry[] {
+  return rows.map((row) =>
+    ledgerEntryFromPrisma(row, {
+      amountInFunctionalCurrency:
+        row.currency !== functionalCurrency &&
+        row.investment?.currency === functionalCurrency
+          ? row.investment.amount
+          : null,
+    }),
+  );
+}
