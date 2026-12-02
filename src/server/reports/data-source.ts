@@ -6,8 +6,8 @@ import {
   type EquityPlanInput,
   type LedgerEntry,
   buildCapTable,
-  effectiveEntries,
   positionsAsOf,
+  shareClassStatesAsOf,
 } from "@/lib/captable";
 import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
 import { vestedQuantity, vestingEvents } from "@/lib/captable/vesting";
@@ -28,19 +28,6 @@ const ENGINE_VIEW: Record<ReportCapTableView, CapTableView> = {
 
 /** Convertible kinds that are not converted in reports (no round modelled). */
 const CONVERTIBLE_KINDS = new Set(["SAFE", "CONVERTIBLE_NOTE"]);
-
-const sumBy = <T>(
-  items: readonly T[],
-  key: (item: T) => string,
-  value: (item: T) => bigint,
-) => {
-  const out = new Map<string, bigint>();
-  for (const item of items) {
-    const k = key(item);
-    out.set(k, (out.get(k) ?? 0n) + value(item));
-  }
-  return out;
-};
 
 /**
  * Production `ReportDataSource`: every query is filtered by `company.id`, and
@@ -115,11 +102,17 @@ export const createReportDataSource = (
       }),
       snapshotAsOf(asOf),
     ]);
-    const issued = sumBy(
-      snapshot.positions.filter((p) => p.kind === "SHARE" && p.shareClassId),
-      (p) => p.shareClassId as string,
-      (p) => p.quantity,
+    const states = shareClassStatesAsOf(
+      snapshot,
+      classes.map((sc) => ({
+        id: sc.id,
+        name: sc.name,
+        kind: sc.classType,
+        authorizedShares: sc.initialSharesAuthorized,
+        parValue: sc.parValue,
+      })),
     );
+    const issued = new Map(states.map((st) => [st.id, st.issued]));
     return classes.map((sc) => ({
       id: sc.id,
       name: sc.name,
@@ -139,31 +132,12 @@ export const createReportDataSource = (
     asOf: Date;
     view: ReportCapTableView;
   }): Promise<ReportCapTable> => {
-    const [snapshot, names, classes, ledger] = await Promise.all([
+    const [snapshot, names, classes] = await Promise.all([
       snapshotAsOf(asOf),
       loadNames(),
       shareClasses(asOf),
-      loadLedger(),
     ]);
     const table = buildCapTable(snapshot, { view: ENGINE_VIEW[view] });
-
-    // Capital invested = effective issuances in the functional currency.
-    const issuances = effectiveEntries(ledger, asOf).filter(
-      (e) => e.type === "ISSUANCE" && e.toStakeholderId && e.amount,
-    );
-    const invested = new Map<string, Decimal>();
-    let foreign = 0;
-    for (const entry of issuances) {
-      if (entry.currency !== company.functionalCurrency) {
-        foreign++;
-        continue;
-      }
-      const id = entry.toStakeholderId as string;
-      invested.set(
-        id,
-        (invested.get(id) ?? new Decimal(0)).plus(entry.amount as Decimal),
-      );
-    }
 
     const unconverted = snapshot.positions.filter((p) =>
       CONVERTIBLE_KINDS.has(p.kind),
@@ -172,11 +146,6 @@ export const createReportDataSource = (
     if (view === "fully-diluted" && unconverted.length > 0) {
       assumptions.push(
         `${unconverted.length} outstanding convertible(s) are not included as-converted: no priced round is modelled in this report.`,
-      );
-    }
-    if (foreign > 0) {
-      assumptions.push(
-        `${foreign} issuance(s) recorded in a currency other than ${company.functionalCurrency} are excluded from "Capital invested".`,
       );
     }
 
@@ -189,8 +158,22 @@ export const createReportDataSource = (
       asConverted: row.convertiblesAsConverted,
       total: row.total,
       percent: new Decimal(row.ownership).times(hundred),
-      capitalInvested: invested.get(row.stakeholderId) ?? new Decimal(0),
+      capitalInvested: row.invested,
     }));
+
+    // Rows only cover current holders; the engine total also counts cash
+    // from holders who have since exited.
+    const shownInvested = holdings.reduce(
+      (acc, h) => acc.plus(h.capitalInvested),
+      new Decimal(0),
+    );
+    if (!table.totalInvested.eq(shownInvested)) {
+      assumptions.push(
+        `Total capital invested to date is ${table.totalInvested.toFixed(2)} ${
+          company.functionalCurrency
+        }, including holders who no longer hold shares; the table only shows current holders.`,
+      );
+    }
 
     return {
       asOf,
@@ -201,10 +184,7 @@ export const createReportDataSource = (
       poolAvailable: table.availablePool,
       poolPercent: new Decimal(table.availablePoolOwnership).times(hundred),
       totalShares: table.total,
-      totalCapitalInvested: holdings.reduce(
-        (acc, h) => acc.plus(h.capitalInvested),
-        new Decimal(0),
-      ),
+      totalCapitalInvested: shownInvested,
       assumptions,
     };
   };
