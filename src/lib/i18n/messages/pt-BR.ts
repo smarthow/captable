@@ -115,6 +115,8 @@ export const ptBR: Record<MessageKey, string> = {
     "A data da PTAX {date} não está em dezembro de {year}.",
   "br.tax_residence_unknown":
     "{name} não tem residência fiscal informada e foi excluído do relatório.",
+  "br.historical_brl_cost_missing":
+    "{name}: custo de aquisição histórico em reais desconhecido (cada aporte pela PTAX da data do pagamento).",
 
   "us-de.83b_election": "Eleição 83(b)",
   "us-de.annual_report_franchise_tax":

@@ -120,6 +120,8 @@ export const en = {
     "PTAX date {date} is not in December {year}.",
   "br.tax_residence_unknown":
     "{name} has no tax residence and was excluded from the report.",
+  "br.historical_brl_cost_missing":
+    "{name}: historical acquisition cost in BRL is unknown (each contribution at the PTAX of its payment date).",
 
   // Compliance events
   "us-de.83b_election": "83(b) election",
