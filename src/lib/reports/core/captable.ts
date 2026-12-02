@@ -147,10 +147,10 @@ export const captableDetailedReport: ReportDefinition<ViewParams> = {
   params: viewParams,
   fields: [VIEW_FIELD],
   async build(ctx, { view }) {
-    const [capTable, shareClasses] = await Promise.all([
-      ctx.data.capTable({ asOf: ctx.asOf, view }),
-      ctx.data.shareClasses(),
-    ]);
+    const capTable = await ctx.data.capTable({ asOf: ctx.asOf, view });
+    // Classes as of `asOf` (same snapshot as the holdings), so the matrix
+    // and the authorized/issued table stay consistent for past dates.
+    const { shareClasses } = capTable;
     const fd = view === "fully-diluted";
 
     const classColumns: ReportColumn[] = shareClasses.map((sc) => ({

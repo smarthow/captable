@@ -121,6 +121,36 @@ describe("captable-detailed", () => {
       "Common,CS,COMMON,10000000,8000000,2000000,0.000010,USD",
     );
   });
+  it("takes share classes from the as-of cap table, not today's list", async () => {
+    const base = createFixtureDataSource();
+    const today = vi.fn(base.shareClasses);
+    const data = createFixtureDataSource({
+      shareClasses: today,
+      capTable: async (opts) => {
+        const table = await base.capTable(opts);
+        // As of the requested date only Common existed, with fewer shares.
+        const [common] = table.shareClasses;
+        return {
+          ...table,
+          shareClasses: common ? [{ ...common, issuedShares: 6_000_000n }] : [],
+        };
+      },
+    });
+    const doc = await captableDetailedReport.build(
+      createFixtureContext({ data }),
+      { view: "fully-diluted" },
+    );
+    expect(today).not.toHaveBeenCalled();
+    const [matrix, classes] = doc.tables;
+    expect(matrix?.columns.map((c) => c.header)).not.toContain(
+      "Series Seed Preferred",
+    );
+    expect(classes?.rows).toHaveLength(1);
+    expect(classes?.rows[0]).toMatchObject({
+      issued: 6_000_000n,
+      available: 4_000_000n,
+    });
+  });
 });
 
 describe("securities-ledger", () => {
