@@ -1,11 +1,11 @@
 import type { ConvertibleInstrument } from "@/lib/captable";
+import { authorizeFundraise } from "@/server/fundraise/authorize";
 import {
   noteToInstrument,
   previewConversion,
   safeToInstrument,
 } from "@/server/fundraise/conversion-preview";
 import { loadInstrumentTemplates } from "@/server/fundraise/instrument-templates";
-import { authorizeFundraise } from "@/server/fundraise/authorize";
 import { createTRPCRouter, withAuth } from "@/trpc/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";

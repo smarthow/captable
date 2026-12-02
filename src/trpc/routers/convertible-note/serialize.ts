@@ -7,11 +7,15 @@ import {
   maturityAlert,
 } from "@/lib/captable/convertible-note";
 import {
+  type Decimal,
+  type DecimalLike,
+  toDecimal,
+} from "@/lib/captable/decimal";
+import {
   type InterestAccrual,
   type InterestMethod,
   accruedInterest,
 } from "@/lib/captable/interest";
-import { type Decimal, type DecimalLike, toDecimal } from "@/lib/captable/decimal";
 import { fractionToPercent } from "./rates";
 
 type DecimalValue = DecimalLike;

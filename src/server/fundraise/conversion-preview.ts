@@ -10,7 +10,11 @@ import {
   type InstrumentTemplate,
   convertInstrument,
 } from "@/lib/captable";
-import { type DecimalLike, toDecimal, toDecimalOrNull } from "@/lib/captable/decimal";
+import {
+  type DecimalLike,
+  toDecimal,
+  toDecimalOrNull,
+} from "@/lib/captable/decimal";
 import {
   type InterestAccrual,
   type InterestMethod,

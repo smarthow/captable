@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import type { InstrumentTemplate, SecurityKind } from "@/lib/captable";
+import { describe, expect, it } from "vitest";
 import { convertibleNoteTemplates, findNoteTemplate } from "./instrument-types";
 import { fractionToPercent, percentToFraction } from "./rates";
 import { ZodConvertibleNoteFieldsSchema } from "./schema";
@@ -85,7 +85,12 @@ describe("convertibleNoteTemplates", () => {
   it("returns only enabled CONVERTIBLE_NOTE-kind templates", () => {
     const options = convertibleNoteTemplates([
       tpl("POST_MONEY_SAFE", "SAFE"),
-      tpl("BR_MUTUO_CONVERSIVEL", "CONVERTIBLE_NOTE", true, "Mútuo conversível"),
+      tpl(
+        "BR_MUTUO_CONVERSIVEL",
+        "CONVERTIBLE_NOTE",
+        true,
+        "Mútuo conversível",
+      ),
       tpl("KISS", "CONVERTIBLE_NOTE", false),
       tpl("CONVERTIBLE_NOTE", "CONVERTIBLE_NOTE"),
     ]);
@@ -146,10 +151,7 @@ describe("serializeConvertibleNote", () => {
   };
 
   it("attaches engine-computed interest, alert and lifecycle", () => {
-    const dto = serializeConvertibleNote(
-      row,
-      new Date("2026-01-01T12:00:00Z"),
-    );
+    const dto = serializeConvertibleNote(row, new Date("2026-01-01T12:00:00Z"));
     expect(dto.capital).toBe("100000");
     expect(dto.interestRatePct).toBe("8");
     expect(dto.discountRatePct).toBe("15");

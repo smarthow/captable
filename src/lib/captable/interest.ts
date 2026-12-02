@@ -127,8 +127,9 @@ export function accruedInterest(
       const periodsPerYear = 12 / monthsPerPeriod;
       let periods = 0;
       while (
-        utcDay(addMonthsUtc(input.startDate, (periods + 1) * monthsPerPeriod)) <=
-        utcDay(stop)
+        utcDay(
+          addMonthsUtc(input.startDate, (periods + 1) * monthsPerPeriod),
+        ) <= utcDay(stop)
       ) {
         periods += 1;
       }

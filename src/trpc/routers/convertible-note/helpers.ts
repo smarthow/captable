@@ -68,7 +68,8 @@ export async function toConvertibleNoteData(
     note.instrumentTemplateCode,
   );
   const keepsCurrent =
-    !!existingTemplateCode && existingTemplateCode === note.instrumentTemplateCode;
+    !!existingTemplateCode &&
+    existingTemplateCode === note.instrumentTemplateCode;
   if (!template && !keepsCurrent) {
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -105,10 +106,10 @@ export async function toConvertibleNoteData(
       mfn: note.mfn,
       additionalTerms: note.additionalTerms || null,
       interestRate: rate(note.interestRate),
-      interestMethod: hasInterest ? (note.interestMethod ?? null) : null,
-      interestAccrual: hasInterest ? (note.interestAccrual ?? null) : null,
+      interestMethod: hasInterest ? note.interestMethod ?? null : null,
+      interestAccrual: hasInterest ? note.interestAccrual ?? null : null,
       interestPaymentSchedule: hasInterest
-        ? (note.interestPaymentSchedule ?? null)
+        ? note.interestPaymentSchedule ?? null
         : null,
       issueDate: new Date(note.issueDate),
       boardApprovalDate: new Date(note.boardApprovalDate),

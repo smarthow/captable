@@ -56,8 +56,8 @@ async function attachDocuments(
   });
 }
 
-export const listConvertibleNotesProcedure = withAuth
-  .query(async ({ ctx: { db, session } }) => {
+export const listConvertibleNotesProcedure = withAuth.query(
+  async ({ ctx: { db, session } }) => {
     const membership = await authorizeFundraise(session, "read");
     const rows = await db.convertibleNote.findMany({
       where: { companyId: membership.companyId },
@@ -67,7 +67,8 @@ export const listConvertibleNotesProcedure = withAuth
     const asOf = new Date();
     const data = rows.map((row) => serializeConvertibleNote(row, asOf));
     return { asOf, data, summary: summarizeConvertibleNotes(data) };
-  });
+  },
+);
 
 export const getConvertibleNoteProcedure = withAuth
   .input(ZodConvertibleNoteIdSchema)
@@ -81,8 +82,8 @@ export const getConvertibleNoteProcedure = withAuth
     return serializeConvertibleNote(row, new Date());
   });
 
-export const getConvertibleNoteTemplatesProcedure = withAuth
-  .query(async ({ ctx: { db, session } }) => {
+export const getConvertibleNoteTemplatesProcedure = withAuth.query(
+  async ({ ctx: { db, session } }) => {
     const membership = await authorizeFundraise(session, "read");
     const [templates, settings] = await Promise.all([
       getNoteTemplateOptions(db, membership.companyId),
@@ -110,7 +111,8 @@ export const getConvertibleNoteTemplatesProcedure = withAuth
       })),
       functionalCurrency: settings?.functionalCurrency ?? "USD",
     };
-  });
+  },
+);
 
 export const createConvertibleNoteProcedure = withAuth
   .input(ZodCreateConvertibleNoteSchema)
@@ -150,7 +152,11 @@ export const createConvertibleNoteProcedure = withAuth
           actor: { type: "user", id: session.user.id },
           context: { requestIp, userAgent },
           target: [{ type: "convertibleNote", id: note.id }],
-          summary: `${session.user.name} created convertible note ${note.publicId} for ${stakeholder.name} (${data.currency} ${data.capital.toString()}).`,
+          summary: `${session.user.name} created convertible note ${
+            note.publicId
+          } for ${stakeholder.name} (${
+            data.currency
+          } ${data.capital.toString()}).`,
         },
         tx,
       );

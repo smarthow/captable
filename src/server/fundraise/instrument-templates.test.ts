@@ -26,7 +26,13 @@ describe("effectiveInstrumentTemplates", () => {
           method: "CONVERTIBLE_NOTE",
           enabled: true,
         },
-        { code: "BAD", name: "Bad", kind: "NOPE", method: "NOPE", enabled: true },
+        {
+          code: "BAD",
+          name: "Bad",
+          kind: "NOPE",
+          method: "NOPE",
+          enabled: true,
+        },
       ],
     });
     expect(templates.map((t) => t.code)).toEqual(["BR_MUTUO_CONVERSIVEL"]);
