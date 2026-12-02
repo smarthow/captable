@@ -178,10 +178,15 @@ export function brYearEndPositionReport(
     const lines: PositionReportLine[] = [];
     for (const h of holdings) {
       const cost = h.costBasis ?? null;
-      total = cost && total ? total.plus(cost) : null;
+      // A fully disposed line (only a prior-year position) adds nothing to
+      // today's cost, so a missing cost there must not null the total.
+      const disposed = h.quantity === 0n;
+      if (!disposed) total = cost && total ? total.plus(cost) : null;
       // In BRL companies the functional-currency cost already is the BRL cost.
       const costBrl = isBrl ? cost : h.costBasisBrl ?? null;
-      totalBrl = costBrl && totalBrl ? totalBrl.plus(costBrl) : null;
+      if (!disposed) {
+        totalBrl = costBrl && totalBrl ? totalBrl.plus(costBrl) : null;
+      }
       const fvUnit = input.fairValuePerUnit?.[h.className];
       const fv = fvUnit ? fvUnit.times(h.quantity.toString()) : null;
       lines.push({
