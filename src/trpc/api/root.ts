@@ -26,6 +26,7 @@ import { shareClassRouter } from "../routers/share-class/router";
 import { stakeholderRouter } from "../routers/stakeholder-router/router";
 import { templateFieldRouter } from "../routers/template-field-router/router";
 import { templateRouter } from "../routers/template-router/router";
+import { transactionsRouter } from "../routers/transactions-router/router";
 import { updateRouter } from "../routers/update/router";
 
 /**
@@ -44,6 +45,7 @@ export const appRouter = createTRPCRouter({
   member: memberRouter,
   bucket: bucketRouter,
   template: templateRouter,
+  transactions: transactionsRouter,
   templateField: templateFieldRouter,
   stakeholder: stakeholderRouter,
   securities: securitiesRouter,

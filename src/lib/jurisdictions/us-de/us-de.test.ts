@@ -1,3 +1,4 @@
+import { Decimal } from "@/lib/captable/decimal";
 import { describe, expect, test } from "vitest";
 import {
   US_DE_ENTITY_TYPES,
@@ -16,7 +17,6 @@ import {
   validateParValue,
   validatePreferredRequiresRestatedCharter,
 } from ".";
-import { Decimal } from "../shared/decimal";
 import { isoDate } from "../shared/rules";
 
 const D = (n: number | string) => new Decimal(n);

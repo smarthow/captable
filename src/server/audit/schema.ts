@@ -54,6 +54,8 @@ export const AuditSchema = z.object({
     "convertibleNote.status-changed",
     "convertibleNote.converted",
     "captable.exported",
+    "transaction.created",
+    "transaction.reversed",
 
     "documentShare.created",
 
@@ -114,6 +116,7 @@ export const AuditSchema = z.object({
         "template",
         "passkey",
         "convertibleNote",
+        "transaction",
         "report",
       ]),
       id: z.string().optional().nullable(),
