@@ -6,6 +6,7 @@ import {
   type ProFormaRoundResult,
   availableAuthorized,
   checkAuthorizedShares,
+  shareClassStatesAsOf,
 } from "@/lib/captable";
 import { Decimal } from "@/lib/captable/decimal";
 import type { ValidationIssue } from "@/lib/jurisdictions";
@@ -117,6 +118,7 @@ const snapshot: PositionsSnapshot = {
       available: 1_000_000n,
     },
   ],
+  investedByStakeholder: { sh_a: D("60"), sh_b: D("20") },
 };
 
 const conversion = {
@@ -126,6 +128,7 @@ const conversion = {
   conversionPrice: D("0.8"),
   priceBasis: "CAP" as const,
   shares: 500_000n,
+  postMoneyOwnership: D("0.0526315789"),
   assumptions: ["Post-money SAFE converts at the cap price"],
 };
 
@@ -142,6 +145,9 @@ const row = (
   convertiblesAsConverted: convertibles,
   total: shares + convertibles,
   ownership: D(ownership),
+  invested: D(
+    stakeholderId === "sh_a" ? "60" : stakeholderId === "sh_b" ? "20" : "0",
+  ),
 });
 
 const fakeBuildCapTable = (
@@ -159,6 +165,7 @@ const fakeBuildCapTable = (
       availablePool: 0n,
       availablePoolOwnership: D(0),
       total: 8_000_000n,
+      totalInvested: D("85"),
       assumptions: [],
     };
   }
@@ -174,6 +181,7 @@ const fakeBuildCapTable = (
     availablePool: 1_000_000n,
     availablePoolOwnership: D(converted ? "0.1052631579" : "0.1111111111"),
     total: 9_000_000n + converted,
+    totalInvested: D("85"),
     assumptions: converted
       ? ["Convertibles as-converted at the modelled round"]
       : [],
@@ -198,6 +206,7 @@ const makeEngine = (overrides: Partial<CapTableEngine> = {}) => ({
   ),
   checkAuthorizedShares,
   availableAuthorized,
+  shareClassStatesAsOf,
   ...overrides,
 });
 
@@ -247,7 +256,10 @@ describe("buildCapTableViewModel", () => {
       convertibles: "500000",
       total: "9500000",
       ownership: "1",
+      // All-time engine total: includes a holder who has fully exited.
+      invested: { amount: "85", currency: "USD" },
     });
+    expect(view.rows.map((r) => r.invested?.amount)).toEqual(["60", "20", "0"]);
     expect(view.convertibles.includedInFullyDiluted).toBe(true);
   });
 
@@ -263,6 +275,7 @@ describe("buildCapTableViewModel", () => {
       conversionPrice: { amount: "0.8", currency: "USD" },
       conversionMethod: "Valuation cap",
       asConvertedShares: "500000",
+      ownership: "0.0526315789",
     });
     expect(safe?.assumptions).toEqual([
       {
@@ -450,7 +463,12 @@ describe("buildCapTableViewModel", () => {
     const view = buildCapTableViewModel(
       inputs({ instruments: [] }),
       makeEngine({
-        positionsAsOf: vi.fn(() => ({ ...snapshot, positions: [], pools: [] })),
+        positionsAsOf: vi.fn(() => ({
+          ...snapshot,
+          positions: [],
+          pools: [],
+          investedByStakeholder: {},
+        })),
         buildCapTable: vi.fn(() => ({
           view: "FULLY_DILUTED" as const,
           asOf: snapshot.asOf,
@@ -458,6 +476,7 @@ describe("buildCapTableViewModel", () => {
           availablePool: 0n,
           availablePoolOwnership: D(0),
           total: 0n,
+          totalInvested: D(0),
           assumptions: [],
         })),
       }),

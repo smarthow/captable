@@ -19,6 +19,7 @@ import {
   checkAuthorizedShares,
   modelPricedRound,
   positionsAsOf,
+  shareClassStatesAsOf,
 } from "@/lib/captable";
 import type {
   CapTableViewMode,
@@ -43,6 +44,7 @@ export type CapTableEngine = {
   modelPricedRound: typeof modelPricedRound;
   checkAuthorizedShares: typeof checkAuthorizedShares;
   availableAuthorized: typeof availableAuthorized;
+  shareClassStatesAsOf: typeof shareClassStatesAsOf;
 };
 
 export const capTableEngine: CapTableEngine = {
@@ -51,6 +53,7 @@ export const capTableEngine: CapTableEngine = {
   modelPricedRound,
   checkAuthorizedShares,
   availableAuthorized,
+  shareClassStatesAsOf,
 };
 
 /** Terms of a SAFE / convertible note, keyed by the ledger `securityId`. */
@@ -146,38 +149,6 @@ const textAssumptions = (
     type: "text",
     value,
   }));
-
-/**
- * Per-class issued/reserved state for the authorized-shares check.
- * Glue over the engine snapshot until the contract exposes an equivalent
- * helper (requested from W3 as `shareClassStatesAsOf`).
- */
-const shareClassStates = (
-  inputs: CapTableInputs,
-  snapshot: ReturnType<typeof positionsAsOf>,
-): ShareClassState[] => {
-  const issued = new Map<string, bigint>();
-  for (const position of snapshot.positions) {
-    if (position.kind === "SHARE" && position.shareClassId) {
-      issued.set(
-        position.shareClassId,
-        (issued.get(position.shareClassId) ?? 0n) + position.quantity,
-      );
-    }
-  }
-  const reserved = new Map<string, bigint>();
-  for (const pool of snapshot.pools) {
-    reserved.set(
-      pool.shareClassId,
-      (reserved.get(pool.shareClassId) ?? 0n) + pool.granted + pool.available,
-    );
-  }
-  return inputs.shareClasses.map((shareClass) => ({
-    ...shareClass,
-    issued: issued.get(shareClass.id) ?? 0n,
-    reserved: reserved.get(shareClass.id) ?? 0n,
-  }));
-};
 
 type Scenario = {
   preMoneyValuation: Decimal;
@@ -297,7 +268,10 @@ export const buildCapTableViewModel = (
   });
 
   // Authorized vs issued vs reserved, judged by the jurisdiction pack.
-  const classStates = shareClassStates(inputs, snapshot);
+  const classStates = engine.shareClassStatesAsOf(
+    snapshot,
+    inputs.shareClasses,
+  );
   const issues = engine.checkAuthorizedShares(
     { shareClasses: classStates, proposed: [] },
     pack,
@@ -324,7 +298,7 @@ export const buildCapTableViewModel = (
         convertibles: row.convertiblesAsConverted.toString(),
         total: row.total.toString(),
         ownership: exact(row.ownership),
-        invested: null,
+        invested: money(row.invested, currency),
       };
     })
     .sort((a, b) => {
@@ -402,7 +376,9 @@ export const buildCapTableViewModel = (
           : "Not converted",
         targetShareClassName: null,
         asConvertedShares: conversion ? conversion.shares.toString() : null,
-        ownership: null,
+        ownership: conversion?.postMoneyOwnership
+          ? exact(conversion.postMoneyOwnership)
+          : null,
         assumptions,
       };
     },
@@ -489,7 +465,7 @@ export const buildCapTableViewModel = (
       convertibles: sumBy((row) => row.convertiblesAsConverted),
       total: capTable.total.toString(),
       ownership: capTable.total > 0n ? "1" : "0",
-      invested: null,
+      invested: money(capTable.totalInvested, currency),
     },
     convertibles: {
       includedInFullyDiluted: fullyDiluted && proForma != null,
