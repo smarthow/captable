@@ -46,11 +46,10 @@ export interface ConvertibleNoteRow {
   stakeholder: { id: string; name: string };
 }
 
-export interface SerializedConvertibleNote<TRow extends ConvertibleNoteRow>
-  extends Omit<
-    TRow,
-    "capital" | "conversionCap" | "discountRate" | "interestRate"
-  > {
+export type SerializedConvertibleNote<TRow extends ConvertibleNoteRow> = Omit<
+  TRow,
+  "capital" | "conversionCap" | "discountRate" | "interestRate"
+> & {
   capital: string;
   conversionCap: string | null;
   /** Discount as a percentage string, e.g. "20". */
@@ -64,7 +63,7 @@ export interface SerializedConvertibleNote<TRow extends ConvertibleNoteRow>
   maturityAlert: MaturityAlert | null;
   allowedTransitions: ConvertibleNoteStatus[];
   editable: boolean;
-}
+};
 
 const str = (v: DecimalValue | null): string | null =>
   v === null ? null : v.toString();
