@@ -111,19 +111,49 @@ export const ptBR: Record<MessageKey, string> = {
     "O investidor-anjo pode ser remunerado por no máximo 84 meses (7 anos).",
   "br.anjo_redemption_lock":
     "O resgate só é permitido após, no mínimo, 24 meses do aporte.",
+  "br.capital_increase_approval_required":
+    "Aumento de capital: exige assembleia geral, ou deliberação do conselho dentro do capital autorizado, arquivada na Junta Comercial.",
+  "br.contract_amendment_required":
+    "Emitir quotas altera o capital social: assine uma alteração contratual e arquive-a na Junta Comercial em até 30 dias.",
+  "br.ltda_option_plan":
+    "Quotas de Ltda não têm plano de opções estatutário; as opções são contratuais e o exercício exige alteração contratual.",
   "br.ptax_date_outside_year_end":
     "A data da PTAX {date} não está em dezembro de {year}.",
   "br.tax_residence_unknown":
-    "{name} não tem residência fiscal informada e foi excluído do relatório.",
+    "{name} não tem residência fiscal informada e ficou fora do relatório.",
   "br.historical_brl_cost_missing":
     "{name}: custo de aquisição histórico em reais desconhecido (cada aporte pela PTAX da data do pagamento).",
 
-  "us-de.83b_election": "Eleição 83(b)",
+  "us-de.83b_election": "Eleição 83(b) – {name}",
   "us-de.annual_report_franchise_tax":
     "Annual report e franchise tax de Delaware",
   "us-de.llc_annual_tax": "Taxa anual de LLC em Delaware",
-  "us-de.form_d": "Registro do Form D",
-  "br.annual_meeting": "Reunião/assembleia anual (aprovação de contas)",
-  "br.junta_registration": "Registro na Junta Comercial",
-  "br.convertible_maturity": "Vencimento de conversível",
+  "us-de.form_d": "Arquivamento do Form D – {name}",
+  "br.annual_meeting":
+    "Reunião ou assembleia anual de sócios (aprovação de contas)",
+  "br.annual_shareholders_meeting": "Assembleia geral ordinária (AGO)",
+  "br.junta_registration": "Arquivamento na Junta Comercial – {title}",
+  "br.convertible_maturity": "Vencimento – {title}",
+
+  "core.negative_quantity": "A quantidade não pode ser negativa.",
+  "core.zero_quantity": "A quantidade deve ser maior que zero.",
+  "core.invalid_currency": "A moeda deve ser um código ISO 4217.",
+  "core.negative_amount": "O valor não pode ser negativo.",
+  "core.negative_price": "O preço por ação não pode ser negativo.",
+  "core.invalid_price": "O preço por ação deve ser positivo.",
+  "core.missing_to_stakeholder": "Informe quem recebe os títulos.",
+  "core.missing_from_stakeholder": "Informe quem cede os títulos.",
+  "core.self_transfer": "Não é possível transferir para o mesmo titular.",
+  "core.missing_share_class": "Informe a classe de ações.",
+  "core.missing_share_class_name": "A nova classe precisa de um nome.",
+  "core.unknown_share_class": "Classe de ações desconhecida.",
+  "core.invalid_split_ratio": "A proporção do desdobramento deve ser positiva.",
+  "core.missing_equity_plan": "Informe o plano de incentivo.",
+  "core.missing_source_instrument":
+    "A conversão deve indicar o SAFE ou o título conversível convertido.",
+  "core.missing_principal":
+    "Emissões de conversíveis exigem um valor positivo.",
+  "core.authorized_exceeded":
+    "{shareClassName}: emitidas {issued} + reservadas {reserved} + propostas {proposed} excedem as {authorized} autorizadas em {excess}.",
+  "core.valuation_expiry": "Avaliação de valor justo vencendo ou vencida",
 };
