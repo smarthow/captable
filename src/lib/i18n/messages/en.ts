@@ -116,6 +116,12 @@ export const en = {
     "Angel investors may be remunerated for at most 84 months (7 years).",
   "br.anjo_redemption_lock":
     "Redemption is only allowed at least 24 months after the contribution.",
+  "br.capital_increase_approval_required":
+    "Capital increase: requires a shareholders' meeting, or a board resolution within the authorized capital, filed at the Junta Comercial.",
+  "br.contract_amendment_required":
+    "Issuing quotas changes the capital social: sign an alteração contratual and file it at the Junta Comercial within 30 days.",
+  "br.ltda_option_plan":
+    "Ltda quotas have no statutory option plan; options are contractual and exercising them requires a contract amendment.",
   "br.ptax_date_outside_year_end":
     "PTAX date {date} is not in December {year}.",
   "br.tax_residence_unknown":
