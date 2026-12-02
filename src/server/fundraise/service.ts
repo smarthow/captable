@@ -248,12 +248,7 @@ async function assembleRound(
   }
 
   const plan = buildIssuancePlan(input, settings.functionalCurrency);
-  const context = await loadPackContext(
-    tx,
-    companyId,
-    settings,
-    input.closingDate,
-  );
+  const context = await loadPackContext(tx, companyId, input.closingDate);
   const issues = collectRoundIssues({
     pack: settings.pack,
     context,
