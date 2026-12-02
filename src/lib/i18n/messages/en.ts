@@ -13,6 +13,20 @@ export const en = {
   "corporateStructure.noPermission":
     "You do not have permission to change company settings.",
 
+  "corporateStructure.readOnly":
+    "Read-only: you can view but not change these settings.",
+  "corporateStructure.vesting.nameRequired": "Give the template a name.",
+  "corporateStructure.vesting.frequencyMin":
+    "Frequency must be at least 1 month.",
+  "corporateStructure.vesting.cliffExceedsTotal":
+    "The cliff cannot be longer than the vesting period.",
+  "corporateStructure.vesting.newName": "New template",
+  "corporateStructure.group.subsidiaries": "Subsidiaries",
+  "corporateStructure.group.noCandidates":
+    "You are not a member of any other company that could be the parent.",
+  "locale.en-US": "English (United States)",
+  "locale.pt-BR": "Português (Brasil)",
+
   "corporateStructure.jurisdiction.title": "Jurisdiction",
   "corporateStructure.jurisdiction.description":
     "Rules, reports and deadlines come from the jurisdiction pack.",

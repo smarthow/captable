@@ -11,6 +11,20 @@ export const ptBR: Record<MessageKey, string> = {
   "corporateStructure.noPermission":
     "Você não tem permissão para alterar as configurações da empresa.",
 
+  "corporateStructure.readOnly":
+    "Somente leitura: você pode ver, mas não alterar, estas configurações.",
+  "corporateStructure.vesting.nameRequired": "Dê um nome ao modelo.",
+  "corporateStructure.vesting.frequencyMin":
+    "A frequência deve ser de pelo menos 1 mês.",
+  "corporateStructure.vesting.cliffExceedsTotal":
+    "O cliff não pode ser maior que o período de vesting.",
+  "corporateStructure.vesting.newName": "Novo modelo",
+  "corporateStructure.group.subsidiaries": "Subsidiárias",
+  "corporateStructure.group.noCandidates":
+    "Você não participa de outra empresa que possa ser a controladora.",
+  "locale.en-US": "English (United States)",
+  "locale.pt-BR": "Português (Brasil)",
+
   "corporateStructure.jurisdiction.title": "Jurisdição",
   "corporateStructure.jurisdiction.description":
     "Regras, relatórios e prazos vêm do pacote da jurisdição.",
