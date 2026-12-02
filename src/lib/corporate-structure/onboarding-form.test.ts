@@ -1,13 +1,16 @@
 import { describe, expect, test } from "vitest";
 import {
   type OnboardingCatalogJurisdiction,
+  currencyInvalid,
   initialOnboardingJurisdiction,
+  isOnboardingReady,
   missingAuthorized,
   selectEntityType,
   selectJurisdiction,
   setAuthorizedShares,
   toOnboardingJurisdictionInput,
 } from "./onboarding-form";
+import { PG_BIGINT_MAX } from "./schema";
 
 const catalog: OnboardingCatalogJurisdiction[] = [
   {
@@ -109,5 +112,28 @@ describe("onboarding jurisdiction step", () => {
       locale: "en-US",
       authorizedShares: ["10000000"],
     });
+  });
+
+  test("authorized amounts above the Postgres BIGINT max are invalid", () => {
+    const us = initialOnboardingJurisdiction(catalog, "US-DE");
+    if (!us) throw new Error("fixture");
+    expect(
+      missingAuthorized(setAuthorizedShares(us, 0, PG_BIGINT_MAX.toString())),
+    ).toEqual([]);
+    expect(
+      missingAuthorized(
+        setAuthorizedShares(us, 0, (PG_BIGINT_MAX + 1n).toString()),
+      ),
+    ).toEqual([0]);
+  });
+
+  test("ready only with a chosen jurisdiction, valid currency and amounts", () => {
+    const us = initialOnboardingJurisdiction(catalog, "US-DE");
+    if (!us) throw new Error("fixture");
+    expect(isOnboardingReady(null)).toBe(false);
+    expect(isOnboardingReady(us)).toBe(true);
+    expect(currencyInvalid({ ...us, functionalCurrency: "US" })).toBe(true);
+    expect(isOnboardingReady({ ...us, functionalCurrency: "U$D" })).toBe(false);
+    expect(isOnboardingReady(selectEntityType(us, catalog, "LLC"))).toBe(false);
   });
 });

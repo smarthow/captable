@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import {
   type OnboardingJurisdictionState,
+  currencyInvalid,
   initialOnboardingJurisdiction,
   missingAuthorized,
   selectEntityType,
@@ -65,7 +66,19 @@ export function JurisdictionFields({ value, onChange, showErrors }: Props) {
   const label = (key: string, fallback: string) =>
     isMessageKey(key) ? t(key as MessageKey) : fallback;
 
-  if (!value) return null;
+  if (!value) {
+    // The form keeps submit disabled until a jurisdiction is chosen.
+    return (
+      <p
+        className="text-sm text-muted-foreground"
+        data-testid="jurisdiction-status"
+      >
+        {catalogQuery.isError
+          ? t("onboarding.jurisdiction.loadError")
+          : t("onboarding.jurisdiction.loading")}
+      </p>
+    );
+  }
 
   const jurisdiction = catalog.find((j) => j.code === value.jurisdictionCode);
   const entity = jurisdiction?.entityTypes.find(
@@ -135,6 +148,7 @@ export function JurisdictionFields({ value, onChange, showErrors }: Props) {
           <Input
             id="onb-currency"
             maxLength={3}
+            aria-invalid={currencyInvalid(value)}
             value={value.functionalCurrency}
             onChange={(e) =>
               onChange({
@@ -143,6 +157,11 @@ export function JurisdictionFields({ value, onChange, showErrors }: Props) {
               })
             }
           />
+          {currencyInvalid(value) ? (
+            <p className="text-sm text-destructive">
+              {t("corporateStructure.currency.invalid")}
+            </p>
+          ) : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor="onb-locale">

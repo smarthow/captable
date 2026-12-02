@@ -30,10 +30,11 @@ import { uploadFile } from "@/common/uploads";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import {
   type OnboardingJurisdictionState,
-  missingAuthorized,
+  isOnboardingReady,
   toOnboardingJurisdictionInput,
 } from "@/lib/corporate-structure/onboarding-form";
 import countries from "@/lib/countries";
+import { createTranslator, isMessageKey } from "@/lib/i18n";
 import { cn, isFileExists, validateFile } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/shared";
@@ -103,7 +104,14 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
       // The mutation reports failures in the payload; never route to
       // "/undefined".
       if (!result.success || !("publicId" in result) || !result.publicId) {
-        toast.error(result.message);
+        // Typed preset errors carry an i18n key: show it in the language
+        // chosen for the company.
+        const code = "code" in result ? result.code : undefined;
+        toast.error(
+          code && isMessageKey(code)
+            ? createTranslator(jurisdiction?.locale)(code)
+            : result.message,
+        );
         return;
       }
       await update();
@@ -196,15 +204,15 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
   async function onSubmit(values: TypeZodOnboardingMutationSchema) {
     try {
       if (type === "create" || type === "onboarding") {
-        if (jurisdiction && missingAuthorized(jurisdiction).length > 0) {
+        // Never create a company without an explicit jurisdiction (e.g.
+        // while the catalog is loading or failed to load).
+        if (!isOnboardingReady(jurisdiction)) {
           setShowJurisdictionErrors(true);
           return;
         }
         await onBoardingMutation.mutateAsync({
           ...values,
-          ...(jurisdiction
-            ? { jurisdiction: toOnboardingJurisdictionInput(jurisdiction) }
-            : {}),
+          jurisdiction: toOnboardingJurisdictionInput(jurisdiction),
         });
       } else if (type === "edit") {
         await companySettingMutation.mutateAsync(values);
@@ -533,7 +541,7 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
 
           <div className="mt-8 flex justify-end">
             <Button
-              disabled={!isDirty}
+              disabled={!isDirty || (isNewCompany && !jurisdiction)}
               loading={isSubmitting}
               loadingText="Submitting..."
               type="submit"

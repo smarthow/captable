@@ -6,6 +6,7 @@
  */
 import { type SupportedLocale, resolveLocale } from "@/lib/i18n";
 import type { CatalogEntityType, CatalogJurisdiction } from "./form";
+import { PG_BIGINT_MAX } from "./schema";
 
 export interface CatalogDefaultShareClass {
   name: string;
@@ -90,12 +91,30 @@ export function setAuthorizedShares(
   return { ...state, authorizedShares: next };
 }
 
-/** Indexes of classes whose authorized amount is missing or zero. */
+/**
+ * Indexes of classes whose authorized amount is missing, zero or above the
+ * Postgres BIGINT maximum.
+ */
 export function missingAuthorized(
   state: OnboardingJurisdictionState,
 ): number[] {
   return state.authorizedShares.flatMap((v, i) =>
-    /^\d+$/.test(v) && BigInt(v) > 0n ? [] : [i],
+    /^\d+$/.test(v) && BigInt(v) > 0n && BigInt(v) <= PG_BIGINT_MAX ? [] : [i],
+  );
+}
+
+export function currencyInvalid(state: OnboardingJurisdictionState): boolean {
+  return !/^[A-Z]{3}$/.test(state.functionalCurrency.trim().toUpperCase());
+}
+
+/** A jurisdiction was chosen (catalog loaded) and every field is valid. */
+export function isOnboardingReady(
+  state: OnboardingJurisdictionState | null,
+): state is OnboardingJurisdictionState {
+  return (
+    state !== null &&
+    missingAuthorized(state).length === 0 &&
+    !currencyInvalid(state)
   );
 }
 
