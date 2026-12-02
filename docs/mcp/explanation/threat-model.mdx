@@ -1,0 +1,23 @@
+---
+title: Threat model
+description: The main threats to the MCP server and how they are mitigated.
+---
+
+# Threat model
+
+| Threat | Mitigation |
+| --- | --- |
+| Stolen authorization code | PKCE S256 mandatory; codes single-use, 5-minute lifetime; replay revokes tokens issued from the code |
+| Stolen refresh token | Rotation with reuse detection revokes the whole session; 30-day expiry; revocable by the user |
+| Stolen access token | 15-minute lifetime; bound to the MCP audience; revocable; useless once the user loses membership |
+| Token passthrough / confused deputy | Audience (RFC 8707) validated on every call; the server never forwards tokens to other services |
+| Malicious client impersonating a known app | Client ID Metadata Documents show the publishing domain; self-registered clients are labelled unverified; exact redirect URI matching |
+| Open redirect via the consent flow | Errors for unknown clients or unregistered redirect URIs are shown on a Captable page, never redirected |
+| CSRF / clickjacking on consent | Server actions reject cross-origin posts; `frame-ancestors 'none'` and `X-Frame-Options: DENY` |
+| SSRF through client metadata URLs | https only, public DNS names only, private/loopback/link-local addresses refused, no redirects, 5 s timeout, 10 KB limit |
+| Privilege escalation through scopes | Effective permission is scopes ∩ the member's current role, re-evaluated per call |
+| Cross-tenant data access | Company bound to the token; all queries filtered by it; see [tenant isolation](./tenant-isolation.mdx) |
+| Prompt injection making an agent misuse write access | Read-only by default; writes create drafts that require human confirmation ([why](./drafts-first.mdx)) |
+| Abuse / runaway agents | Per-token rate limit; registration rate-limited per IP |
+
+**Residual risks.** DNS rebinding between the metadata-URL address check and the fetch; rate limits are per process. Both are documented in [self-hosting](../how-to/self-hosting.mdx).

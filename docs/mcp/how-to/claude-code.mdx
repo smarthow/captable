@@ -1,0 +1,16 @@
+---
+title: Connect Claude Code
+description: Use the Captable MCP server from Claude Code.
+---
+
+# Connect Claude Code
+
+```bash
+claude mcp add --transport http captable https://<your-captable-host>/api/mcp
+```
+
+Then, inside Claude Code, run `/mcp`, select **captable** and choose **Authenticate**. Your browser opens the Captable consent screen; after you allow access, Claude Code stores the tokens and refreshes them automatically.
+
+Add `--scope project` to share the server entry (not your tokens) with your team through `.mcp.json`.
+
+To disconnect, run `/mcp` › **captable** › **Clear authentication**, and revoke the connection in **Settings › Connected apps**.

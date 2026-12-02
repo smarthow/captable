@@ -1,0 +1,19 @@
+---
+title: Changelog & deprecation policy
+description: Versions of the MCP tool surface and how tools are deprecated.
+---
+
+# Changelog & deprecation policy
+
+## Deprecation policy
+
+- Tool names, required input fields and output fields are a **public contract**.
+- **Additive changes** (new tools, new optional inputs, new output fields) ship without notice.
+- **Breaking changes** (renaming or removing a tool, a required input, or an output field; narrowing a type) are announced here and the old form keeps working for at least **90 days**. During that period the tool description starts with `DEPRECATED:` and names its replacement.
+- Scopes are never repurposed. A scope may gain tools of the same nature (for example a new read tool under `securities:read`).
+
+## 0.1.0
+
+- OAuth 2.1 authorization server: PKCE S256, RFC 8414 and RFC 9728 metadata, dynamic registration and Client ID Metadata Documents, resource indicators, rotating refresh tokens, revocation.
+- Consent screen (one company, chosen scopes) and **Settings › Connected apps**.
+- Read tools: `get_company_settings`, `list_stakeholders`, `get_stakeholder`, `list_securities`.

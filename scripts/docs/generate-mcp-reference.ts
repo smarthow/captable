@@ -1,0 +1,140 @@
+/**
+ * Generates the MCP reference docs from the code that serves them:
+ *   - docs/mcp/reference/tools.mdx   ← src/server/mcp/tools (zod schemas)
+ *   - docs/mcp/reference/scopes.mdx  ← src/lib/oauth/scopes.ts
+ *
+ *   pnpm docs:generate   write the files
+ *   pnpm docs:check      fail if the committed files are out of date
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { OAUTH_SCOPES } from "../../src/lib/oauth/scopes";
+import { TOOLS } from "../../src/server/mcp/tools";
+import { fieldTable } from "./zod-to-markdown";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const HEADER =
+  "{/* GENERATED FILE — do not edit. Run `pnpm docs:generate`. Source: src/server/mcp/tools, src/lib/oauth/scopes.ts */}\n\n";
+
+export function renderTools(): string {
+  const out: string[] = [
+    "---\ntitle: Tools reference\ndescription: Every MCP tool, its required scope, side effects, input and output schema.\n---\n",
+    HEADER,
+    "# Tools reference\n",
+    "Each tool requires **one OAuth scope** on the token *and* the matching permission in the user's **current role** in the connected company. See [Security & permission model](../explanation/security-model.mdx).\n",
+    "| Tool | Scope | Role permission | Read-only | Destructive | Idempotent |",
+    "| --- | --- | --- | --- | --- | --- |",
+    ...TOOLS.map(
+      (t) =>
+        `| [\`${t.name}\`](#${t.name.replace(/_/g, "_")}) | \`${
+          t.scope
+        }\` | \`${t.permission.subject}:${t.permission.action}\` | ${
+          t.annotations.readOnlyHint ? "yes" : "no"
+        } | ${t.annotations.destructiveHint ? "yes" : "no"} | ${
+          t.annotations.idempotentHint ? "yes" : "no"
+        } |`,
+    ),
+    "",
+  ];
+  for (const t of TOOLS) {
+    out.push(
+      `## ${t.name}\n`,
+      `**${t.title}.** ${t.description}\n`,
+      `- **Required scope:** \`${t.scope}\``,
+      `- **Role permission:** \`${t.permission.subject}:${t.permission.action}\``,
+      `- **Side effects:** ${t.sideEffects}`,
+      `- **Annotations:** \`readOnlyHint=${t.annotations.readOnlyHint}\`, \`destructiveHint=${t.annotations.destructiveHint}\`, \`idempotentHint=${t.annotations.idempotentHint}\`, \`openWorldHint=${t.annotations.openWorldHint}\`\n`,
+      "### Input\n",
+      fieldTable(t.input),
+      "### Output (`structuredContent`)\n",
+      fieldTable(t.output),
+    );
+    if (t.examples.length) {
+      out.push("### Examples\n");
+      for (const ex of t.examples) {
+        out.push(
+          `**${ex.title}**\n`,
+          "```json",
+          JSON.stringify({ name: t.name, arguments: ex.input }, null, 2),
+          "```\n",
+        );
+      }
+    }
+    out.push(
+      "### Errors\n",
+      "| Result | When |",
+      "| --- | --- |",
+      "| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |",
+      `| HTTP 403 \`insufficient_scope\` | The token lacks \`${t.scope}\`; reconnect and grant it. |`,
+      `| \`isError\` \`forbidden: …\` | The user's role does not grant \`${t.permission.subject}:${t.permission.action}\`. |`,
+      ...(Object.keys(t.input.shape).length
+        ? ["| JSON-RPC `-32602` | Arguments do not match the input schema. |"]
+        : []),
+      ...(t.name.startsWith("get_")
+        ? [
+            "| `isError` `not_found: …` | The id does not exist **in the connected company**. |",
+          ]
+        : []),
+      ...("cursor" in t.input.shape
+        ? [
+            "| `isError` `invalid_argument: Invalid cursor` | The cursor was not produced by this tool. |",
+          ]
+        : []),
+      "",
+    );
+  }
+  return `${out.join("\n").trimEnd()}\n`;
+}
+
+export function renderScopes(): string {
+  const out = [
+    "---\ntitle: Scopes reference\ndescription: OAuth scopes accepted by the authorization server and the tools each one unlocks.\n---\n",
+    HEADER,
+    "# Scopes reference\n",
+    "Scopes are an **upper bound**. The effective permission of a token is always *token scopes ∩ the user's current role in the connected company*, evaluated on every call.\n",
+    "| Scope | Access | Grants | Tools |",
+    "| --- | --- | --- | --- |",
+    ...OAUTH_SCOPES.map((s) => {
+      const tools = TOOLS.filter((t) => t.scope === s.name).map(
+        (t) => `[\`${t.name}\`](./tools.mdx#${t.name})`,
+      );
+      return `| \`${s.name}\` | ${s.access} | ${s.description} | ${
+        tools.join(", ") || "_none yet_"
+      } |`;
+    }),
+  ];
+  return `${out.join("\n")}\n`;
+}
+
+const FILES: Record<string, () => string> = {
+  "docs/mcp/reference/tools.mdx": renderTools,
+  "docs/mcp/reference/scopes.mdx": renderScopes,
+};
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const check = process.argv.includes("--check");
+  let stale = 0;
+  for (const [rel, render] of Object.entries(FILES)) {
+    const path = join(ROOT, rel);
+    const next = render();
+    let current = "";
+    try {
+      current = readFileSync(path, "utf8");
+    } catch {
+      // missing file
+    }
+    if (current === next) continue;
+    if (check) {
+      console.error(
+        `✘ ${rel} is out of date. Run \`pnpm docs:generate\` and commit the result.`,
+      );
+      stale++;
+    } else {
+      writeFileSync(path, next);
+      console.log(`wrote ${rel}`);
+    }
+  }
+  if (stale) process.exit(1);
+  if (check) console.log("✔ generated MCP reference is up to date");
+}

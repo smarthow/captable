@@ -1,0 +1,33 @@
+---
+title: Errors
+description: OAuth and MCP error responses.
+---
+
+# Errors
+
+## HTTP-level (MCP endpoint)
+
+| Status | `WWW-Authenticate` | Meaning | Client action |
+| --- | --- | --- | --- |
+| 401 | `Bearer resource_metadata="…"` | No token | Start OAuth discovery |
+| 401 | `… error="invalid_token"` | Token invalid, expired, revoked, for another resource, or user left the company | Refresh once; otherwise re-authorize |
+| 403 | `… error="insufficient_scope", scope="…"` | Token lacks the tool's scope | Re-authorize asking for `scope` |
+| 405 | | `GET`/`DELETE` (stateless server, no SSE stream) | Use `POST` |
+| 413 | | Body over 1 MB | |
+| 429 | | Per-token rate limit (120 requests/minute) | Wait `Retry-After` seconds |
+
+## Tool results (`isError: true`)
+
+The text content starts with a stable code:
+
+| Code | Meaning |
+| --- | --- |
+| `forbidden` | The user's current role does not allow this tool |
+| `not_found` | The id does not exist in the connected company |
+| `invalid_argument` | An argument is well-formed but invalid (e.g. foreign cursor) |
+| `insufficient_scope` | Defensive check; normally reported as HTTP 403 |
+| `internal_error` | Unexpected failure; safe to retry |
+
+## OAuth endpoints
+
+JSON `{ "error": "…", "error_description": "…" }` with the standard codes: `invalid_request`, `invalid_client` (401), `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `invalid_scope`, `invalid_target` (RFC 8707), `invalid_redirect_uri` and `invalid_client_metadata` (RFC 7591), `temporarily_unavailable` (429).

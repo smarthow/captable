@@ -1,0 +1,12 @@
+---
+title: Why agents create drafts
+description: The rationale for drafts-first write tools.
+---
+
+# Why agents create drafts
+
+*Write tools ship in the next release; this page explains the design they follow.*
+
+A cap table is a legal record. A mistaken issuance or transfer has real consequences, and language models make mistakes confidently. So write tools **create drafts by default**: a draft issuance, SAFE or round scenario is visible in the app but does not change ownership. Committing a draft requires either an explicit confirmation by the user in the MCP client (elicitation) or an action in the Captable UI.
+
+This keeps agents useful (they can prepare the paperwork, run the numbers, fill in the forms) while a human stays accountable for every change to the ledger. Every write records the user *and* the client that acted ("user X via client Y") in the audit log.

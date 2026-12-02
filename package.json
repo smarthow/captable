@@ -32,7 +32,10 @@
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "e2e:seed": "tsx e2e/seed/run.ts",
-    "mcp:conformance": "tsx scripts/mcp-conformance.ts"
+    "mcp:conformance": "tsx scripts/mcp-conformance.ts",
+    "docs:generate": "tsx scripts/docs/generate-mcp-reference.ts",
+    "docs:check": "tsx scripts/docs/generate-mcp-reference.ts --check && tsx scripts/docs/check-links.ts",
+    "docs:drift": "pnpm docs:check"
   },
   "dependencies": {
     "@ark-ui/react": "^2.2.3",

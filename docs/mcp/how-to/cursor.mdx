@@ -1,0 +1,20 @@
+---
+title: Connect Cursor
+description: Use the Captable MCP server from Cursor.
+---
+
+# Connect Cursor
+
+Add the server to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "captable": {
+      "url": "https://<your-captable-host>/api/mcp"
+    }
+  }
+}
+```
+
+Open **Cursor Settings › MCP**. Cursor detects that the server needs login and shows **Login**; your browser opens the Captable consent screen. After you allow access Cursor lists the tools.

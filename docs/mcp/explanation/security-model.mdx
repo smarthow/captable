@@ -1,0 +1,36 @@
+---
+title: Security & permission model
+description: Why an agent can never do more than the user who connected it.
+---
+
+# Security & permission model
+
+## Three checks on every call
+
+1. **Is the token valid for this server?** Tokens are opaque, stored only as SHA-256 hashes, and bound to one *audience*: the MCP endpoint URL (RFC 8707). A token minted for any other resource, or a token from another system passed through, is rejected. The server never forwards a client's token anywhere.
+2. **Did the user grant this scope?** The [scope](../reference/scopes.mdx) chosen on the consent screen is an upper bound. Each tool needs exactly one scope.
+3. **Does the user's role allow it *right now*?** The member's role in the connected company is loaded on every request and checked with the same `authorize()` helper the web app and REST API use.
+
+> Effective permission = token scopes ∩ the member's current role.
+
+So if an admin downgrades a member, every app that member connected loses the corresponding tools on the next call, without reissuing tokens. If the member is removed or deactivated, all of their tokens for that company stop working immediately.
+
+## One company per connection
+
+The consent screen binds a connection to one company. Tools never take a company id: the company comes from the token. A user with several companies connects once per company.
+
+## Short-lived, rotating credentials
+
+- Access tokens expire after 15 minutes.
+- Refresh tokens rotate on every use; presenting an already-used refresh token is treated as theft and revokes the whole session (OAuth 2.1 §4.3.1).
+- Authorization codes are single-use, expire after 5 minutes and require PKCE with S256.
+
+## Consent you can see and undo
+
+Every consent writes `oauthGrant.created` to the company audit log, every disconnection `oauthGrant.revoked`. **Settings › Connected apps** lists each connection with its company, scopes and last use. The consent screen cannot be framed (clickjacking) and shows where the user will be redirected.
+
+## Client identity
+
+Clients identify themselves with a **Client ID Metadata Document** (an https URL whose host is shown to the user as the publisher) or through **dynamic registration**, in which case the consent screen warns that the app is unverified. Redirect URIs must match exactly; http is allowed only for loopback.
+
+See also: [tenant isolation](./tenant-isolation.mdx) and the [threat model](./threat-model.mdx).
