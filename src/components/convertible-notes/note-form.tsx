@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import Uploader from "@/components/ui/uploader";
+import { isConvertible } from "@/lib/captable/convertible-note";
 import { addMonthsUtc } from "@/lib/captable/interest";
 import { invariant } from "@/lib/error";
 import { TAG } from "@/lib/tags";
@@ -130,6 +131,9 @@ export function ConvertibleNoteForm({
     name: ["interestRate", "interestMethod", "currency"],
   });
   const hasInterest = !!interestRate;
+  // Holder, principal, currency and issue date are recorded in the ledger
+  // once a note is active; the server rejects changes to them.
+  const ledgerLocked = !!note && isConvertible(note.status);
 
   const stakeholderOptions = stakeholders.map((sh) => ({
     value: sh.id,
@@ -213,6 +217,14 @@ export function ConvertibleNoteForm({
         onSubmit={form.handleSubmit(onSubmit)}
         className="flex flex-col gap-y-6"
       >
+        {ledgerLocked ? (
+          <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
+            This note is recorded in the ledger. Investor, principal, currency
+            and issue date can no longer be changed; cancel the note and issue a
+            new one to correct them.
+          </p>
+        ) : null}
+
         <section className="grid gap-4 md:grid-cols-2">
           <FormField
             control={form.control}
@@ -251,13 +263,23 @@ export function ConvertibleNoteForm({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Investor</FormLabel>
-                <LinearCombobox
-                  options={stakeholderOptions}
-                  defaultOption={stakeholderOptions.find(
-                    (o) => o.value === field.value,
-                  )}
-                  onValueChange={(option) => field.onChange(option.value)}
-                />
+                {ledgerLocked ? (
+                  <Input
+                    disabled
+                    value={
+                      stakeholderOptions.find((o) => o.value === field.value)
+                        ?.label ?? ""
+                    }
+                  />
+                ) : (
+                  <LinearCombobox
+                    options={stakeholderOptions}
+                    defaultOption={stakeholderOptions.find(
+                      (o) => o.value === field.value,
+                    )}
+                    onValueChange={(option) => field.onChange(option.value)}
+                  />
+                )}
                 <FormMessage className="text-xs font-light" />
               </FormItem>
             )}
@@ -272,6 +294,7 @@ export function ConvertibleNoteForm({
                 <FormControl>
                   <NumericFormat
                     {...rest}
+                    disabled={ledgerLocked}
                     value={value as string}
                     thousandSeparator
                     decimalScale={2}
@@ -294,6 +317,7 @@ export function ConvertibleNoteForm({
                 <FormControl>
                   <Input
                     {...field}
+                    disabled={ledgerLocked}
                     maxLength={3}
                     className="uppercase"
                     placeholder="ISO 4217, e.g. USD"
@@ -505,6 +529,7 @@ export function ConvertibleNoteForm({
                     <Input
                       type="date"
                       {...field}
+                      disabled={ledgerLocked && name === "issueDate"}
                       value={(field.value as string | null) ?? ""}
                       onBlur={(e) => {
                         field.onBlur();
