@@ -1,12 +1,15 @@
-import { generatePublicId } from "@/common/id";
 import {
   type ConvertibleNoteStatus,
   canTransition,
   isConvertible,
   isTerminal,
 } from "@/lib/captable/convertible-note";
+import { ForbiddenError } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
-import type { TPrismaOrTransaction } from "@/server/db";
+import {
+  attachNoteDocuments,
+  createConvertibleNote,
+} from "@/server/convertible-notes/service";
 import { authorizeFundraise } from "@/server/fundraise/authorize";
 import {
   noteToInstrument,
@@ -32,7 +35,6 @@ import {
   notFound,
   toConvertibleNoteData,
 } from "./helpers";
-import { nextNotePublicIdFrom, withPublicIdRetry } from "./public-id";
 import { fractionToPercent } from "./rates";
 import {
   ZodConvertConvertibleNoteSchema,
@@ -67,38 +69,6 @@ function noteLedgerRef(
     effectiveDate,
     documentId,
   };
-}
-
-/** Next sequential public id for the company, e.g. CN-07 (gaps not reused). */
-async function nextNotePublicId(db: TPrismaOrTransaction, companyId: string) {
-  const existing = await db.convertibleNote.findMany({
-    where: { companyId, publicId: { startsWith: "CN-" } },
-    select: { publicId: true },
-  });
-  return nextNotePublicIdFrom(existing.map((n) => n.publicId));
-}
-
-async function attachDocuments(
-  db: TPrismaOrTransaction,
-  args: {
-    companyId: string;
-    memberId: string;
-    noteId: string;
-    documents: { bucketId: string; name: string }[];
-  },
-) {
-  if (!args.documents.length) return;
-  await db.document.createMany({
-    data: args.documents.map((doc) => ({
-      companyId: args.companyId,
-      uploaderId: args.memberId,
-      publicId: generatePublicId(),
-      name: doc.name,
-      bucketId: doc.bucketId,
-      convertibleNoteId: args.noteId,
-    })),
-    skipDuplicates: true,
-  });
 }
 
 export const listConvertibleNotesProcedure = withAuth.query(
@@ -163,55 +133,27 @@ export const createConvertibleNoteProcedure = withAuth
   .input(ZodCreateConvertibleNoteSchema)
   .mutation(async ({ ctx, input }) => {
     const { db, session, requestIp, userAgent } = ctx;
-
-    // A concurrent create may take the same CN-NN; retry in a fresh transaction.
-    const note = await withPublicIdRetry(() =>
-      db.$transaction(async (tx) => {
-        const { companyId, memberId } = await authorizeFundraise(
-          session,
-          "create",
-          tx,
-        );
-        const { data, stakeholder } = await toConvertibleNoteData(
-          tx,
-          companyId,
-          input.note,
-        );
-        const note = await tx.convertibleNote.create({
-          data: {
-            ...data,
-            companyId,
-            publicId: await nextNotePublicId(tx, companyId),
-            status: "DRAFT",
+    try {
+      const note = await createConvertibleNote(
+        {
+          db,
+          actor: { type: "user", userId: session.user.id },
+          companyId: session.user.companyId,
+          request: {
+            requestIp,
+            userAgent,
+            actorName: session.user.name ?? session.user.email ?? "A user",
           },
-          select: { id: true, publicId: true },
-        });
-        await attachDocuments(tx, {
-          companyId,
-          memberId,
-          noteId: note.id,
-          documents: input.documents,
-        });
-        await Audit.create(
-          {
-            action: "convertibleNote.created",
-            companyId,
-            actor: { type: "user", id: session.user.id },
-            context: { requestIp, userAgent },
-            target: [{ type: "convertibleNote", id: note.id }],
-            summary: `${session.user.name} created convertible note ${
-              note.publicId
-            } for ${stakeholder.name} (${
-              data.currency
-            } ${data.capital.toString()}).`,
-          },
-          tx,
-        );
-        return note;
-      }),
-    );
-
-    return { success: true as const, note };
+        },
+        { note: input.note, documents: input.documents },
+      );
+      return { success: true as const, note };
+    } catch (error) {
+      if (error instanceof ForbiddenError) {
+        throw new TRPCError({ code: "FORBIDDEN", message: error.message });
+      }
+      throw error;
+    }
   });
 
 export const updateConvertibleNoteProcedure = withAuth
@@ -267,7 +209,7 @@ export const updateConvertibleNoteProcedure = withAuth
         where: { id: existing.id },
         data,
       });
-      await attachDocuments(tx, {
+      await attachNoteDocuments(tx, {
         companyId,
         memberId,
         noteId: existing.id,
