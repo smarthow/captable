@@ -157,6 +157,7 @@ describe("packFactsAsOf", () => {
     const offerings =
       packFactsAsOf(f, ledger, day("2025-12-31")).offerings ?? [];
     expect(offerings).toHaveLength(1);
+    expect(offerings[0]?.name).toBe("Seed");
     expect(offerings[0]).toMatchObject({
       id: "seed",
       firstSaleDate: day("2025-02-20"),
@@ -182,6 +183,31 @@ describe("packFactsAsOf", () => {
       maturityDate: day("2026-08-01"),
     });
     expect(after[1]).not.toHaveProperty("settledAt");
+  });
+
+  test("grants carry the holder's display name", async () => {
+    const grants =
+      packFactsAsOf(await facts(), [], day("2025-12-31")).restrictedGrants ??
+      [];
+    expect(grants.map((g) => g.stakeholderName)).toEqual([
+      "Founder One",
+      "Investor One",
+    ]);
+  });
+
+  test("never returns snapshot or settings keys (they must come from the ledger)", async () => {
+    const out = packFactsAsOf(await facts(), [], day("2025-12-31"));
+    for (const key of [
+      "asOf",
+      "companyId",
+      "jurisdictionCode",
+      "entityType",
+      "functionalCurrency",
+      "shareClasses",
+      "poolReserved",
+    ]) {
+      expect(out).not.toHaveProperty(key);
+    }
   });
 
   test("leaves unsourced facts undefined", async () => {

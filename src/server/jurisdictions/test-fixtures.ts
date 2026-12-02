@@ -51,6 +51,7 @@ export function fakeDb(overrides: Record<string, unknown> = {}) {
           issueDate: day("2024-01-10"),
           quantity: 4_000_000n,
           vestingMonths: 48,
+          stakeholder: { name: "Founder One" },
         },
         {
           id: "s2",
@@ -58,6 +59,7 @@ export function fakeDb(overrides: Record<string, unknown> = {}) {
           issueDate: day("2025-02-01"),
           quantity: 1_000n,
           vestingMonths: 0,
+          stakeholder: { name: "Investor One" },
         },
       ]),
     },

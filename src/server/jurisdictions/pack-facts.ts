@@ -29,6 +29,7 @@ export interface PackFacts {
   shareGrants: Array<{
     id: string;
     stakeholderId: string;
+    stakeholderName?: string;
     grantDate: Date;
     quantity: bigint;
     hasVesting: boolean;
@@ -98,6 +99,7 @@ export async function loadPackFacts(
           issueDate: true,
           quantity: true,
           vestingMonths: true,
+          stakeholder: { select: { name: true } },
         },
       }),
       tx.fundingRound.findMany({
@@ -153,6 +155,7 @@ export async function loadPackFacts(
     shareGrants: shares.map((s) => ({
       id: s.id,
       stakeholderId: s.stakeholderId,
+      stakeholderName: s.stakeholder?.name ?? undefined,
       grantDate: s.issueDate,
       quantity: s.quantity,
       hasVesting: s.vestingMonths > 0,
@@ -189,6 +192,20 @@ export async function loadPackFacts(
   };
 }
 
+/**
+ * Keys that must always come from the ledger snapshot or company settings,
+ * never from facts: `packContext()` spreads the facts into a context that is
+ * validated against ledger + drafts.
+ */
+type SnapshotOrSettingsKey =
+  | "asOf"
+  | "companyId"
+  | "jurisdictionCode"
+  | "entityType"
+  | "functionalCurrency"
+  | "shareClasses"
+  | "poolReserved";
+
 export type PackContextFacts = Pick<
   PackCompanyContext,
   | "incorporationDate"
@@ -199,6 +216,15 @@ export type PackContextFacts = Pick<
   | "offerings"
   | "convertibles"
 >;
+
+// Compile-time guard: facts can never override snapshot/settings values.
+const _factsNeverOverrideSnapshot: Extract<
+  keyof PackContextFacts,
+  SnapshotOrSettingsKey
+> extends never
+  ? true
+  : never = true;
+void _factsNeverOverrideSnapshot;
 
 /**
  * Project raw facts onto `asOf`:
@@ -265,6 +291,7 @@ export function packFactsAsOf(
           amount: sale.amount,
           currency: r.currency,
           kind: r.roundType ?? r.name,
+          name: r.name,
         },
       ];
     }),
