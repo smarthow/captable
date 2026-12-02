@@ -53,6 +53,7 @@ export const AuditSchema = z.object({
     "convertibleNote.deleted",
     "convertibleNote.status-changed",
     "convertibleNote.converted",
+    "captable.exported",
 
     "documentShare.created",
 
