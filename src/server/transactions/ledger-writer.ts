@@ -153,7 +153,7 @@ const instrumentLink = (kind: ConvertibleKind, id: string) =>
     ? { safeId: id, convertibleNoteId: null }
     : { safeId: null, convertibleNoteId: id };
 
-async function resolveActor(
+export async function resolveActor(
   tx: PrismaTransactionalClient,
   input: WriterActor,
 ): Promise<ActorContext> {
