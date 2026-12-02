@@ -121,16 +121,27 @@ export type HttpGetter = (
   options: HttpGetOptions,
 ) => Promise<{ status: number; body: string }>;
 
-/** GET over https with the pinned lookup, no redirects, timeout and size cap. */
-const httpsGet: HttpGetter = (url, { lookup, timeoutMs, maxBytes }) =>
+/**
+ * GET over https with the pinned lookup, no redirects, a size cap, and two
+ * time limits: `timeout` (socket idle) AND a total deadline, so a server that
+ * trickles one byte at a time cannot hold the request open.
+ */
+export const httpsGet: HttpGetter = (url, { lookup, timeoutMs, maxBytes }) =>
   new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      fn();
+    };
     const req = request(
       url,
       {
         method: "GET",
         headers: { Accept: "application/json" },
         lookup,
-        timeout: timeoutMs,
+        timeout: timeoutMs, // idle timeout
         agent: false, // fresh socket: every connection goes through `lookup`
       },
       (res) => {
@@ -145,16 +156,24 @@ const httpsGet: HttpGetter = (url, { lookup, timeoutMs, maxBytes }) =>
           chunks.push(chunk);
         });
         res.on("end", () =>
-          resolve({
-            status: res.statusCode ?? 0,
-            body: Buffer.concat(chunks).toString("utf8"),
-          }),
+          finish(() =>
+            resolve({
+              status: res.statusCode ?? 0,
+              body: Buffer.concat(chunks).toString("utf8"),
+            }),
+          ),
         );
-        res.on("error", reject);
+        res.on("error", (err) => finish(() => reject(err)));
       },
     );
-    req.on("timeout", () => req.destroy(new Error("timeout")));
-    req.on("error", reject);
+    // Total deadline for the whole exchange (connect + TLS + body).
+    const deadline = setTimeout(
+      () => req.destroy(new Error("deadline exceeded")),
+      timeoutMs,
+    );
+    deadline.unref?.();
+    req.on("timeout", () => req.destroy(new Error("idle timeout")));
+    req.on("error", (err) => finish(() => reject(err)));
     req.end();
   });
 
