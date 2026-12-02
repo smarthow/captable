@@ -79,6 +79,8 @@ function fakeDb(f: Fake = {}) {
       })),
       update: vi.fn(async () => ({})),
     },
+    $executeRaw: vi.fn(async () => 0),
+    shareClass: { updateMany: vi.fn(async () => ({ count: 1 })) },
     member: {
       findMany: vi.fn(async () =>
         [...memberOf].map((id) => ({ company: { id, name: `Company ${id}` } })),
@@ -239,6 +241,59 @@ describe("updateCorporateStructure", () => {
     });
     expect(entry.summary).toContain("functionalCurrency: BRL → USD");
     expect(entry.summary).toContain("locale: pt-BR → en-US");
+  });
+});
+
+describe("updateCorporateStructure — locking and normalization", () => {
+  test("takes the ledger's per-company advisory lock before checking", async () => {
+    const { tx, db } = fakeDb();
+    await updateCorporateStructure(tx, COMPANY, input(), actor);
+    expect(db.$executeRaw).toHaveBeenCalledTimes(1);
+    const [strings, key] = db.$executeRaw.mock.calls[0] as unknown as [
+      TemplateStringsArray,
+      string,
+    ];
+    expect(strings.join("?")).toContain("pg_advisory_xact_lock(hashtext(");
+    expect(key).toBe(`ledger:${COMPANY}`);
+    expect(db.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      db.share.count.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  test("before securities, a currency change moves seeded classes too", async () => {
+    const { tx, db } = fakeDb();
+    await updateCorporateStructure(
+      tx,
+      COMPANY,
+      input({ functionalCurrency: "USD" }),
+      actor,
+    );
+    expect(db.shareClass.updateMany).toHaveBeenCalledWith({
+      where: { companyId: COMPANY },
+      data: { currency: "USD" },
+    });
+    const same = fakeDb();
+    await updateCorporateStructure(same.tx, COMPANY, input(), actor);
+    expect(same.db.shareClass.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("ownership '60.0' vs stored '60' is not a change", async () => {
+    const { tx, db } = fakeDb({ parentCompanyId: "p1" });
+    db.company.findUniqueOrThrow.mockResolvedValue({
+      id: COMPANY,
+      name: "Sub Ltda",
+      parentCompanyId: "p1",
+      ownershipPct: "0.6",
+    } as never);
+    await updateCorporateStructure(
+      tx,
+      COMPANY,
+      input({ parentCompanyId: "p1", parentOwnershipPercent: "60.0" }),
+      actor,
+    );
+    const [entry] = auditCreate.mock.calls[0] ?? [];
+    expect(entry.summary).not.toContain("parentOwnershipPercent");
+    expect(entry.summary).toContain("no changes");
   });
 });
 

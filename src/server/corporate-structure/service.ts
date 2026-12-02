@@ -1,4 +1,5 @@
 import "server-only";
+import { Decimal } from "@/lib/captable/decimal";
 import {
   type TCompanySettings,
   companySettingsSchema,
@@ -207,7 +208,16 @@ export async function updateCorporateStructure(
   actor: AuditActor,
 ) {
   assertOfferedByPack(input);
+  // Same per-company advisory lock as the ledger writer
+  // (src/server/transactions/service.ts, lockCompanyLedger): no issuance can
+  // commit between the "has securities" check and this update.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ledger:${companyId}`}))`;
   const before = await getCorporateStructure(tx, companyId, actor.userId);
+  // "60.0" and "60" are the same ownership: normalize before diff/storage.
+  const ownershipPercent =
+    input.parentOwnershipPercent === null
+      ? null
+      : new Decimal(input.parentOwnershipPercent).toString();
 
   const lockedChanges = LOCKED_FIELDS.filter(
     (f) => before.settings[f] !== input[f],
@@ -251,14 +261,25 @@ export async function updateCorporateStructure(
     where: { id: companyId },
     data: {
       parentCompanyId: input.parentCompanyId,
-      ownershipPct: percentToFraction(input.parentOwnershipPercent),
+      ownershipPct: percentToFraction(ownershipPercent),
     },
   });
+  // Before any securities exist, seeded share classes follow the new
+  // functional currency (names and par values are kept; the UI warns).
+  if (
+    !before.locked &&
+    before.settings.functionalCurrency !== input.functionalCurrency
+  ) {
+    await tx.shareClass.updateMany({
+      where: { companyId },
+      data: { currency: input.functionalCurrency },
+    });
+  }
 
   const after = {
     ...settings,
     parentCompanyId: input.parentCompanyId,
-    parentOwnershipPercent: input.parentOwnershipPercent,
+    parentOwnershipPercent: ownershipPercent,
   };
   const beforeFlat = { ...before.settings, ...before.group };
   const changed = changedFields(beforeFlat, after);

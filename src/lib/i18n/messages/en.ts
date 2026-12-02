@@ -48,17 +48,20 @@ export const en = {
   "corporateStructure.group.ownershipInvalid":
     "Use a percentage between 0 and 100, e.g. 60 or 62.5.",
   "corporateStructure.group.hiddenParent": "A company you are not a member of",
+  "corporateStructure.group.removeParent": "Remove parent",
   "corporateStructure.group.parentReadOnly":
     "To change the parent you must be a member of it with rights to update its settings.",
   "corporateStructure.group.hiddenSubsidiaries":
     "+{count} subsidiaries you are not a member of",
+  "corporateStructure.error.conflict":
+    "The company settings changed at the same time. Please try again.",
   "corporateStructure.jurisdiction.title": "Jurisdiction",
   "corporateStructure.jurisdiction.description":
     "Rules, reports and deadlines come from the jurisdiction pack.",
   "corporateStructure.jurisdiction.label": "Jurisdiction",
   "corporateStructure.entityType.label": "Entity type",
   "corporateStructure.jurisdiction.changeWarning":
-    "Changing the jurisdiction or entity type changes validations and reports. Existing securities are kept.",
+    "Changing the jurisdiction, entity type or currency changes validations and reports. Existing share classes switch to the new currency but keep their names and par values: review them under Share classes.",
 
   "corporateStructure.currency.label": "Functional currency",
   "corporateStructure.currency.help":
