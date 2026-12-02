@@ -124,7 +124,9 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
                 {shares(totals.sharesByClass[shareClass.id] ?? "0")}
               </NumericCell>
             ))}
-            {fullyDiluted && <NumericCell>{shares(totals.options)}</NumericCell>}
+            {fullyDiluted && (
+              <NumericCell>{shares(totals.options)}</NumericCell>
+            )}
             {fullyDiluted && (
               <NumericCell>{shares(totals.warrants)}</NumericCell>
             )}

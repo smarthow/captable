@@ -1,8 +1,8 @@
 import { capTableCsvFilename, capTableToCsv } from "@/lib/captable-view/csv";
 import {
-  type CapTableViewModel,
-  type CapTableViewMode,
   CapTableQuerySchema,
+  type CapTableViewMode,
+  type CapTableViewModel,
 } from "@/lib/captable-view/types";
 import type { TPrismaOrTransaction } from "@/server/db";
 import { createTRPCRouter, withAuth } from "@/trpc/api/trpc";
@@ -20,7 +20,10 @@ export type CapTableRouterDeps = {
    * Must throw (TRPCError FORBIDDEN) unless the actor may
    * `authorize(actor, "captable", "read", companyId)`.
    */
-  authorizeRead: (ctx: CapTableActorContext, companyId: string) => Promise<void>;
+  authorizeRead: (
+    ctx: CapTableActorContext,
+    companyId: string,
+  ) => Promise<void>;
   /** Builds the view from the engine and the company's jurisdiction pack. */
   loadView: (args: {
     db: TPrismaOrTransaction;

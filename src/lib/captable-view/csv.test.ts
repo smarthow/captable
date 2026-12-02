@@ -7,7 +7,7 @@ import {
 import { capTableCsvFilename, capTableToCsv, escapeCsvCell } from "./csv";
 
 /** First element of a fixture array; fails loudly instead of using `!`. */
-const firstOf = <T,>(items: readonly T[]): T => {
+const firstOf = <T>(items: readonly T[]): T => {
   const [item] = items;
   if (item === undefined) throw new Error("fixture is missing an element");
   return item;

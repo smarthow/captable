@@ -200,7 +200,11 @@ export const capTableToCsv = (view: CapTableViewModel): string => {
     lines.push(toLine(["Scope", "Assumption", "Value"]));
     for (const assumption of view.convertibles.assumptions) {
       lines.push(
-        toLine(["All instruments", assumption.label, assumptionRaw(assumption)]),
+        toLine([
+          "All instruments",
+          assumption.label,
+          assumptionRaw(assumption),
+        ]),
       );
     }
     for (const row of view.convertibles.rows) {

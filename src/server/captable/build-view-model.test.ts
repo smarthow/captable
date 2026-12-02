@@ -17,7 +17,7 @@ import {
 } from "./build-view-model";
 
 /** First element of a fixture array; fails loudly instead of using `!`. */
-const firstOf = <T,>(items: readonly T[]): T => {
+const firstOf = <T>(items: readonly T[]): T => {
   const [item] = items;
   if (item === undefined) throw new Error("fixture is missing an element");
   return item;
@@ -152,7 +152,10 @@ const fakeBuildCapTable = (
     return {
       view: "OUTSTANDING",
       asOf: snapshot.asOf,
-      rows: [row("sh_b", 2_000_000n, 0n, "0.25"), row("sh_a", 6_000_000n, 0n, "0.75")],
+      rows: [
+        row("sh_b", 2_000_000n, 0n, "0.25"),
+        row("sh_a", 6_000_000n, 0n, "0.75"),
+      ],
       availablePool: 0n,
       availablePoolOwnership: D(0),
       total: 8_000_000n,
@@ -171,7 +174,9 @@ const fakeBuildCapTable = (
     availablePool: 1_000_000n,
     availablePoolOwnership: D(converted ? "0.1052631579" : "0.1111111111"),
     total: 9_000_000n + converted,
-    assumptions: converted ? ["Convertibles as-converted at the modelled round"] : [],
+    assumptions: converted
+      ? ["Convertibles as-converted at the modelled round"]
+      : [],
   };
 };
 
@@ -226,12 +231,17 @@ describe("buildCapTableViewModel", () => {
       view: "FULLY_DILUTED",
       conversions: [conversion],
     });
-    expect(view.rows.map((r) => [r.name, r.total, r.convertibles, r.ownership])).toEqual([
+    expect(
+      view.rows.map((r) => [r.name, r.total, r.convertibles, r.ownership]),
+    ).toEqual([
       ["Ada Placeholder", "6000000", "0", "0.6315789474"],
       ["Bo Example", "2000000", "0", "0.2105263158"],
       ["Angel Testperson", "500000", "500000", "0.0526315789"],
     ]);
-    expect(view.pool).toEqual({ available: "1000000", ownership: "0.1052631579" });
+    expect(view.pool).toEqual({
+      available: "1000000",
+      ownership: "0.1052631579",
+    });
     expect(view.totals).toMatchObject({
       sharesByClass: { cs: "8000000" },
       convertibles: "500000",
@@ -255,9 +265,19 @@ describe("buildCapTableViewModel", () => {
       asConvertedShares: "500000",
     });
     expect(safe?.assumptions).toEqual([
-      { key: "valuationCap", label: "Valuation cap", type: "money", value: { amount: "8000000", currency: "USD" } },
+      {
+        key: "valuationCap",
+        label: "Valuation cap",
+        type: "money",
+        value: { amount: "8000000", currency: "USD" },
+      },
       { key: "discountRate", label: "Discount", type: "percent", value: "0.2" },
-      { key: "engine-safe_1-0", label: "Engine note", type: "text", value: "Post-money SAFE converts at the cap price" },
+      {
+        key: "engine-safe_1-0",
+        label: "Engine note",
+        type: "text",
+        value: "Post-money SAFE converts at the cap price",
+      },
     ]);
     expect(view.convertibles.assumptions.map((a) => a.key)).toEqual([
       "scenario",
@@ -278,13 +298,20 @@ describe("buildCapTableViewModel", () => {
 
   test("outstanding view excludes conversions and the pool but still lists convertibles", () => {
     const engine = makeEngine();
-    const view = buildCapTableViewModel(inputs({ mode: "outstanding" }), engine, genericPack);
+    const view = buildCapTableViewModel(
+      inputs({ mode: "outstanding" }),
+      engine,
+      genericPack,
+    );
 
     expect(engine.buildCapTable).toHaveBeenLastCalledWith(snapshot, {
       view: "OUTSTANDING",
       conversions: undefined,
     });
-    expect(view.rows.map((r) => r.name)).toEqual(["Ada Placeholder", "Bo Example"]);
+    expect(view.rows.map((r) => r.name)).toEqual([
+      "Ada Placeholder",
+      "Bo Example",
+    ]);
     expect(view.pool).toBeNull();
     expect(view.convertibles.includedInFullyDiluted).toBe(false);
     expect(view.convertibles.rows[0]?.asConvertedShares).toBe("500000");
@@ -294,7 +321,11 @@ describe("buildCapTableViewModel", () => {
     const engine = makeEngine();
     const view = buildCapTableViewModel(
       inputs({
-        scenario: { name: "Series A draft", preMoneyValuation: D("20000000"), newMoney: D("5000000") },
+        scenario: {
+          name: "Series A draft",
+          preMoneyValuation: D("20000000"),
+          newMoney: D("5000000"),
+        },
       }),
       engine,
       genericPack,
@@ -303,7 +334,9 @@ describe("buildCapTableViewModel", () => {
     expect(engine.modelPricedRound).toHaveBeenCalledWith(
       expect.objectContaining({
         preMoneyValuation: D("20000000"),
-        investments: [{ stakeholderId: "__scenario_new_money__", amount: D("5000000") }],
+        investments: [
+          { stakeholderId: "__scenario_new_money__", amount: D("5000000") },
+        ],
       }),
     );
     expect(view.convertibles.assumptions[0]).toMatchObject({
@@ -348,14 +381,17 @@ describe("buildCapTableViewModel", () => {
     expect(view.warnings).toContainEqual({
       code: "captable.conversion_unavailable",
       severity: "info",
-      message: "Convertibles could not be converted pro forma: price must be positive",
+      message:
+        "Convertibles could not be converted pro forma: price must be positive",
     });
     expect(view.convertibles.rows[0]?.asConvertedShares).toBeNull();
   });
 
   test("authorized-share usage and warnings come from the engine + pack", () => {
     const tight = inputs({
-      shareClasses: [{ ...firstOf(inputs().shareClasses), authorizedShares: 8_500_000n }],
+      shareClasses: [
+        { ...firstOf(inputs().shareClasses), authorizedShares: 8_500_000n },
+      ],
     });
     const over = buildCapTableViewModel(tight, makeEngine(), genericPack);
 
@@ -366,18 +402,36 @@ describe("buildCapTableViewModel", () => {
       available: "0",
       usage: "over-limit",
     });
-    expect(over.warnings[0]).toMatchObject({ code: "core.authorized_exceeded", severity: "error", shareClassId: "cs" });
+    expect(over.warnings[0]).toMatchObject({
+      code: "core.authorized_exceeded",
+      severity: "error",
+      shareClassId: "cs",
+    });
 
     const nearPack = {
       ...genericPack,
-      checkAuthorizedShares: (_input: unknown, core: readonly ValidationIssue[]): ValidationIssue[] => [
+      checkAuthorizedShares: (
+        _input: unknown,
+        core: readonly ValidationIssue[],
+      ): ValidationIssue[] => [
         ...core,
-        { code: "test.near_limit", severity: "warning", message: "Common is 90% used.", shareClassId: "cs" },
+        {
+          code: "test.near_limit",
+          severity: "warning",
+          message: "Common is 90% used.",
+          shareClassId: "cs",
+        },
       ],
     };
     const near = buildCapTableViewModel(inputs(), makeEngine(), nearPack);
-    expect(near.shareClasses[0]).toMatchObject({ available: "1000000", usage: "near-limit" });
-    expect(near.warnings[0]).toMatchObject({ code: "test.near_limit", message: "Common is 90% used." });
+    expect(near.shareClasses[0]).toMatchObject({
+      available: "1000000",
+      usage: "near-limit",
+    });
+    expect(near.warnings[0]).toMatchObject({
+      code: "test.near_limit",
+      message: "Common is 90% used.",
+    });
   });
 
   test("serializes tiny decimals without exponent notation", () => {

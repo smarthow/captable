@@ -47,9 +47,15 @@ describe("formatters", () => {
   });
 
   test("assumption values dispatch on type", () => {
-    expect(formatAssumptionValue({ type: "shares", value: "1000" }, "en-US")).toBe("1,000");
-    expect(formatAssumptionValue({ type: "percent", value: "0.2" }, "en-US")).toBe("20.00%");
-    expect(formatAssumptionValue({ type: "date", value: "2027-06-30" }, "en-US")).toBe("Jun 30, 2027");
+    expect(
+      formatAssumptionValue({ type: "shares", value: "1000" }, "en-US"),
+    ).toBe("1,000");
+    expect(
+      formatAssumptionValue({ type: "percent", value: "0.2" }, "en-US"),
+    ).toBe("20.00%");
+    expect(
+      formatAssumptionValue({ type: "date", value: "2027-06-30" }, "en-US"),
+    ).toBe("Jun 30, 2027");
   });
 
   test("relationship labels fall back to Other", () => {
@@ -74,6 +80,8 @@ describe("CapTableQuerySchema", () => {
   );
 
   test("rejects unknown modes", () => {
-    expect(CapTableQuerySchema.safeParse({ mode: "as-converted" }).success).toBe(false);
+    expect(
+      CapTableQuerySchema.safeParse({ mode: "as-converted" }).success,
+    ).toBe(false);
   });
 });

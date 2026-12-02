@@ -3,7 +3,11 @@ import type {
   CapTableViewModel,
   CapTableWarningSeverity,
 } from "@/lib/captable-view/types";
-import { RiAlertLine, RiErrorWarningLine, RiInformationLine } from "@remixicon/react";
+import {
+  RiAlertLine,
+  RiErrorWarningLine,
+  RiInformationLine,
+} from "@remixicon/react";
 
 const TITLES: Record<CapTableWarningSeverity, string> = {
   error: "Action required",

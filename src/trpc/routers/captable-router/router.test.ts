@@ -27,15 +27,15 @@ const session = {
 
 const makeDeps = (overrides: Partial<Deps> = {}) => {
   const mocks = {
-    authorizeRead: vi.fn<Parameters<Deps["authorizeRead"]>, Promise<void>>(
-      () => Promise.resolve(),
+    authorizeRead: vi.fn<Parameters<Deps["authorizeRead"]>, Promise<void>>(() =>
+      Promise.resolve(),
     ),
     loadView: vi.fn<Parameters<Deps["loadView"]>, Promise<CapTableViewModel>>(
       ({ asOf, mode }) =>
         Promise.resolve({ ...fullyDilutedFixture, asOf, mode }),
     ),
-    auditExport: vi.fn<Parameters<Deps["auditExport"]>, Promise<void>>(
-      () => Promise.resolve(),
+    auditExport: vi.fn<Parameters<Deps["auditExport"]>, Promise<void>>(() =>
+      Promise.resolve(),
     ),
     today: vi.fn(() => "2026-12-01"),
   };
@@ -60,14 +60,23 @@ describe("captable router", () => {
   });
 
   test("get authorizes captable:read for the session company before loading", async () => {
-    const view = await callerFor(deps).get({ mode: "outstanding", asOf: "2026-06-30" });
+    const view = await callerFor(deps).get({
+      mode: "outstanding",
+      asOf: "2026-06-30",
+    });
 
     expect(deps.authorizeRead).toHaveBeenCalledWith(
-      expect.objectContaining({ session: expect.objectContaining({ user: session.user }) }),
+      expect.objectContaining({
+        session: expect.objectContaining({ user: session.user }),
+      }),
       "company_fixture",
     );
     expect(deps.loadView).toHaveBeenCalledWith(
-      expect.objectContaining({ companyId: "company_fixture", asOf: "2026-06-30", mode: "outstanding" }),
+      expect.objectContaining({
+        companyId: "company_fixture",
+        asOf: "2026-06-30",
+        mode: "outstanding",
+      }),
     );
     expect(deps.authorizeRead.mock.invocationCallOrder[0]).toBeLessThan(
       deps.loadView.mock.invocationCallOrder[0] ?? 0,
@@ -90,19 +99,27 @@ describe("captable router", () => {
       ),
     });
 
-    await expect(callerFor(deps).get({})).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(callerFor(deps).exportCsv({})).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(callerFor(deps).get({})).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(callerFor(deps).exportCsv({})).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
     expect(deps.loadView).not.toHaveBeenCalled();
     expect(deps.auditExport).not.toHaveBeenCalled();
   });
 
   test("unauthenticated calls are rejected", async () => {
-    await expect(callerFor(deps, false).get({})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(callerFor(deps, false).get({})).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
     expect(deps.authorizeRead).not.toHaveBeenCalled();
   });
 
   test("rejects invalid input", async () => {
-    await expect(callerFor(deps).get({ asOf: "2026-02-30" })).rejects.toMatchObject({
+    await expect(
+      callerFor(deps).get({ asOf: "2026-02-30" }),
+    ).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
     await expect(
@@ -112,7 +129,10 @@ describe("captable router", () => {
   });
 
   test("exportCsv returns the CSV and records an audit entry", async () => {
-    const result = await callerFor(deps).exportCsv({ mode: "fully-diluted", asOf: "2026-11-30" });
+    const result = await callerFor(deps).exportCsv({
+      mode: "fully-diluted",
+      asOf: "2026-11-30",
+    });
 
     expect(result.filename).toBe("captable-fully-diluted-2026-11-30.csv");
     expect(result.content).toContain("As of,2026-11-30");

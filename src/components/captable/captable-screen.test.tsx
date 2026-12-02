@@ -33,7 +33,9 @@ const decode = (html: string) =>
     .replace(/&amp;/g, "&");
 
 const text = (html: string | undefined) =>
-  decode(html ?? "").replace(/\s+/g, " ").trim();
+  decode(html ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
 
 const render = (node: React.ReactElement): Rendered => {
   const html = renderToStaticMarkup(node);
@@ -46,7 +48,10 @@ const cellsOf = (rowHtml: string) =>
   );
 
 const rowsOf = (html: string) =>
-  html.split(/<tr[^>]*>/).slice(1).map((row) => row.split("</tr>")[0] ?? "");
+  html
+    .split(/<tr[^>]*>/)
+    .slice(1)
+    .map((row) => row.split("</tr>")[0] ?? "");
 
 const headers = (root: Rendered) =>
   cellsOf(root.html.split("<thead")[1]?.split("</thead>")[0] ?? "");
@@ -167,7 +172,9 @@ describe("CapTableMatrix", () => {
         invested: row.invested && { ...row.invested, currency: "BRL" },
       })),
     };
-    const cells = rowCells(render(<CapTableMatrix view={brl} />), "Sample Ventures I, L.P.",
+    const cells = rowCells(
+      render(<CapTableMatrix view={brl} />),
+      "Sample Ventures I, L.P.",
     );
 
     expect(cells).toContain("1.500.000");
@@ -218,18 +225,25 @@ describe("ShareClassCapacity", () => {
         },
       ],
     };
-    const cells = rowCells(render(<ShareClassCapacity view={over} />), "Common");
+    const cells = rowCells(
+      render(<ShareClassCapacity view={over} />),
+      "Common",
+    );
     expect(cells.slice(-2)).toEqual(["0", "Over limit"]);
   });
 
   test("renders nothing without share classes", () => {
-    expect(renderToStaticMarkup(<ShareClassCapacity view={emptyFixture} />)).toBe("");
+    expect(
+      renderToStaticMarkup(<ShareClassCapacity view={emptyFixture} />),
+    ).toBe("");
   });
 });
 
 describe("ConvertiblesProFormaSection", () => {
   test("shows each instrument with its conversion terms and assumptions", () => {
-    const root = render(<ConvertiblesProFormaSection view={fullyDilutedFixture} />);
+    const root = render(
+      <ConvertiblesProFormaSection view={fullyDilutedFixture} />,
+    );
 
     expect(rowCells(root, "Post-money SAFESAFE-01")).toEqual([
       "Post-money SAFESAFE-01",
@@ -247,9 +261,13 @@ describe("ConvertiblesProFormaSection", () => {
   });
 
   test("global conversion assumptions are visible", () => {
-    const root = render(<ConvertiblesProFormaSection view={fullyDilutedFixture} />);
+    const root = render(
+      <ConvertiblesProFormaSection view={fullyDilutedFixture} />,
+    );
     const assumptions = text(
-      root.html.split('data-testid="conversion-assumptions"')[1]?.split("<table")[0],
+      root.html
+        .split('data-testid="conversion-assumptions"')[1]
+        ?.split("<table")[0],
     );
 
     expect(assumptions).toContain(
@@ -269,7 +287,12 @@ describe("ConvertiblesProFormaSection", () => {
         ...fullyDilutedFixture.convertibles,
         includedInFullyDiluted: false,
         rows: [
-          { ...first, asConvertedShares: null, conversionPrice: null, ownership: "0.05" },
+          {
+            ...first,
+            asConvertedShares: null,
+            conversionPrice: null,
+            ownership: "0.05",
+          },
           ...rest,
         ],
       },
@@ -285,7 +308,9 @@ describe("ConvertiblesProFormaSection", () => {
   });
 
   test("renders nothing without convertibles", () => {
-    expect(renderToStaticMarkup(<ConvertiblesProFormaSection view={emptyFixture} />)).toBe("");
+    expect(
+      renderToStaticMarkup(<ConvertiblesProFormaSection view={emptyFixture} />),
+    ).toBe("");
   });
 });
 
@@ -297,7 +322,11 @@ describe("CapTableWarnings", () => {
           ...fullyDilutedFixture,
           warnings: [
             ...fullyDilutedFixture.warnings,
-            { code: "AUTHORIZED_EXCEEDED", severity: "error", message: "Common exceeds its authorized shares." },
+            {
+              code: "AUTHORIZED_EXCEEDED",
+              severity: "error",
+              message: "Common exceeds its authorized shares.",
+            },
           ],
         }}
       />,
@@ -314,7 +343,9 @@ describe("CapTableWarnings", () => {
   });
 
   test("renders nothing when there are no warnings", () => {
-    expect(renderToStaticMarkup(<CapTableWarnings view={emptyFixture} />)).toBe("");
+    expect(renderToStaticMarkup(<CapTableWarnings view={emptyFixture} />)).toBe(
+      "",
+    );
   });
 });
 
@@ -332,7 +363,9 @@ describe("CapTableControls", () => {
   test("marks the active view and constrains the date picker", () => {
     const root = render(<CapTableControls {...props} />);
     const pressed = Array.from(
-      root.html.matchAll(/<button[^>]*aria-pressed="(\w+)"[^>]*>([\s\S]*?)<\/button>/g),
+      root.html.matchAll(
+        /<button[^>]*aria-pressed="(\w+)"[^>]*>([\s\S]*?)<\/button>/g,
+      ),
     ).map((match) => [text(match[2]), match[1]]);
     const date = attributesOf(root, /<input[^>]*type="date"[^>]*>/);
 
@@ -357,7 +390,10 @@ describe("CapTableControls", () => {
 describe("CapTableScreen", () => {
   test("composes toolbar, warnings and all sections", () => {
     const root = render(
-      <CapTableScreen view={fullyDilutedFixture} toolbar={<div data-testid="toolbar" />} />,
+      <CapTableScreen
+        view={fullyDilutedFixture}
+        toolbar={<div data-testid="toolbar" />}
+      />,
     );
 
     for (const id of [

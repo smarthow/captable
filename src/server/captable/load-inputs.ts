@@ -1,7 +1,7 @@
 import type { ConversionMethod, InstrumentTemplate } from "@/lib/captable";
+import type { CapTableViewMode } from "@/lib/captable-view/types";
 import { toDecimal, toDecimalOrNull } from "@/lib/captable/decimal";
 import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
-import type { CapTableViewMode } from "@/lib/captable-view/types";
 import { instrumentTemplatesSchema } from "@/lib/company-settings";
 import { getPack } from "@/lib/jurisdictions";
 import type { TPrismaOrTransaction } from "@/server/db";
@@ -143,7 +143,10 @@ export const loadCapTableInputs = async ({
       : pack.defaults.instrumentTemplates;
   const templateByCode = new Map(templates.map((t) => [t.code, t]));
 
-  const describeInstrument = (code: string | null, fallback: ConversionMethod) => {
+  const describeInstrument = (
+    code: string | null,
+    fallback: ConversionMethod,
+  ) => {
     const template = code ? templateByCode.get(code) : undefined;
     const method = template?.method ?? fallback;
     return {

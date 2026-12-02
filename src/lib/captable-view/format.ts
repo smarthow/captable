@@ -8,8 +8,8 @@
  */
 import type {
   ConvertibleAssumptionValue,
-  Money,
   FractionString,
+  Money,
   ShareCount,
 } from "./types";
 

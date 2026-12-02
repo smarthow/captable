@@ -16,7 +16,11 @@ type CapTableScreenProps = {
 };
 
 /** Server-renderable cap table layout. Renders the view model as-is. */
-const CapTableScreen = ({ view, toolbar, emptyAction }: CapTableScreenProps) => {
+const CapTableScreen = ({
+  view,
+  toolbar,
+  emptyAction,
+}: CapTableScreenProps) => {
   const fullyDiluted = view.mode === "fully-diluted";
 
   return (

@@ -8,9 +8,9 @@
  */
 import {
   type CapTable,
+  type ConversionMethod,
   type ConversionResult,
   type ConvertibleInstrument,
-  type ConversionMethod,
   type EquityPlanInput,
   type LedgerEntry,
   type ProFormaRoundResult,
@@ -20,16 +20,16 @@ import {
   modelPricedRound,
   positionsAsOf,
 } from "@/lib/captable";
-import { type Decimal, toDecimal } from "@/lib/captable/decimal";
 import type {
-  CapTableViewModel,
   CapTableViewMode,
+  CapTableViewModel,
   CapTableWarning,
   ConvertibleAssumption,
   ConvertibleProFormaRow,
   Money,
   ShareClassUsage,
 } from "@/lib/captable-view/types";
+import { type Decimal, toDecimal } from "@/lib/captable/decimal";
 import {
   type JurisdictionPack,
   type ShareClassState,
@@ -86,9 +86,16 @@ export type CapTableInputs = {
   ledger: readonly LedgerEntry[];
   equityPlans: readonly EquityPlanInput[];
   shareClasses: ReadonlyArray<
-    Pick<ShareClassState, "id" | "name" | "kind" | "authorizedShares" | "parValue">
+    Pick<
+      ShareClassState,
+      "id" | "name" | "kind" | "authorizedShares" | "parValue"
+    >
   >;
-  stakeholders: ReadonlyArray<{ id: string; name: string; relationship: string }>;
+  stakeholders: ReadonlyArray<{
+    id: string;
+    name: string;
+    relationship: string;
+  }>;
   instruments: readonly InstrumentTerms[];
   /** Latest saved/draft round, used as the conversion scenario when present. */
   scenario: {
@@ -188,7 +195,9 @@ const pickScenario = (
     return {
       preMoneyValuation,
       newMoney,
-      description: `Saved round "${name}": pre-money ${formatMoney(preMoneyValuation)}${
+      description: `Saved round "${name}": pre-money ${formatMoney(
+        preMoneyValuation,
+      )}${
         newMoney ? `, new money ${formatMoney(newMoney)}` : ", no new money"
       }; pool unchanged`,
     };
@@ -204,7 +213,9 @@ const pickScenario = (
   return {
     preMoneyValuation: lowestCap,
     newMoney: null,
-    description: `Priced round at a pre-money valuation equal to the lowest valuation cap (${formatMoney(lowestCap)}); no new money; pool unchanged`,
+    description: `Priced round at a pre-money valuation equal to the lowest valuation cap (${formatMoney(
+      lowestCap,
+    )}); no new money; pool unchanged`,
   };
 };
 
@@ -303,7 +314,10 @@ export const buildCapTableViewModel = (
         name: stakeholder?.name ?? "Unknown stakeholder",
         relationship: stakeholder?.relationship ?? "OTHER",
         sharesByClass: Object.fromEntries(
-          Object.entries(row.sharesByClass).map(([id, qty]) => [id, qty.toString()]),
+          Object.entries(row.sharesByClass).map(([id, qty]) => [
+            id,
+            qty.toString(),
+          ]),
         ),
         options: row.options.toString(),
         warrants: row.warrants.toString(),
@@ -362,7 +376,10 @@ export const buildCapTableViewModel = (
         });
       }
       assumptions.push(
-        ...textAssumptions(`engine-${instrument.id}`, conversion?.assumptions ?? []),
+        ...textAssumptions(
+          `engine-${instrument.id}`,
+          conversion?.assumptions ?? [],
+        ),
       );
 
       return {
@@ -448,7 +465,9 @@ export const buildCapTableViewModel = (
       issued: state.issued.toString(),
       reserved: state.reserved.toString(),
       available: (available.get(state.id) ?? 0n).toString(),
-      usage: usageFor(issues.filter((issue) => issue.shareClassId === state.id)),
+      usage: usageFor(
+        issues.filter((issue) => issue.shareClassId === state.id),
+      ),
     })),
     rows,
     pool:

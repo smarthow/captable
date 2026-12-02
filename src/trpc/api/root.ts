@@ -1,9 +1,9 @@
+import { capTableRouterDeps } from "@/server/captable/router-deps";
 import { createTRPCRouter } from "@/trpc/api/trpc";
 import { accessTokenRouter } from "../routers/access-token/router";
 import { auditRouter } from "../routers/audit-router/router";
 import { authRouter } from "../routers/auth/router";
 import { bankAccountsRouter } from "../routers/bank-accounts/router";
-import { capTableRouterDeps } from "@/server/captable/router-deps";
 import { billingRouter } from "../routers/billing-router/router";
 import { bucketRouter } from "../routers/bucket-router/router";
 import { createCaptableRouter } from "../routers/captable-router/router";
