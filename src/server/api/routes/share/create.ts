@@ -1,13 +1,8 @@
-import {
-  shareIssuance,
-  syncSecurityIssuance,
-} from "@/server/transactions/issuance-sync";
+import { ShareError, createShare } from "@/server/shares/service";
 import { z } from "@hono/zod-openapi";
+import { ApiError } from "../../error";
 import { CreateShareSchema, toShareResponse } from "../../schema/shares";
-import {
-  assertApiSecuritiesAccess,
-  withLedgerApiErrors,
-} from "../../securities";
+import { withLedgerApiErrors } from "../../securities";
 
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
 
@@ -58,65 +53,43 @@ export const create = withAuthApiV1
     },
   })
   .handler(async (c) => {
-    const { db, audit, client } = c.get("services");
+    const { db, client } = c.get("services");
     const { membership } = c.get("session");
     const { requestIp, userAgent } = client;
 
     const body = c.req.valid("json");
 
-    const share = await db.$transaction(async (tx) => {
-      await assertApiSecuritiesAccess(membership, "create", tx);
-      const share = await tx.share.create({
-        data: { ...body, companyId: membership.companyId },
-      });
-      await withLedgerApiErrors(() =>
-        syncSecurityIssuance(
-          tx,
-          {
-            companyId: membership.companyId,
-            actorUserId: membership.userId,
+    // The service authorizes securities:create, checks tenancy, writes the
+    // Share + Audit and syncs the ISSUANCE ledger entry in one transaction.
+    const { share } = await withLedgerApiErrors(() =>
+      createShare(
+        {
+          db,
+          actor: { type: "api-token", userId: membership.userId },
+          companyId: membership.companyId,
+          request: {
             requestIp,
             userAgent,
+            actorName: membership.user.name ?? "An API client",
             via: "api",
           },
-          { shareId: share.id },
-          shareIssuance(share),
-        ),
-      );
-
-      // if (documents && documents.length > 0) {
-      //   const bulkDocuments = documents.map((doc) => ({
-      //     companyId: input.companyId,
-      //     uploaderId: input.memberId,
-      //     publicId: generatePublicId(),
-      //     name: doc.name,
-      //     bucketId: doc.bucketId,
-      //     shareId: share.id,
-      //   }));
-
-      //   await tx.document.createMany({
-      //     data: bulkDocuments,
-      //     skipDuplicates: true,
-      //   });
-      // }
-
-      await audit.create(
-        {
-          action: "share.created",
-          companyId: membership.companyId,
-          actor: { type: "user", id: membership.userId },
-          context: {
-            userAgent,
-            requestIp,
-          },
-          target: [{ type: "share", id: share.id }],
-          summary: `${membership.user.name} added share for stakeholder ${share.stakeholderId}`,
         },
-        tx,
-      );
-
-      return share;
-    });
+        {
+          ...body,
+          issueDate: new Date(body.issueDate),
+          boardApprovalDate: new Date(body.boardApprovalDate),
+          rule144Date: body.rule144Date ? new Date(body.rule144Date) : null,
+          vestingStartDate: body.vestingStartDate
+            ? new Date(body.vestingStartDate)
+            : null,
+        },
+      ).catch((error: unknown) => {
+        if (error instanceof ShareError) {
+          throw new ApiError({ code: "NOT_FOUND", message: error.message });
+        }
+        throw error;
+      }),
+    );
 
     const data = toShareResponse(share);
 

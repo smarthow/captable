@@ -1,12 +1,5 @@
-import { generatePublicId } from "@/common/id";
-import { assertAuthorized } from "@/lib/rbac/authorize";
-import { Audit } from "@/server/audit";
-import { checkMembership } from "@/server/auth";
-import {
-  ledgerErrorResponse,
-  shareIssuance,
-  syncSecurityIssuance,
-} from "@/server/transactions/issuance-sync";
+import { createShare } from "@/server/shares/service";
+import { ledgerErrorResponse } from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddShareMutationSchema } from "../schema";
 
@@ -14,26 +7,24 @@ export const addShareProcedure = withAuth
   .input(ZodAddShareMutationSchema)
   .mutation(async ({ ctx, input }) => {
     const { userAgent, requestIp } = ctx;
+    const user = ctx.session.user;
 
     try {
-      const user = ctx.session.user;
-      const documents = input.documents;
-
-      await ctx.db.$transaction(async (tx) => {
-        const { companyId } = await checkMembership({
-          session: ctx.session,
-          tx,
-        });
-        await assertAuthorized(
-          { type: "user", userId: user.id },
-          "securities",
-          "create",
-          companyId,
-          { tx },
-        );
-
-        const data = {
-          companyId,
+      // Authorization (securities:create), tenant checks, the Share, its
+      // documents, Audit and the ISSUANCE ledger entry all live in the
+      // shared service (same code path as the REST API and MCP).
+      await createShare(
+        {
+          db: ctx.db,
+          actor: { type: "user", userId: user.id },
+          companyId: user.companyId,
+          request: {
+            requestIp,
+            userAgent,
+            actorName: user.name ?? user.email ?? "A user",
+          },
+        },
+        {
           stakeholderId: input.stakeholderId,
           shareClassId: input.shareClassId,
           status: input.status,
@@ -51,44 +42,9 @@ export const addShareProcedure = withAuth
           rule144Date: new Date(input.rule144Date),
           vestingStartDate: new Date(input.vestingStartDate),
           boardApprovalDate: new Date(input.boardApprovalDate),
-        };
-        const share = await tx.share.create({ data });
-        await syncSecurityIssuance(
-          tx,
-          { companyId, actorUserId: user.id, requestIp, userAgent },
-          { shareId: share.id },
-          shareIssuance(share),
-        );
-
-        const bulkDocuments = documents.map((doc) => ({
-          companyId,
-          uploaderId: user.memberId,
-          publicId: generatePublicId(),
-          name: doc.name,
-          bucketId: doc.bucketId,
-          shareId: share.id,
-        }));
-
-        await tx.document.createMany({
-          data: bulkDocuments,
-          skipDuplicates: true,
-        });
-
-        await Audit.create(
-          {
-            action: "share.created",
-            companyId: user.companyId,
-            actor: { type: "user", id: user.id },
-            context: {
-              userAgent,
-              requestIp,
-            },
-            target: [{ type: "share", id: share.id }],
-            summary: `${user.name} added share for stakeholder ${input.stakeholderId}`,
-          },
-          tx,
-        );
-      });
+          documents: input.documents,
+        },
+      );
 
       return {
         success: true,
