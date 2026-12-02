@@ -13,6 +13,7 @@ import {
   buildRoundDraft,
   collectRoundIssues,
   hasBlockingIssues,
+  issuancePlanIssues,
 } from "@/lib/fundraise/round-validation";
 import type {
   TModelRound,
@@ -256,6 +257,7 @@ async function assembleRound(
     pack: settings.pack,
     context,
     round: buildRoundDraft(plan, input.shareClassId),
+    extraIssues: issuancePlanIssues(plan),
   });
 
   return { settings, plan, issues };

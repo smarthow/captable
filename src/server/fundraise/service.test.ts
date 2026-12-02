@@ -224,6 +224,22 @@ describe("recordRound", () => {
     expect(auditCreate).not.toHaveBeenCalled();
   });
 
+  it("refuses an investor whose amount buys no whole share", async () => {
+    await expect(
+      recordRound(deps(), {
+        ...round,
+        investors: [
+          { stakeholderId: "a", originalAmount: "1", originalCurrency: "USD" },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "BLOCKING_ISSUES",
+      issues: [expect.objectContaining({ code: "fundraise.zero_shares" })],
+    });
+    expect(db.fundingRound.create).not.toHaveBeenCalled();
+    expect(postIssuance).not.toHaveBeenCalled();
+  });
+
   it("validates the whole round with the jurisdiction pack", async () => {
     await recordRound(deps(), round);
     expect(packValidate).toHaveBeenCalledWith(
