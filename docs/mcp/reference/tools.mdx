@@ -21,6 +21,10 @@ Each tool requires **one OAuth scope** on the token *and* the matching permissio
 | [`get_transaction`](#get_transaction) | `transactions:read` | `transactions:read` | yes | no | yes |
 | [`list_reports`](#list_reports) | `reports:read` | `reports:read` | yes | no | yes |
 | [`get_report`](#get_report) | `reports:read` | `reports:read` | yes | no | yes |
+| [`list_rounds`](#list_rounds) | `fundraise:read` | `fundraise:read` | yes | no | yes |
+| [`model_round`](#model_round) | `fundraise:read` | `fundraise:read` | yes | no | yes |
+| [`simulate_conversion`](#simulate_conversion) | `fundraise:read` | `fundraise:read` | yes | no | yes |
+| [`vesting_schedule`](#vesting_schedule) | `securities:read` | `securities:read` | yes | no | yes |
 
 ## get_company_settings
 
@@ -665,3 +669,257 @@ _No parameters._
 | `isError` `forbidden: …` | The user's role does not grant `reports:read`. |
 | JSON-RPC `-32602` | Arguments do not match the input schema. |
 | `isError` `not_found: …` | The id does not exist **in the connected company**. |
+
+## list_rounds
+
+**List funding rounds.** List the connected company's funding rounds (closed, draft and saved scenarios), newest first, with price per share, pre/post-money valuation, amount raised, shares issued and investor count.
+
+- **Required scope:** `fundraise:read`
+- **Role permission:** `fundraise:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+_No parameters._
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rounds` | array of object | yes |  |
+| `rounds[].id` | string | yes |  |
+| `rounds[].name` | string | yes |  |
+| `rounds[].roundType` | string \| null | yes |  |
+| `rounds[].status` | `"SCENARIO"` \| `"DRAFT"` \| `"CLOSED"` \| `"CANCELLED"` | yes |  |
+| `rounds[].currency` | string | yes |  |
+| `rounds[].shareClassName` | string \| null | yes |  |
+| `rounds[].closingDate` | string \| null | yes |  |
+| `rounds[].pricePerShare` | string \| null | yes |  |
+| `rounds[].preMoneyValuation` | string \| null | yes |  |
+| `rounds[].postMoneyValuation` | string \| null | yes |  |
+| `rounds[].amountRaised` | string | yes |  |
+| `rounds[].sharesIssued` | string | yes |  |
+| `rounds[].investorCount` | integer | yes |  |
+| `rounds[].documentCount` | integer | yes |  |
+
+### Examples
+
+**All rounds and scenarios**
+
+```json
+{
+  "name": "list_rounds",
+  "arguments": {}
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `fundraise:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `fundraise:read`. |
+
+## model_round
+
+**Model a priced round.** Model a priced equity round on the current cap table WITHOUT saving or issuing anything: price per share, option-pool shuffle to a target post-round pool, conversion of outstanding SAFEs/notes, new-investor shares and the pre/post fully-diluted ownership table, plus jurisdiction warnings. Same engine and modeler as the app's Investments page.
+
+- **Required scope:** `fundraise:read`
+- **Role permission:** `fundraise:read`
+- **Side effects:** None (pure simulation).
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `preMoneyValuation` | string | yes | Pre-money valuation in the company's functional currency. |
+| `newMoney` | string | yes | Total new money raised in the round. |
+| `targetPostPoolPct` | string | no | Target unallocated option pool as a fraction of post-round fully diluted ("0.1" = 10 %). The top-up is created pre-money (pool shuffle). "0" keeps the current pool. Default: `"0"`. |
+| `asOf` | string | no | Round date for positions and accrued interest. Defaults to today. |
+| `convertOutstanding` | boolean | no | Convert outstanding SAFEs and convertible notes in the round. Default: `true`. |
+| `investors` | array of object | no | Optional allocation of new money; the remainder is unallocated. Default: `[]`. |
+| `investors[].stakeholderId` | string | no | Existing stakeholder; omit for a new investor. |
+| `investors[].label` | string | yes |  |
+| `investors[].amount` | string | yes |  |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `currency` | string | yes |  |
+| `pricePerShare` | string | yes | Round price per share (decimal). |
+| `preMoneyValuation` | string | yes |  |
+| `newMoney` | string | yes |  |
+| `postMoneyValuation` | string | yes |  |
+| `preRoundFullyDiluted` | string | yes | Integer string. |
+| `postRoundFullyDiluted` | string | yes | Integer string. |
+| `poolTopUpShares` | string | yes |  |
+| `newMoneyShares` | string | yes |  |
+| `conversionShares` | string | yes |  |
+| `unallocatedNewMoney` | string | yes |  |
+| `rows` | array of object | yes |  |
+| `rows[].key` | string | yes |  |
+| `rows[].label` | string | yes |  |
+| `rows[].kind` | `"existing"` \| `"pool"` \| `"converted"` \| `"new-investor"` | yes |  |
+| `rows[].preShares` | string | yes |  |
+| `rows[].postShares` | string | yes |  |
+| `rows[].prePct` | string | yes | Pre-round FD ownership fraction. |
+| `rows[].postPct` | string | yes | Post-round FD ownership fraction. |
+| `assumptions` | array of string | yes |  |
+| `warnings` | array of object | yes |  |
+| `warnings[].code` | string | yes |  |
+| `warnings[].severity` | `"error"` \| `"warning"` \| `"info"` | yes |  |
+| `warnings[].message` | string | yes |  |
+| `warnings[].field` | string | no |  |
+| `warnings[].reference` | string | no |  |
+| `warnings[].jurisdictionCode` | string | no |  |
+
+### Examples
+
+**$8M pre, $2M new money, 10 % post pool**
+
+```json
+{
+  "name": "model_round",
+  "arguments": {
+    "preMoneyValuation": "8000000",
+    "newMoney": "2000000",
+    "targetPostPoolPct": "0.1"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `fundraise:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `fundraise:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## simulate_conversion
+
+**Simulate SAFE / note conversion.** Simulate how the connected company's outstanding SAFEs and convertible notes would convert in a priced round, WITHOUT saving anything: per instrument the conversion amount (principal + accrued interest), conversion price, which term won (cap, discount or round price), shares received and post-money ownership. Same engine and inputs as model_round.
+
+- **Required scope:** `fundraise:read`
+- **Role permission:** `fundraise:read`
+- **Side effects:** None (pure simulation).
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `preMoneyValuation` | string | yes | Pre-money valuation in the company's functional currency. |
+| `newMoney` | string | yes | Total new money raised in the round. |
+| `targetPostPoolPct` | string | no | Target unallocated option pool as a fraction of post-round fully diluted ("0.1" = 10 %). The top-up is created pre-money (pool shuffle). "0" keeps the current pool. Default: `"0"`. |
+| `asOf` | string | no | Round date for positions and accrued interest. Defaults to today. |
+| `investors` | array of object | no | Optional allocation of new money; the remainder is unallocated. Default: `[]`. |
+| `investors[].stakeholderId` | string | no | Existing stakeholder; omit for a new investor. |
+| `investors[].label` | string | yes |  |
+| `investors[].amount` | string | yes |  |
+| `instrumentId` | string | no | Only this SAFE / convertible note (id); default all. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `currency` | string | yes |  |
+| `roundPricePerShare` | string | yes |  |
+| `conversions` | array of object | yes |  |
+| `conversions[].instrumentId` | string | yes |  |
+| `conversions[].holderId` | string | yes |  |
+| `conversions[].holderName` | string | yes |  |
+| `conversions[].method` | string | yes | POST_MONEY_SAFE, PRE_MONEY_SAFE, MFN_SAFE or CONVERTIBLE_NOTE. |
+| `conversions[].principal` | string | yes |  |
+| `conversions[].conversionAmount` | string | yes | Principal + accrued interest. |
+| `conversions[].conversionPrice` | string | yes |  |
+| `conversions[].priceBasis` | `"CAP"` \| `"DISCOUNT"` \| `"ROUND_PRICE"` | yes |  |
+| `conversions[].shares` | string | yes | Integer string, rounded down. |
+| `conversions[].postMoneyOwnership` | string \| null | yes | Post-money fully-diluted fraction. |
+| `conversions[].assumptions` | array of string | yes |  |
+| `assumptions` | array of string | yes |  |
+
+### Examples
+
+**Convert everything in a $10M pre round**
+
+```json
+{
+  "name": "simulate_conversion",
+  "arguments": {
+    "preMoneyValuation": "10000000",
+    "newMoney": "3000000"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `fundraise:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `fundraise:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## vesting_schedule
+
+**Vesting schedule.** Compute a vesting schedule with the cap table engine, WITHOUT saving anything: every vesting event (date, units, cumulative) plus vested/unvested units as of a date. Months-based (e.g. 48 months with a 12-month cliff, monthly thereafter), day-of-month aware.
+
+- **Required scope:** `securities:read`
+- **Role permission:** `securities:read`
+- **Side effects:** None (pure calculation).
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `quantity` | string | yes | Units granted (integer string). |
+| `startDate` | string | yes | Vesting commencement date. |
+| `vestingMonths` | integer | yes | Total months; 0 = immediate. |
+| `cliffMonths` | integer | no | Default: `0`. |
+| `frequencyMonths` | integer | no | Months between events after the cliff (1 = monthly). Default: `1`. |
+| `asOf` | string | no | Report vested/unvested as of this date (default today). |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `vestedAsOf` | string | yes |  |
+| `unvestedAsOf` | string | yes |  |
+| `asOf` | string | yes |  |
+| `events` | array of object | yes |  |
+| `events[].date` | string | yes | YYYY-MM-DD |
+| `events[].quantity` | string | yes |  |
+| `events[].cumulative` | string | yes |  |
+
+### Examples
+
+**4-year grant with a 1-year cliff**
+
+```json
+{
+  "name": "vesting_schedule",
+  "arguments": {
+    "quantity": "48000",
+    "startDate": "2026-01-01",
+    "vestingMonths": 48,
+    "cliffMonths": 12
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `securities:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `securities:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |

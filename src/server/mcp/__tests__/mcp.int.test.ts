@@ -48,6 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
   let stakeholderB: string;
   let txA: string;
   let txB: string;
+  let safeA: string;
   const members: Record<RoleName, string> = {} as Record<RoleName, string>;
   const deps = () => ({
     db,
@@ -55,6 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     rateLimiter: new RateLimiter(10_000, 60_000),
   });
 
+  let tokenSeq = 1;
   async function tokenFor(
     userId: string,
     companyId: string,
@@ -85,15 +87,24 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     const code = new URL(redirectUrl).searchParams.get("code") as string;
     const res = await handleToken(
       { db, config: testConfig },
-      formRequest("/api/oauth/token", {
-        grant_type: "authorization_code",
-        code,
-        code_verifier: verifier,
-        redirect_uri: REDIRECT,
-        client_id: clientId,
-      }),
+      formRequest(
+        "/api/oauth/token",
+        {
+          grant_type: "authorization_code",
+          code,
+          code_verifier: verifier,
+          redirect_uri: REDIRECT,
+          client_id: clientId,
+        },
+        // The suite mints >120 tokens/min; a distinct client address per
+        // request keeps the (correct) per-IP token-endpoint limit out of it.
+        { "x-forwarded-for": `10.9.${tokenSeq >> 8}.${tokenSeq++ & 255}` },
+      ),
     );
-    return ((await res.json()) as { access_token: string }).access_token;
+    const json = (await res.json()) as { access_token?: string };
+    if (!json.access_token)
+      throw new Error(`token exchange failed: ${JSON.stringify(json)}`);
+    return json.access_token;
   }
 
   async function rpc(
@@ -184,6 +195,7 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     const adminB = (await createMember(db, companyB)).user.id;
     txA = await seedIssuance(companyA, members.admin, stakeholderA, 4_000_000n);
     txB = await seedIssuance(companyB, adminB, stakeholderB, 1_000_000n);
+    safeA = await seedSafe(companyA, members.admin);
   });
 
   /** Posts a real issuance through the shared ledger writer (W7). */
@@ -232,6 +244,48 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       }),
     );
     return transactionId;
+  }
+
+  /** Post-money SAFE ($500k, $5M cap) posted through issueConvertible. */
+  async function seedSafe(companyId: string, actorUserId: string) {
+    const { issueConvertible } = await import(
+      "@/server/transactions/ledger-writer"
+    );
+    const investor = await db.stakeholder.create({
+      data: {
+        companyId,
+        name: "Seed Angel",
+        email: `angel.${Math.random().toString(36).slice(2)}@example.test`,
+      },
+    });
+    const safe = await db.safe.create({
+      data: {
+        companyId,
+        stakeholderId: investor.id,
+        publicId: `SAFE-${Math.random().toString(36).slice(2, 6)}`,
+        type: "POST_MONEY",
+        status: "ACTIVE",
+        capital: "500000",
+        currency: "USD",
+        valuationCap: "5000000",
+        issueDate: new Date("2025-03-01"),
+        boardApprovalDate: new Date("2025-03-01"),
+      },
+    });
+    await db.$transaction((tx) =>
+      issueConvertible(tx, {
+        companyId,
+        actorUserId,
+        via: "test",
+        kind: "SAFE",
+        instrumentId: safe.id,
+        stakeholderId: investor.id,
+        currency: "USD",
+        effectiveDate: new Date("2025-03-01"),
+        principal: "500000",
+      }),
+    );
+    return safe.id;
   }
 
   afterAll(async () => db.$disconnect());
@@ -369,6 +423,17 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
         list_securities: { type: "share" },
         get_transaction: { transactionId: txA },
         get_report: { reportId: "stakeholders", format: "csv" },
+        model_round: { preMoneyValuation: "8000000", newMoney: "2000000" },
+        simulate_conversion: {
+          preMoneyValuation: "8000000",
+          newMoney: "2000000",
+        },
+        vesting_schedule: {
+          quantity: "48000",
+          startDate: "2026-01-01",
+          vestingMonths: 48,
+          cliffMonths: 12,
+        },
       };
       const args = argsByTool[tool.name] ?? {};
       const { status, body } = await callTool(token, tool.name, args);
@@ -453,8 +518,11 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
         if (!nextCursor) break;
         cursor = nextCursor;
       }
-      expect(seen).toHaveLength(3);
-      expect(new Set(seen).size).toBe(3);
+      const total = await db.stakeholder.count({
+        where: { companyId: companyA },
+      });
+      expect(seen).toHaveLength(total);
+      expect(new Set(seen).size).toBe(total);
     });
 
     it("rejects a malformed cursor", async () => {
@@ -653,6 +721,92 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
 
       const unknown = await callTool(token, "get_report", { reportId: "nope" });
       expect(unknown.body.result.content[0].text).toMatch(/^not_found:/);
+    });
+  });
+
+  describe("phase 2b simulation tools (no persistence)", () => {
+    it("model_round converts the outstanding SAFE and persists nothing", async () => {
+      const token = await tokenFor(members.admin, companyA, ["fundraise:read"]);
+      const before = await db.fundingRound.count({
+        where: { companyId: companyA },
+      });
+      const { body } = await callTool(token, "model_round", {
+        preMoneyValuation: "8000000",
+        newMoney: "2000000",
+        targetPostPoolPct: "0.1",
+      });
+      expect(body.result.isError ?? false).toBe(false);
+      const view = body.result.structuredContent;
+      expect(Number(view.pricePerShare)).toBeGreaterThan(0);
+      expect(
+        view.rows.some((r: { kind: string }) => r.kind === "converted"),
+      ).toBe(true);
+      expect(view.rows.some((r: { kind: string }) => r.kind === "pool")).toBe(
+        true,
+      );
+      expect(
+        await db.fundingRound.count({ where: { companyId: companyA } }),
+      ).toBe(before);
+    });
+
+    it("simulate_conversion reports the winning term per instrument", async () => {
+      const token = await tokenFor(members.admin, companyA, ["fundraise:read"]);
+      const { body } = await callTool(token, "simulate_conversion", {
+        preMoneyValuation: "20000000",
+        newMoney: "5000000",
+      });
+      expect(body.result.isError ?? false).toBe(false);
+      const sim = body.result.structuredContent;
+      expect(sim.conversions).toHaveLength(1);
+      const [c] = sim.conversions;
+      expect(c.instrumentId).toBe(safeA);
+      expect(c.holderName).toBe("Seed Angel");
+      expect(c.priceBasis).toBe("CAP"); // $5M cap well below the $20M round
+      expect(BigInt(c.shares)).toBeGreaterThan(0n);
+
+      const missing = await callTool(token, "simulate_conversion", {
+        preMoneyValuation: "20000000",
+        newMoney: "5000000",
+        instrumentId: "nope",
+      });
+      expect(missing.body.result.content[0].text).toMatch(/^not_found:/);
+    });
+
+    it("vesting_schedule: 48 months, 12-month cliff", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:read",
+      ]);
+      const { body } = await callTool(token, "vesting_schedule", {
+        quantity: "48000",
+        startDate: "2026-01-01",
+        vestingMonths: 48,
+        cliffMonths: 12,
+        asOf: "2027-01-01",
+      });
+      const v = body.result.structuredContent;
+      expect(v.vestedAsOf).toBe("12000");
+      expect(v.unvestedAsOf).toBe("36000");
+      expect(v.events).toHaveLength(37);
+      expect(v.events.at(-1).cumulative).toBe("48000");
+    });
+
+    it("list_rounds and input validation", async () => {
+      const token = await tokenFor(members.admin, companyA, ["fundraise:read"]);
+      const rounds = await callTool(token, "list_rounds", {});
+      expect(Array.isArray(rounds.body.result.structuredContent.rounds)).toBe(
+        true,
+      );
+      const bad = await callTool(token, "model_round", {
+        preMoneyValuation: "8000000",
+        newMoney: "2000000",
+        targetPostPoolPct: "0.1",
+        investors: [
+          { stakeholderId: stakeholderA, label: "A", amount: "1" },
+          { stakeholderId: stakeholderA, label: "A again", amount: "1" },
+        ],
+      });
+      expect(bad.body.result.isError).toBe(true);
+      expect(bad.body.result.content[0].text).toMatch(/^invalid_argument:/);
     });
   });
 });
