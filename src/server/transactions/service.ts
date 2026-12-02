@@ -286,12 +286,13 @@ async function lockCompanyLedger(
 /**
  * Called before each entry is inserted, with the certificate allocated for
  * it (if any). May create the source record (e.g. a Share for an issuance)
- * and return its id to link on the entry.
+ * and return its id to link on the entry, or return the certificate number
+ * of an existing record to record on the entry instead.
  */
 export type BeforeInsertHook = (
   draft: LedgerEntryDraft,
   certificateNumber: string | null,
-) => Promise<{ shareId?: string } | undefined>;
+) => Promise<{ shareId?: string; certificateNumber?: string } | undefined>;
 
 async function persistDrafts(
   tx: PrismaTransactionalClient,
@@ -341,7 +342,7 @@ async function persistDrafts(
           ? idsByKey.get(draft.parentKey) ?? null
           : null,
         documentId: draft.documentId,
-        certificateNumber,
+        certificateNumber: linked?.certificateNumber ?? certificateNumber,
         cancelledCertificateNumber: draft.cancelledCertificateNumber,
         createdById: actor.memberId,
         notes: draft.notes,

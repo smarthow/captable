@@ -61,6 +61,33 @@ convertConvertible(tx, ConvertibleRef & {
 
 `Decimal`/`DecimalLike` come from `@/lib/captable/decimal`.
 
+## Security records ↔ issuance — `@/server/transactions/issuance-sync`
+
+For the existing Share / Option / SAFE / convertible-note create, update and
+delete flows (tRPC and REST). Each record has exactly one ISSUANCE entry.
+
+```ts
+type SecuritySource = { shareId } | { optionId } | { safeId } | { convertibleNoteId };
+
+// Record → spec mappers (status: DRAFT → DRAFT, PENDING → PENDING_APPROVAL, else POSTED)
+shareIssuance(share) / optionIssuance(option) / safeIssuance(safe) / convertibleNoteIssuance(note): IssuanceSpec
+
+syncSecurityIssuance(tx, actor: WriterActor, source, spec)
+  : Promise<{ transactionId: string; status: "DRAFT" | "PENDING_APPROVAL" | "POSTED" }>
+//  - non-posted: creates/updates a mirror row (outside the projection)
+//  - becoming POSTED: replaces the mirror with an entry posted via
+//    appendLedgerEntries (lock, engine replay, pack, authorized shares, Audit);
+//    Share.certificateId is kept as the entry's certificate number
+//  - already POSTED: no-op if nothing material changed, else LedgerImmutableError
+
+removeSecurityLedger(tx, companyId, source): Promise<void>
+//  deletes non-posted rows; LedgerImmutableError if anything is posted
+
+ledgerErrorResponse(error): { status: 403 | 409 | 422; code; message; issues? } | null
+//  LedgerImmutableError → 409, LedgerWriteError → 422, ForbiddenError → 403;
+//  null = not a ledger/permission error (rethrow). Use `message` for tRPC.
+```
+
 ## Lower level — `@/server/transactions/service`
 
 - `appendLedgerEntries(tx, actor: ActorContext, drafts: LedgerEntryDraft[], { message?, beforeInsert? })`
