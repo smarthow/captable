@@ -17,7 +17,7 @@ import {
 import { handleRegister, handleToken } from "@/server/oauth/handlers";
 import { RateLimiter } from "@/server/oauth/rate-limit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { handleMcpRequest } from "../http";
+import type { handleMcpRequest as HandleMcpRequest } from "../http";
 import { TOOLS } from "../tools";
 
 const REDIRECT = "https://client.example/callback";
@@ -33,6 +33,7 @@ type RoleName = keyof typeof ROLES;
 
 describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
   let db: TPrisma;
+  let handleMcpRequest: typeof HandleMcpRequest;
   let clientId: string;
   let companyA: string;
   let companyB: string;
@@ -116,7 +117,10 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     rpc(token, "tools/call", { name, arguments: args });
 
   beforeAll(async () => {
-    db = createTestDb();
+    db = await createTestDb();
+    // Loaded lazily: the handler pulls in the MCP SDK, Prisma and the app's
+    // authorize() chain, none of which should load when this suite is skipped.
+    ({ handleMcpRequest } = await import("../http"));
     const reg = await handleRegister(
       { db, config: testConfig },
       jsonRequest("/api/oauth/register", {
