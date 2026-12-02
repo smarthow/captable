@@ -121,6 +121,9 @@ export const ptBR: Record<MessageKey, string> = {
     "{name}: custo de aquisição desconhecido em pelo menos uma posição (por exemplo, recebida por transferência ou conversão); informe-o antes de declarar.",
   "br.anjo_requires_me_epp":
     "O contrato de investimento-anjo é exclusivo de microempresas e empresas de pequeno porte (ME/EPP).",
+  "param.field.contractMonths": "Prazo do contrato",
+  "param.field.remunerationMonths": "Prazo de remuneração",
+  "param.field.redemptionLockMonths": "Carência para resgate",
   "br.anjo_invalid_months":
     "{field} deve ser um número inteiro de meses ({value}).",
   "br.anjo_contract_term":
