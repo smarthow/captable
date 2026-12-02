@@ -13,8 +13,11 @@ import type { LedgerEntry } from "./types";
  */
 export function ledgerEntryFromPrisma(
   row: SecurityTransaction,
-  fx: { amountInFunctionalCurrency?: DecimalLike | null } = {},
+  // `number` lets `rows.map(ledgerEntryFromPrisma)` keep compiling: Array.map
+  // passes the index here, which is ignored.
+  fxOrIndex: { amountInFunctionalCurrency?: DecimalLike | null } | number = {},
 ): LedgerEntry {
+  const fx = typeof fxOrIndex === "number" ? {} : fxOrIndex;
   return {
     id: row.id,
     sequence: row.sequence,

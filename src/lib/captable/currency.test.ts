@@ -209,6 +209,27 @@ describe("ledgerEntryFromPrisma", () => {
   });
 });
 
+describe("ledgerEntryFromPrisma used directly as an Array.map callback", () => {
+  test("the index argument is ignored", () => {
+    const rows = [
+      {
+        id: "tx_1",
+        sequence: 1n,
+        type: "ISSUANCE",
+        kind: "SHARE",
+        status: "POSTED",
+        effectiveDate: date("2025-01-01"),
+        quantity: 10n,
+        amount: new Prisma.Decimal("50"),
+        currency: "BRL",
+      },
+    ] as unknown as SecurityTransaction[];
+    const [e] = rows.map(ledgerEntryFromPrisma);
+    expect(e?.id).toBe("tx_1");
+    expect(e?.amountInFunctionalCurrency).toBeNull();
+  });
+});
+
 describe("ledgerEntriesFromPrisma (stored FX from the linked Investment)", () => {
   const row = (
     currency: string,
