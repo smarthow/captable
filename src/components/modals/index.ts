@@ -8,6 +8,7 @@ import { ExistingSafeModal } from "./existing-safe-modal";
 import { IssueShareModal } from "./issue-share-modal";
 import { IssueStockOptionModal } from "./issue-stock-option-modal";
 import { NewSafeModal } from "./new-safe-modal";
+import { RecordRoundModal } from "./record-round-modal";
 import { RoleCreateUpdateModal } from "./role-create-update-modal";
 import { ShareClassModal } from "./share-class/share-class-modal";
 import { ShareDataRoomModal } from "./share-dataroom-modal";
@@ -43,5 +44,8 @@ export const { pushModal, popModal, ModalProvider } = createPushModal({
     NewSafeModal,
     ExistingSafeModal,
     InvestorModal,
+
+    // Fundraise modals
+    RecordRoundModal,
   },
 });

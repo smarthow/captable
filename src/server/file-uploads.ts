@@ -41,6 +41,7 @@ export type TypeKeyPrefixes =
   | "profile-avatars"
   | "generic-documents"
   | "shares-docs"
+  | "funding-rounds"
   | `data-room/${string}`;
 
 export interface getPresignedUrlOptions {

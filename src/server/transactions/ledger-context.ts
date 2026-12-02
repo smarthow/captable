@@ -24,6 +24,11 @@ import type {
   ValidationIssue,
 } from "@/lib/transactions/types";
 import type { TPrismaOrTransaction } from "@/server/db";
+import {
+  type PackFacts,
+  loadPackFacts,
+  packFactsAsOf,
+} from "@/server/jurisdictions/pack-facts";
 
 /** Replays far enough in the future to include every posted entry. */
 export const END_OF_TIME = new Date("9999-12-31T23:59:59.999Z");
@@ -50,13 +55,15 @@ export interface LedgerContext {
     entityType: string;
     functionalCurrency: string;
   };
+  /** Optional pack facts (valuations, charter, grants, offerings, convertibles). */
+  facts?: PackFacts;
 }
 
 export async function loadLedgerContext(
   tx: TPrismaOrTransaction,
   companyId: string,
 ): Promise<LedgerContext> {
-  const [rows, plans, classes, settings] = await Promise.all([
+  const [rows, plans, classes, settings, facts] = await Promise.all([
     tx.securityTransaction.findMany({
       where: { companyId, status: "POSTED" },
       orderBy: [{ effectiveDate: "asc" }, { sequence: "asc" }],
@@ -90,6 +97,7 @@ export async function loadLedgerContext(
         functionalCurrency: true,
       },
     }),
+    loadPackFacts(tx, companyId),
   ]);
 
   const resolved = {
@@ -117,6 +125,7 @@ export async function loadLedgerContext(
     })),
     pack: getPack(resolved.jurisdictionCode),
     settings: resolved,
+    facts,
   };
 }
 
@@ -198,6 +207,7 @@ export function packContext(
       0n,
     ),
     latestValuation: null,
+    ...(ctx.facts ? packFactsAsOf(ctx.facts, ctx.ledger, snapshot.asOf) : {}),
   };
 }
 
