@@ -206,6 +206,7 @@ export const buildCapTableViewModel = (
 
   const snapshot = engine.positionsAsOf(inputs.ledger, asOfDate, {
     equityPlans: inputs.equityPlans,
+    functionalCurrency: currency,
   });
 
   // Convertibles outstanding as of the date, with their terms.

@@ -57,6 +57,10 @@ export const AuditSchema = z.object({
     "transaction.created",
     "transaction.reversed",
 
+    "fundingRound.recorded",
+    "fundingRound.scenario-saved",
+    "fundingRound.scenario-deleted",
+
     "documentShare.created",
 
     "password.updated",
@@ -118,6 +122,8 @@ export const AuditSchema = z.object({
         "convertibleNote",
         "transaction",
         "report",
+        "fundingRound",
+        "investment",
       ]),
       id: z.string().optional().nullable(),
     }),

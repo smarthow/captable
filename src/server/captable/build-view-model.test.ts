@@ -221,7 +221,10 @@ describe("buildCapTableViewModel", () => {
     expect(engine.positionsAsOf).toHaveBeenCalledWith(
       [],
       new Date("2026-11-30T23:59:59.999Z"),
-      { equityPlans: inputs().equityPlans },
+      {
+        equityPlans: inputs().equityPlans,
+        functionalCurrency: inputs().settings.functionalCurrency,
+      },
     );
   });
 

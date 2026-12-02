@@ -1,7 +1,7 @@
 import type { ConversionMethod, InstrumentTemplate } from "@/lib/captable";
 import type { CapTableViewMode } from "@/lib/captable-view/types";
 import { toDecimal, toDecimalOrNull } from "@/lib/captable/decimal";
-import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
+import { ledgerEntriesFromPrisma } from "@/lib/captable/from-prisma";
 import { instrumentTemplatesSchema } from "@/lib/company-settings";
 import { getPack } from "@/lib/jurisdictions";
 import type { TPrismaOrTransaction } from "@/server/db";
@@ -66,6 +66,8 @@ export const loadCapTableInputs = async ({
     db.securityTransaction.findMany({
       where: { companyId, status: "POSTED", effectiveDate: { lte: cutoff } },
       orderBy: [{ effectiveDate: "asc" }, { sequence: "asc" }],
+      // Stored FX for foreign-currency cash (see ledgerEntriesFromPrisma).
+      include: { investment: { select: { amount: true, currency: true } } },
     }),
     db.equityPlan.findMany({
       where: { companyId, boardApprovalDate: { lte: cutoff } },
@@ -188,17 +190,19 @@ export const loadCapTableInputs = async ({
     })),
   ];
 
+  const functionalCurrency =
+    settings?.functionalCurrency ?? pack.defaults.functionalCurrency;
+
   return {
     companyId,
     asOf,
     mode,
     settings: {
       jurisdictionCode: settings?.jurisdictionCode ?? pack.code,
-      functionalCurrency:
-        settings?.functionalCurrency ?? pack.defaults.functionalCurrency,
+      functionalCurrency,
       locale: settings?.locale ?? pack.defaults.locale,
     },
-    ledger: ledger.map(ledgerEntryFromPrisma),
+    ledger: ledgerEntriesFromPrisma(ledger, functionalCurrency),
     equityPlans: equityPlans.map((plan) => ({
       id: plan.id,
       shareClassId: plan.shareClassId,
