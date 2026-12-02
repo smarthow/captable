@@ -1,10 +1,10 @@
+import { Decimal } from "@/lib/captable/decimal";
 import type {
   AnyReportDefinition,
   DecimalLike,
   ReportDefinition,
 } from "@/lib/reports/types";
 import { z } from "zod";
-import { Decimal } from "../shared/decimal";
 import { section83bReport } from "./compliance";
 import { estimateDelawareFranchiseTax } from "./franchise-tax";
 

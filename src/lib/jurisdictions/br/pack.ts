@@ -45,7 +45,7 @@ function capitalIssues(ctx: PackCompanyContext): RuleIssue[] {
       classType: c.kind,
       // Voting rights are not part of the context; the 50% non-voting
       // preferred limit is enforced where share classes are edited.
-      votingRights: true,
+      voting: "FULL" as const,
       subscribed: c.issued,
       nominalValue: c.parValue,
     })),
@@ -60,14 +60,14 @@ function amendmentIssue(ctx: PackCompanyContext): RuleIssue {
         severity: "warning",
         reference: "Lei 6.404/76 arts. 166 e 168",
         message:
-          "Capital increase: requires a shareholders' meeting, or a board resolution within the authorized capital, registered at the Junta Comercial.",
+          "Capital increase: requires a shareholders' meeting, or a board resolution within the authorized capital, filed at the Junta Comercial.",
       }
     : {
         code: "br.contract_amendment_required",
         severity: "warning",
         reference: "Código Civil arts. 997, 999 e 1.081; Lei 8.934/94 art. 36",
         message:
-          "Issuing quotas changes the capital social: sign an alteração contratual and register it at the Junta Comercial within 30 days.",
+          "Issuing quotas changes the capital social: sign an alteração contratual and file it at the Junta Comercial within 30 days.",
       };
 }
 
