@@ -55,6 +55,7 @@ _No parameters._
 | `shareClasses[].name` | string | yes |  |
 | `shareClasses[].classType` | `"COMMON"` \| `"PREFERRED"` | yes |  |
 | `shareClasses[].authorizedShares` | string | yes | Integer string. |
+| `shareClasses[].currency` | string | yes | ISO 4217 currency of parValue and pricePerShare. |
 | `shareClasses[].parValue` | string | yes | Decimal string. |
 | `shareClasses[].pricePerShare` | string | yes | Decimal string. |
 | `shareClasses[].votesPerShare` | integer | yes |  |
@@ -223,7 +224,7 @@ _No parameters._
 | `items[].issueDate` | string (ISO 8601 date-time) | yes |  |
 | `items[].quantity` | string \| null | yes | Number of shares/options as an integer string; null for SAFEs and notes. |
 | `items[].amount` | string \| null | yes | Invested capital for SAFEs and notes, as a decimal string. |
-| `items[].currency` | string \| null | yes | ISO 4217 currency of `amount` (null until per-company currency is configured). |
+| `items[].currency` | string | yes | ISO 4217 currency of `amount` and `pricePerShare`, as stored on the record. Never add amounts across currencies. |
 | `items[].pricePerShare` | string \| null | yes | Price per share (shares) or exercise price (options), decimal string. |
 | `items[].instrument` | string \| null | yes | Share class name (shares), equity plan name (options), or SAFE/note type. |
 | `nextCursor` | string \| null | yes | Pass as `cursor` to fetch the next page; null when there are no more items. |
