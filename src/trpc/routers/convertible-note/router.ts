@@ -1,5 +1,6 @@
 import { createTRPCRouter } from "@/trpc/api/trpc";
 import {
+  convertConvertibleNoteProcedure,
   createConvertibleNoteProcedure,
   deleteConvertibleNoteProcedure,
   getConvertibleNoteProcedure,
@@ -17,4 +18,5 @@ export const convertibleNoteRouter = createTRPCRouter({
   update: updateConvertibleNoteProcedure,
   delete: deleteConvertibleNoteProcedure,
   transition: transitionConvertibleNoteProcedure,
+  convert: convertConvertibleNoteProcedure,
 });

@@ -149,6 +149,32 @@ const seedScenario = async (
     },
   });
 
+  // Admins of other scenarios who also belong to this company. Oldest
+  // lastAccessed, so login still picks their own company.
+  for (const extra of scenario.extraMembers ?? []) {
+    const other = scenarios.find((s) => s.key === extra.scenario);
+    if (!other) throw new Error(`${scenario.key}: unknown ${extra.scenario}`);
+    const otherUser = await db.user.findUnique({
+      where: { email: other.admin.email },
+      select: { id: true },
+    });
+    if (!otherUser) {
+      throw new Error(`${scenario.key}: ${extra.scenario} admin not seeded`);
+    }
+    await db.member.create({
+      data: {
+        userId: otherUser.id,
+        companyId: company.id,
+        title: extra.title,
+        status: "ACTIVE",
+        isOnboarded: true,
+        role: "ADMIN",
+        workEmail: other.admin.email,
+        lastAccessed: new Date("2000-01-01T00:00:00.000Z"),
+      },
+    });
+  }
+
   /** Common fields of every POSTED ledger row written by the seed. */
   const ledger = (
     data: Omit<

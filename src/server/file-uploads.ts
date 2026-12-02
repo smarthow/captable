@@ -42,6 +42,7 @@ export type TypeKeyPrefixes =
   | "generic-documents"
   | "shares-docs"
   | "funding-rounds"
+  | "convertible-notes"
   | `data-room/${string}`;
 
 export interface getPresignedUrlOptions {

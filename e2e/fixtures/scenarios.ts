@@ -148,6 +148,12 @@ export type Scenario = {
    */
   parent?: { scenario: Scenario["key"]; ownershipPct: string };
   admin: ScenarioUser;
+  /**
+   * Admins of other scenarios who are also members of this company (e.g. a
+   * group admin). Their extra membership is seeded as least recently used,
+   * so they still land on their own company after login.
+   */
+  extraMembers?: { scenario: Scenario["key"]; title: string }[];
   shareClasses: ScenarioShareClass[];
   stakeholders: ScenarioStakeholder[];
   shares: ScenarioShareIssuance[];
@@ -581,6 +587,9 @@ const groupSubsidiary: Scenario = {
     country: "BR",
   },
   parent: { scenario: "group-parent", ownershipPct: "1" },
+  // The parent's admin also administers the subsidiary (group admin); the
+  // subsidiary's own admin is not a member of the parent.
+  extraMembers: [{ scenario: "group-parent", title: "Group admin" }],
   admin: {
     name: "Lia Imaginaria",
     email: "admin@group-subsidiary.example",
