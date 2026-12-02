@@ -1,5 +1,5 @@
+import { updateStakeholder } from "@/server/stakeholders/service";
 import { z } from "@hono/zod-openapi";
-import { ApiError } from "../../error";
 import {
   StakeholderSchema,
   type TStakeholderSchema,
@@ -7,6 +7,7 @@ import {
   UpdateStakeholderSchema,
 } from "../../schema/stakeholder";
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
+import { stakeholderDeps, toApiError } from "./service-deps";
 
 const ParamsSchema = z.object({
   id: z.string().openapi({
@@ -65,7 +66,7 @@ export const update = withAuthApiV1
   })
   .handler(async (c) => {
     const { id } = c.req.valid("param");
-    const { db, audit, client } = c.get("services");
+    const { db, client } = c.get("services");
     const { membership } = c.get("session");
     const { requestIp, userAgent } = client as {
       requestIp: string;
@@ -74,50 +75,11 @@ export const update = withAuthApiV1
 
     const body = await c.req.json<TUpdateStakeholderSchema>();
 
-    const updatedStakeHolder = await db.$transaction(async (tx) => {
-      const stakeholder = await tx.stakeholder.findUnique({
-        where: {
-          id,
-          companyId: membership.companyId,
-        },
-        select: {
-          id: true,
-          companyId: true,
-          name: true,
-        },
-      });
-
-      if (!stakeholder) {
-        throw new ApiError({
-          code: "NOT_FOUND",
-          message: "No stakeholder with the provided Id",
-        });
-      }
-
-      const updatedStakeHolder = await tx.stakeholder.update({
-        where: {
-          id: stakeholder.id,
-        },
-        data: body,
-      });
-
-      await audit.create(
-        {
-          action: "stakeholder.updated",
-          companyId: membership.companyId,
-          actor: { type: "user", id: membership.userId },
-          context: {
-            requestIp,
-            userAgent,
-          },
-          target: [{ type: "stakeholder", id: stakeholder.id }],
-          summary: `${membership.user.name} updated the stakeholder details in the company : ${updatedStakeHolder.name}`,
-        },
-        tx,
-      );
-
-      return updatedStakeHolder;
-    });
+    const updatedStakeHolder = await updateStakeholder(
+      stakeholderDeps({ db, membership, requestIp, userAgent }),
+      id,
+      body,
+    ).catch(toApiError);
 
     const data: TStakeholderSchema = {
       ...updatedStakeHolder,

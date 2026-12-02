@@ -1,4 +1,4 @@
-import { Audit } from "@/server/audit";
+import { updateStakeholder } from "@/server/stakeholders/service";
 import { withAccessControl } from "@/trpc/api/trpc";
 import { ZodUpdateStakeholderMutationSchema } from "./../schema";
 
@@ -20,36 +20,20 @@ export const updateStakeholderProcedure = withAccessControl
         const { id: stakeholderId, ...rest } = input;
         const user = session.user;
 
-        await db.$transaction(async (tx) => {
-          const updated = await tx.stakeholder.update({
-            where: {
-              id: stakeholderId,
-              companyId,
+        await updateStakeholder(
+          {
+            db,
+            actor: { type: "user", userId: user.id },
+            companyId,
+            request: {
+              requestIp,
+              userAgent,
+              actorName: user.name ?? user.email ?? "A user",
             },
-            data: {
-              ...rest,
-            },
-            select: {
-              id: true,
-              name: true,
-            },
-          });
-
-          await Audit.create(
-            {
-              action: "stakeholder.updated",
-              companyId: user.companyId,
-              actor: { type: "user", id: user.id },
-              context: {
-                requestIp,
-                userAgent,
-              },
-              target: [{ type: "stakeholder", id: updated.id }],
-              summary: `${user.name} updated detailes of stakeholder : ${updated.name}`,
-            },
-            tx,
-          );
-        });
+          },
+          stakeholderId ?? "",
+          rest,
+        );
 
         return {
           success: true,
