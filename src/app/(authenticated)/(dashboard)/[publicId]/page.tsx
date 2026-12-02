@@ -5,7 +5,12 @@ import GroupStructureCard from "@/components/dashboard/overview/group-structure-
 import SummaryTable from "@/components/dashboard/overview/summary-table";
 import OverviewCard from "@/components/dashboard/overview/top-card";
 import { UnAuthorizedState } from "@/components/ui/un-authorized-state";
-import { formatMoney, formatShares, toDonutData } from "@/lib/overview/format";
+import {
+  formatMoney,
+  formatRaisedBreakdown,
+  formatShares,
+  toDonutData,
+} from "@/lib/overview/format";
 import { authorize } from "@/lib/rbac/authorize";
 import { withServerComponentSession } from "@/server/auth";
 import { db } from "@/server/db";
