@@ -98,6 +98,7 @@ export const createReportDataSource = (
           initialSharesAuthorized: true,
           parValue: true,
           currency: true,
+          boardApprovalDate: true,
         },
       }),
       snapshotAsOf(asOf),
@@ -113,7 +114,12 @@ export const createReportDataSource = (
       })),
     );
     const issued = new Map(states.map((st) => [st.id, st.issued]));
-    return classes.map((sc) => ({
+    // A class exists at `asOf` once board-approved, or earlier if shares were
+    // already issued in it (backdated imports).
+    const existing = classes.filter(
+      (sc) => sc.boardApprovalDate <= asOf || (issued.get(sc.id) ?? 0n) > 0n,
+    );
+    return existing.map((sc) => ({
       id: sc.id,
       name: sc.name,
       prefix: sc.certificatePrefix ?? sc.prefix,
