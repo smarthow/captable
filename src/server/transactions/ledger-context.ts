@@ -11,7 +11,7 @@ import {
   toDecimal,
   toDecimalOrNull,
 } from "@/lib/captable";
-import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
+import { ledgerEntriesFromPrisma } from "@/lib/captable/from-prisma";
 import {
   type JurisdictionPack,
   type PackCompanyContext,
@@ -60,6 +60,8 @@ export async function loadLedgerContext(
     tx.securityTransaction.findMany({
       where: { companyId, status: "POSTED" },
       orderBy: [{ effectiveDate: "asc" }, { sequence: "asc" }],
+      // Stored FX for foreign-currency cash (see ledgerEntriesFromPrisma).
+      include: { investment: { select: { amount: true, currency: true } } },
     }),
     tx.equityPlan.findMany({
       where: { companyId },
@@ -98,7 +100,7 @@ export async function loadLedgerContext(
 
   return {
     companyId,
-    ledger: rows.map(ledgerEntryFromPrisma),
+    ledger: ledgerEntriesFromPrisma(rows, resolved.functionalCurrency),
     equityPlans: plans.map((p) => ({
       id: p.id,
       shareClassId: p.shareClassId,
@@ -123,7 +125,10 @@ export function snapshotAsOf(
   asOf: Date,
   ledger: readonly LedgerEntry[] = ctx.ledger,
 ): PositionsSnapshot {
-  return positionsAsOf(ledger, asOf, { equityPlans: ctx.equityPlans });
+  return positionsAsOf(ledger, asOf, {
+    equityPlans: ctx.equityPlans,
+    functionalCurrency: ctx.settings.functionalCurrency,
+  });
 }
 
 /** Draft → engine entry, ordered after every existing entry. */

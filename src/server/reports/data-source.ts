@@ -9,7 +9,7 @@ import {
   positionsAsOf,
   shareClassStatesAsOf,
 } from "@/lib/captable";
-import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
+import { ledgerEntriesFromPrisma } from "@/lib/captable/from-prisma";
 import { vestedQuantity, vestingEvents } from "@/lib/captable/vesting";
 import type {
   ReportCapTable,
@@ -43,8 +43,15 @@ export const createReportDataSource = (
   let ledgerPromise: Promise<LedgerEntry[]> | undefined;
   const loadLedger = () => {
     ledgerPromise ??= db.securityTransaction
-      .findMany({ where: { companyId }, orderBy: { sequence: "asc" } })
-      .then((rows) => rows.map(ledgerEntryFromPrisma));
+      .findMany({
+        where: { companyId },
+        orderBy: { sequence: "asc" },
+        // Stored FX for foreign-currency cash (see ledgerEntriesFromPrisma).
+        include: { investment: { select: { amount: true, currency: true } } },
+      })
+      .then((rows) =>
+        ledgerEntriesFromPrisma(rows, company.functionalCurrency),
+      );
     return ledgerPromise;
   };
 
@@ -80,6 +87,7 @@ export const createReportDataSource = (
   const snapshotAsOf = async (asOf: Date) =>
     positionsAsOf(await loadLedger(), asOf, {
       equityPlans: await loadEquityPlans(),
+      functionalCurrency: company.functionalCurrency,
     });
 
   const shareClasses = async (
