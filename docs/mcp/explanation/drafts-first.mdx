@@ -5,8 +5,18 @@ description: The rationale for drafts-first write tools.
 
 # Why agents create drafts
 
-*Write tools ship in the next release; this page explains the design they follow.*
-
 A cap table is a legal record. A mistaken issuance or transfer has real consequences, and language models make mistakes confidently. So write tools **create drafts by default**: a draft issuance, SAFE or round scenario is visible in the app but does not change ownership. Committing a draft requires either an explicit confirmation by the user in the MCP client (elicitation) or an action in the Captable UI.
 
 This keeps agents useful (they can prepare the paperwork, run the numbers, fill in the forms) while a human stays accountable for every change to the ledger. Every write records the user *and* the client that acted ("user X via client Y") in the audit log.
+
+## How it works today
+
+| Tool | What it writes | How it becomes real |
+| --- | --- | --- |
+| `save_round_scenario` | A funding round with status **SCENARIO** (no shares, no ledger entries) | A person records the round under **Fundraise › Investments** |
+| `delete_round_scenario` | Deletes a scenario only; recorded rounds are refused | — |
+
+Write tools carry MCP hints so clients can warn before running them: `readOnlyHint: false`, and `destructiveHint: true` for deletions. Every write records the user and the client in the audit log ("Ana via Claude saved the round scenario…").
+
+**Why not confirm inside the chat?** MCP *elicitation* lets a server ask the user to confirm mid-tool-call, but it needs a stateful session; this server is stateless (it scales horizontally and keeps no per-conversation state). So the confirmation step is the app itself: agents prepare drafts, and people commit them where they can see the full context. More write tools (stakeholders, draft issuances, SAFEs and notes) follow the same rule as their shared services become available.
+

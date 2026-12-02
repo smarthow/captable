@@ -25,6 +25,8 @@ Each tool requires **one OAuth scope** on the token *and* the matching permissio
 | [`model_round`](#model_round) | `fundraise:read` | `fundraise:read` | yes | no | yes |
 | [`simulate_conversion`](#simulate_conversion) | `fundraise:read` | `fundraise:read` | yes | no | yes |
 | [`vesting_schedule`](#vesting_schedule) | `securities:read` | `securities:read` | yes | no | yes |
+| [`save_round_scenario`](#save_round_scenario) | `fundraise:write` | `fundraise:create` | no | no | no |
+| [`delete_round_scenario`](#delete_round_scenario) | `fundraise:write` | `fundraise:delete` | no | yes | yes |
 
 ## get_company_settings
 
@@ -922,4 +924,96 @@ _No parameters._
 | HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
 | HTTP 403 `insufficient_scope` | The token lacks `securities:read`; reconnect and grant it. |
 | `isError` `forbidden: …` | The user's role does not grant `securities:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## save_round_scenario
+
+**Save round scenario (draft).** Save a modeled priced round as a SCENARIO on the connected company's Investments page, so people can review it in the app. Nothing is issued and the cap table does not change; recording the actual round is a separate, human action in the app. Takes the same inputs as model_round, plus a name. Run model_round first to show the user the numbers.
+
+- **Required scope:** `fundraise:write`
+- **Role permission:** `fundraise:create`
+- **Side effects:** Creates one funding round with status SCENARIO (no shares issued, no ledger entries) and writes a `fundingRound.scenario-saved` audit entry naming the user and this client.
+- **Annotations:** `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=false`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Scenario name shown in the app. |
+| `roundType` | `"PRE_SEED"` \| `"SEED"` \| `"SERIES_A"` \| `"SERIES_B"` \| `"SERIES_C"` \| `"BRIDGE"` \| `"OTHER"` | no | Default: `"OTHER"`. |
+| `model` | object | yes |  |
+| `model.preMoneyValuation` | string | yes | Pre-money valuation in the company's functional currency. |
+| `model.newMoney` | string | yes | Total new money raised in the round. |
+| `model.targetPostPoolPct` | string | no | Target unallocated option pool as a fraction of post-round fully diluted ("0.1" = 10 %). The top-up is created pre-money (pool shuffle). "0" keeps the current pool. Default: `"0"`. |
+| `model.asOf` | string | no | Round date for positions and accrued interest. Defaults to today. |
+| `model.convertOutstanding` | boolean | no | Convert outstanding SAFEs and convertible notes in the round. Default: `true`. |
+| `model.investors` | array of object | no | Optional allocation of new money; the remainder is unallocated. Default: `[]`. |
+| `model.investors[].stakeholderId` | string | no | Existing stakeholder; omit for a new investor. |
+| `model.investors[].label` | string | yes |  |
+| `model.investors[].amount` | string | yes |  |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `roundId` | string | yes |  |
+| `status` | `"SCENARIO"` | yes |  |
+| `nextStep` | string | yes |  |
+
+### Examples
+
+**Save a seed scenario**
+
+```json
+{
+  "name": "save_round_scenario",
+  "arguments": {
+    "name": "Seed at $8M pre",
+    "roundType": "SEED",
+    "model": {
+      "preMoneyValuation": "8000000",
+      "newMoney": "2000000"
+    }
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `fundraise:write`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `fundraise:create`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## delete_round_scenario
+
+**Delete round scenario.** Delete a saved round SCENARIO of the connected company. Only scenarios can be deleted; recorded rounds are corrected through the ledger in the app.
+
+- **Required scope:** `fundraise:write`
+- **Role permission:** `fundraise:delete`
+- **Side effects:** Deletes one SCENARIO funding round and writes a `fundingRound.scenario-deleted` audit entry. Never touches recorded rounds or the ledger.
+- **Annotations:** `readOnlyHint=false`, `destructiveHint=true`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `roundId` | string | yes | Scenario id from list_rounds. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `deleted` | `true` | yes |  |
+| `roundId` | string | yes |  |
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `fundraise:write`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `fundraise:delete`. |
 | JSON-RPC `-32602` | Arguments do not match the input schema. |

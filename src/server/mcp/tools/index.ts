@@ -2,6 +2,7 @@ import type { ToolDefinition } from "../types";
 import { getCapTable } from "./captable";
 import { getCompanySettings } from "./company";
 import { listRounds, modelRound } from "./fundraise";
+import { deleteRoundScenario, saveRoundScenario } from "./fundraise-write";
 import { getReport, listReports } from "./reports";
 import { listSecurities } from "./securities";
 import { simulateConversion, vestingSchedule } from "./simulation";
@@ -23,6 +24,8 @@ export const TOOLS: readonly ToolDefinition[] = [
   modelRound,
   simulateConversion,
   vestingSchedule,
+  saveRoundScenario,
+  deleteRoundScenario,
 ] as unknown as readonly ToolDefinition[];
 
 export function findTool(name: string): ToolDefinition | undefined {
