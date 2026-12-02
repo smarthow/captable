@@ -76,6 +76,22 @@ describe("US-DE pack", () => {
           { shareClasses, charter: { amendedAndRestated: false } },
         ),
       ),
+      // Schema defaults (not A&R, no effective date) mean "unknown": verify.
+    ).toContain("warning:us-de.preferred_requires_restated_charter");
+    expect(
+      codes(
+        ctx(
+          { type: "transaction", transaction: tx },
+          {
+            shareClasses,
+            // Recorded original charter that is not amended and restated.
+            charter: {
+              amendedAndRestated: false,
+              effectiveDate: day("2024-01-01"),
+            },
+          },
+        ),
+      ),
     ).toContain("error:us-de.preferred_requires_restated_charter");
     expect(
       codes(
@@ -158,12 +174,12 @@ describe("US-DE pack", () => {
     expect(codes(ctx({ type: "transaction", transaction: option }))).toContain(
       "warning:us-de.409a_missing",
     );
-    // Valuations provided and none is a 409A: a real error.
+    // No 409A on file is missing data, not a violation: never blocks.
     expect(
       codes(
         ctx({ type: "transaction", transaction: option }, { valuations: [] }),
       ),
-    ).toContain("error:us-de.409a_missing");
+    ).toContain("warning:us-de.409a_missing");
   });
 
   test("as-converted check: only the subject's class; rounds don't double-count", () => {
@@ -232,6 +248,14 @@ describe("US-DE pack", () => {
             id: "r1",
             firstSaleDate: day("2026-11-30"),
             amount: new Decimal(500_000),
+            currency: "USD",
+          },
+          // Old round: its Form D deadline passed long ago and filing is
+          // not tracked, so it is not raised as overdue forever.
+          {
+            id: "r_old",
+            firstSaleDate: day("2024-03-01"),
+            amount: new Decimal(100_000),
             currency: "USD",
           },
         ],
