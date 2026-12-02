@@ -65,4 +65,21 @@ describe("MCP tool registry", () => {
         expect(() => tool.input.parse(ex.input)).not.toThrow();
     },
   );
+
+  it.each(
+    TOOLS.filter((t) => !t.annotations.readOnlyHint).map(
+      (t) => [t.name, t] as const,
+    ),
+  )(
+    "%s: write tool uses a write scope and a mutating permission",
+    (_n, tool) => {
+      expect(tool.scope.endsWith(":write")).toBe(true);
+      expect(["create", "update", "delete"]).toContain(tool.permission.action);
+      if (tool.annotations.destructiveHint) {
+        expect(tool.sideEffects.toLowerCase()).toMatch(
+          /delet|cancel|revok|remov/,
+        );
+      }
+    },
+  );
 });

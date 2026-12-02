@@ -428,6 +428,11 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
           preMoneyValuation: "8000000",
           newMoney: "2000000",
         },
+        save_round_scenario: {
+          name: "Matrix scenario",
+          model: { preMoneyValuation: "8000000", newMoney: "2000000" },
+        },
+        delete_round_scenario: { roundId: "does-not-exist" },
         vesting_schedule: {
           quantity: "48000",
           startDate: "2026-01-01",
@@ -444,11 +449,16 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       }
       expect(status).toBe(200);
       if (roleAllows(role, tool.permission.subject, tool.permission.action)) {
-        expect(body.result.isError ?? false).toBe(false);
-        // Contract: structuredContent matches the declared outputSchema.
-        expect(() =>
-          tool.output.parse(body.result.structuredContent),
-        ).not.toThrow();
+        if (body.result.isError) {
+          // Allowed, but a business outcome (e.g. deleting an id that doesn't
+          // exist): it must never be a permission failure.
+          expect(body.result.content[0].text).not.toMatch(/^forbidden:/);
+        } else {
+          // Contract: structuredContent matches the declared outputSchema.
+          expect(() =>
+            tool.output.parse(body.result.structuredContent),
+          ).not.toThrow();
+        }
       } else {
         expect(body.result.isError).toBe(true);
         expect(body.result.content[0].text).toMatch(/^forbidden:/);
@@ -807,6 +817,94 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       });
       expect(bad.body.result.isError).toBe(true);
       expect(bad.body.result.content[0].text).toMatch(/^invalid_argument:/);
+    });
+  });
+
+  describe("phase 2c drafts-first writes", () => {
+    it("save_round_scenario creates a SCENARIO only, audited as user via client", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "fundraise:read",
+        "fundraise:write",
+      ]);
+      const ledgerBefore = await db.securityTransaction.count({
+        where: { companyId: companyA },
+      });
+      const { body } = await callTool(token, "save_round_scenario", {
+        name: "Seed at 8M",
+        roundType: "SEED",
+        model: {
+          preMoneyValuation: "8000000",
+          newMoney: "2000000",
+          targetPostPoolPct: "0.1",
+        },
+      });
+      expect(body.result.isError ?? false).toBe(false);
+      const { roundId, status } = body.result.structuredContent;
+      expect(status).toBe("SCENARIO");
+
+      const round = await db.fundingRound.findUniqueOrThrow({
+        where: { id: roundId },
+      });
+      expect(round).toMatchObject({ companyId: companyA, status: "SCENARIO" });
+      expect(
+        await db.securityTransaction.count({ where: { companyId: companyA } }),
+      ).toBe(ledgerBefore);
+
+      const audit = await db.audit.findFirstOrThrow({
+        where: { companyId: companyA, action: "fundingRound.scenario-saved" },
+        orderBy: { occurredAt: "desc" },
+      });
+      expect(audit.summary).toMatch(/via MCP test/);
+
+      const rounds = (await callTool(token, "list_rounds", {})).body.result
+        .structuredContent.rounds;
+      expect(rounds.map((r: { id: string }) => r.id)).toContain(roundId);
+
+      const del = await callTool(token, "delete_round_scenario", { roundId });
+      expect(del.body.result.structuredContent).toEqual({
+        deleted: true,
+        roundId,
+      });
+      expect(
+        await db.fundingRound.findUnique({ where: { id: roundId } }),
+      ).toBeNull();
+    });
+
+    it("delete_round_scenario refuses recorded rounds and other tenants' scenarios", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "fundraise:write",
+      ]);
+      const closed = await db.fundingRound.create({
+        data: {
+          companyId: companyA,
+          name: "Closed seed",
+          status: "CLOSED",
+          currency: "USD",
+        },
+      });
+      const closedRes = await callTool(token, "delete_round_scenario", {
+        roundId: closed.id,
+      });
+      expect(closedRes.body.result.isError).toBe(true);
+      expect(
+        await db.fundingRound.findUnique({ where: { id: closed.id } }),
+      ).not.toBeNull();
+
+      const foreign = await db.fundingRound.create({
+        data: {
+          companyId: companyB,
+          name: "B scenario",
+          status: "SCENARIO",
+          currency: "USD",
+        },
+      });
+      const foreignRes = await callTool(token, "delete_round_scenario", {
+        roundId: foreign.id,
+      });
+      expect(foreignRes.body.result.content[0].text).toMatch(/^not_found:/);
+      expect(
+        await db.fundingRound.findUnique({ where: { id: foreign.id } }),
+      ).not.toBeNull();
     });
   });
 });

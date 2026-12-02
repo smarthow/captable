@@ -96,3 +96,23 @@ export const READ_ONLY: ToolAnnotations = {
   idempotentHint: true,
   openWorldHint: false,
 };
+
+/**
+ * Creates a draft (scenario, draft security…) that does not change the cap
+ * table until a human commits it in the app. Repeating the call creates
+ * another draft, so it is not idempotent.
+ */
+export const CREATES_DRAFT: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+};
+
+/** Deletes a draft. Destructive, but repeating it has the same end state. */
+export const DELETES_DRAFT: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: true,
+  openWorldHint: false,
+};

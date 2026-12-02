@@ -20,5 +20,5 @@ Scopes are an **upper bound**. The effective permission of a token is always *to
 | `transactions:read` | read | View ledger transactions (issuances, transfers, cancellations, exercises, conversions). | [`list_transactions`](./tools.mdx#list_transactions), [`get_transaction`](./tools.mdx#get_transaction) |
 | `transactions:write` | write | Record ledger transactions (transfers, cancellations, exercises). Committing requires your explicit confirmation. | _none yet_ |
 | `fundraise:read` | read | View funding rounds, investments and saved scenarios. | [`list_rounds`](./tools.mdx#list_rounds), [`model_round`](./tools.mdx#model_round), [`simulate_conversion`](./tools.mdx#simulate_conversion) |
-| `fundraise:write` | write | Save round scenarios and draft round documents. | _none yet_ |
+| `fundraise:write` | write | Save round scenarios and draft round documents. | [`save_round_scenario`](./tools.mdx#save_round_scenario), [`delete_round_scenario`](./tools.mdx#delete_round_scenario) |
 | `reports:read` | read | Generate and download company reports. | [`list_reports`](./tools.mdx#list_reports), [`get_report`](./tools.mdx#get_report) |
