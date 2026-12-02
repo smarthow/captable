@@ -49,7 +49,7 @@ export const update = withAuthApiV1
     description: "Update details of an issued share by its ID.",
     tags: ["Shares"],
     method: "patch",
-    path: "/v1/{companyId}/stakeholders/{id}",
+    path: "/v1/{companyId}/shares/{id}",
     middleware: [authMiddleware()],
     request: {
       params: ParamsSchema,
