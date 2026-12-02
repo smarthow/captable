@@ -1,9 +1,11 @@
+import { createStakeholders } from "@/server/stakeholders/service";
 import { z } from "@hono/zod-openapi";
 import {
   CreateStakeholderSchema,
   StakeholderSchema,
 } from "../../schema/stakeholder";
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
+import { stakeholderDeps, toApiError } from "./service-deps";
 
 const ResponseSchema = z.object({
   message: z.string(),
@@ -53,7 +55,7 @@ export const create = withAuthApiV1
     },
   })
   .handler(async (c) => {
-    const { db, audit, client } = c.get("services");
+    const { db, client } = c.get("services");
     const { membership } = c.get("session");
     const { requestIp, userAgent } = client as {
       requestIp: string;
@@ -62,40 +64,10 @@ export const create = withAuthApiV1
 
     const body = c.req.valid("json");
 
-    const stakeholders = await db.$transaction(async (tx) => {
-      const inputDataWithCompanyId = body.map((stakeholder) => ({
-        ...stakeholder,
-        companyId: membership.companyId,
-      }));
-
-      const addedStakeholders = await tx.stakeholder.createManyAndReturn({
-        data: inputDataWithCompanyId,
-        select: {
-          id: true,
-          name: true,
-        },
-      });
-
-      const auditPromises = addedStakeholders.map((stakeholder) =>
-        audit.create(
-          {
-            action: "stakeholder.added",
-            companyId: membership.companyId,
-            actor: { type: "user", id: membership.userId },
-            context: {
-              requestIp,
-              userAgent,
-            },
-            target: [{ type: "stakeholder", id: stakeholder.id }],
-            summary: `${membership.user.name} added the stakholder in the company : ${stakeholder.name}`,
-          },
-          tx,
-        ),
-      );
-      await Promise.all(auditPromises);
-
-      return addedStakeholders;
-    });
+    const stakeholders = await createStakeholders(
+      stakeholderDeps({ db, membership, requestIp, userAgent }),
+      body,
+    ).catch(toApiError);
 
     const data: z.infer<typeof ResponseSchema>["data"] = stakeholders;
 

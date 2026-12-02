@@ -1,4 +1,4 @@
-import { Audit } from "@/server/audit";
+import { createStakeholders } from "@/server/stakeholders/service";
 import { withAccessControl } from "@/trpc/api/trpc";
 import { ZodAddStakeholderArrayMutationSchema } from "../schema";
 
@@ -12,35 +12,20 @@ export const addStakeholdersProcedure = withAccessControl
     }) => {
       try {
         const { user } = session;
-        await db.$transaction(async (tx) => {
-          // insert companyId in every input
-          const inputDataWithCompanyId = input.map((stakeholder) => ({
-            ...stakeholder,
+        await createStakeholders(
+          {
+            db,
+            actor: { type: "user", userId: user.id },
             companyId: membership.companyId,
-          }));
-
-          await tx.stakeholder.createMany({
-            data: inputDataWithCompanyId,
-            skipDuplicates: true,
-          });
-
-          inputDataWithCompanyId.map(async (inp) => {
-            await Audit.create(
-              {
-                action: "stakeholder.added",
-                companyId: user.companyId,
-                actor: { type: "user", id: user.id },
-                context: {
-                  userAgent,
-                  requestIp,
-                },
-                target: [{ type: "stakeholder", id: inp.id }],
-                summary: `${user.name} added stakeholder ${inp.name} for the company ID ${inp.companyId}`,
-              },
-              tx,
-            );
-          });
-        });
+            request: {
+              requestIp,
+              userAgent,
+              actorName: user.name ?? user.email ?? "A user",
+            },
+          },
+          input.map(({ id: _id, ...stakeholder }) => stakeholder),
+          { skipDuplicates: true },
+        );
 
         return {
           success: true,
