@@ -14,6 +14,7 @@ import { dataRoomRouter } from "../routers/data-room-router/router";
 import { documentRouter } from "../routers/document-router/router";
 import { documentShareRouter } from "../routers/document-share-router/router";
 import { equityPlanRouter } from "../routers/equity-plan/router";
+import { fundraiseRouter } from "../routers/fundraise-router/router";
 import { memberRouter } from "../routers/member-router/router";
 import { onboardingRouter } from "../routers/onboarding-router/router";
 import { passkeyRouter } from "../routers/passkey-router/router";
@@ -50,6 +51,7 @@ export const appRouter = createTRPCRouter({
   stakeholder: stakeholderRouter,
   securities: securitiesRouter,
   safe: safeRouter,
+  fundraise: fundraiseRouter,
   update: updateRouter,
   auth: authRouter,
   dataRoom: dataRoomRouter,
