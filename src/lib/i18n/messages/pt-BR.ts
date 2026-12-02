@@ -26,13 +26,15 @@ export const ptBR: Record<MessageKey, string> = {
     "Um modelo de instrumento não está disponível na jurisdição escolhida.",
   "corporateStructure.error.authorizedRequired":
     "Informe as ações ou quotas autorizadas de cada classe padrão.",
+  "corporateStructure.error.conflict":
+    "As configurações da empresa foram alteradas ao mesmo tempo. Tente novamente.",
   "corporateStructure.jurisdiction.title": "Jurisdição",
   "corporateStructure.jurisdiction.description":
     "Regras, relatórios e prazos vêm do pacote da jurisdição.",
   "corporateStructure.jurisdiction.label": "Jurisdição",
   "corporateStructure.entityType.label": "Tipo societário",
   "corporateStructure.jurisdiction.changeWarning":
-    "Alterar a jurisdição ou o tipo societário muda validações e relatórios. Os títulos existentes são mantidos.",
+    "Alterar a jurisdição, o tipo societário ou a moeda muda validações e relatórios. As classes existentes passam para a nova moeda, mas mantêm nomes e valor nominal: revise-as em Classes de ações.",
 
   "corporateStructure.currency.label": "Moeda funcional",
   "corporateStructure.currency.help":

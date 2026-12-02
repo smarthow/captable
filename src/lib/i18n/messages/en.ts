@@ -27,13 +27,15 @@ export const en = {
     "An instrument template is not available in the chosen jurisdiction.",
   "corporateStructure.error.authorizedRequired":
     "Enter the authorized shares or quotas for every default class.",
+  "corporateStructure.error.conflict":
+    "The company settings changed at the same time. Please try again.",
   "corporateStructure.jurisdiction.title": "Jurisdiction",
   "corporateStructure.jurisdiction.description":
     "Rules, reports and deadlines come from the jurisdiction pack.",
   "corporateStructure.jurisdiction.label": "Jurisdiction",
   "corporateStructure.entityType.label": "Entity type",
   "corporateStructure.jurisdiction.changeWarning":
-    "Changing the jurisdiction or entity type changes validations and reports. Existing securities are kept.",
+    "Changing the jurisdiction, entity type or currency changes validations and reports. Existing share classes switch to the new currency but keep their names and par values: review them under Share classes.",
 
   "corporateStructure.currency.label": "Functional currency",
   "corporateStructure.currency.help":
