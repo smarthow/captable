@@ -154,14 +154,13 @@ function validateUsDe(ctx: PackValidationContext): ValidationIssue[] {
         exercisePrice: tx.pricePerShare,
         valuations: valuationsOf(ctx),
       });
-      // No 409A on file means the data is missing, not that the grant is
-      // non-compliant: ask to record it instead of blocking the grant.
-      // Below-FMV and expired valuations stay errors.
+      // Product decision: a missing or expired 409A warns (grants, including
+      // historical imports, are not blocked); an exercise price below the FMV
+      // of the valuation effective at the grant date stays an error.
+      const warnOnly = new Set(["us-de.409a_missing", "us-de.409a_expired"]);
       issues.push(
         ...found.map((i) =>
-          i.code === "us-de.409a_missing"
-            ? { ...i, severity: "warning" as const }
-            : i,
+          warnOnly.has(i.code) ? { ...i, severity: "warning" as const } : i,
         ),
       );
     }
