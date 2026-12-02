@@ -89,9 +89,10 @@ export const ptBR: Record<MessageKey, string> = {
     "{className}: ações não podem ser emitidas abaixo do par value ({parValue}).",
   "us-de.preferred_requires_restated_charter":
     "{className}: ações preferenciais exigem um charter alterado e consolidado (A&R) vigente até {issueDate}.",
-  "us-de.409a_missing": "Não há avaliação 409A vigente em {grantDate}.",
+  "us-de.409a_missing":
+    "Não há avaliação 409A vigente em {grantDate}. Outorgas sem 409A vigente expõem o beneficiário às penalidades da IRC § 409A; registre uma avaliação antes de outorgar.",
   "us-de.409a_expired":
-    "A avaliação 409A de {valuationDate} expirou em {expiresAt}.",
+    "A avaliação 409A de {valuationDate} expirou em {expiresAt}. Outorgas sem 409A vigente expõem o beneficiário às penalidades da IRC § 409A; obtenha uma nova avaliação.",
   "us-de.exercise_price_below_fmv":
     "O preço de exercício {exercisePrice} está abaixo do mínimo {minimum} (FMV 409A {fmv}).",
   "br.quota_nominal_value_required":
