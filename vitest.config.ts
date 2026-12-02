@@ -9,7 +9,12 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
+  // tsconfig uses `jsx: preserve` for Next; component tests need a JSX transform.
+  esbuild: {
+    jsx: "automatic",
+  },
   test: {
     include: ["src/**/*.test.{ts,tsx}", "e2e/**/*.test.ts"],
+    env: { SKIP_ENV_VALIDATION: "1" },
   },
 });

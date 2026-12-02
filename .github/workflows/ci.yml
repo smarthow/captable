@@ -51,7 +51,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            BASE_SHA=HEAD~1
+            # workflow_dispatch (e.g. CI dispatched by the lockfile bot) has no
+            # event SHA: lint everything the branch changed relative to main,
+            # not just its last commit. HEAD~1 only as a last resort.
+            BASE_SHA=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)
           fi
           mapfile -t files < <(git diff --name-only --diff-filter=ACMR "$BASE_SHA"...HEAD -- 'src/**' | grep -E '\.(ts|tsx|js|jsx|cjs|mjs|json)$' || true)
           if [ ${#files[@]} -eq 0 ]; then echo "no source files changed"; exit 0; fi
