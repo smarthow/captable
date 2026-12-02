@@ -1,12 +1,5 @@
-import { generatePublicId } from "@/common/id";
-import { assertAuthorized } from "@/lib/rbac/authorize";
-import { Audit } from "@/server/audit";
-import { checkMembership } from "@/server/auth";
-import {
-  ledgerErrorResponse,
-  optionIssuance,
-  syncSecurityIssuance,
-} from "@/server/transactions/issuance-sync";
+import { createOption } from "@/server/options/service";
+import { ledgerErrorResponse } from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddOptionMutationSchema } from "../schema";
 
@@ -18,24 +11,20 @@ export const addOptionProcedure = withAuth
       const user = ctx.session.user;
       const documents = input.documents;
 
-      await ctx.db.$transaction(async (tx) => {
-        const { companyId } = await checkMembership({
-          tx,
-          session: ctx.session,
-        });
-        await assertAuthorized(
-          { type: "user", userId: user.id },
-          "securities",
-          "create",
-          companyId,
-          { tx },
-        );
-
-        const data = {
-          companyId,
+      await createOption(
+        {
+          db: ctx.db,
+          actor: { type: "user", userId: user.id },
+          companyId: user.companyId,
+          request: {
+            requestIp,
+            userAgent,
+            actorName: user.name ?? user.email ?? "A user",
+          },
+        },
+        {
           stakeholderId: input.stakeholderId,
           equityPlanId: input.equityPlanId,
-          notes: input.notes,
           grantId: input.grantId,
           quantity: input.quantity,
           exercisePrice: input.exercisePrice,
@@ -48,45 +37,9 @@ export const addOptionProcedure = withAuth
           vestingStartDate: new Date(input.vestingStartDate),
           boardApprovalDate: new Date(input.boardApprovalDate),
           rule144Date: new Date(input.rule144Date),
-        };
-
-        const option = await tx.option.create({ data });
-        await syncSecurityIssuance(
-          tx,
-          { companyId, actorUserId: user.id, requestIp, userAgent },
-          { optionId: option.id },
-          optionIssuance(option),
-        );
-
-        const bulkDocuments = documents.map((doc) => ({
-          companyId,
-          uploaderId: user.memberId,
-          publicId: generatePublicId(),
-          name: doc.name,
-          bucketId: doc.bucketId,
-          optionId: option.id,
-        }));
-
-        await tx.document.createMany({
-          data: bulkDocuments,
-          skipDuplicates: true,
-        });
-
-        await Audit.create(
-          {
-            action: "option.created",
-            companyId,
-            actor: { type: "user", id: user.id },
-            context: {
-              userAgent,
-              requestIp,
-            },
-            target: [{ type: "company", id: companyId }],
-            summary: `${user.name} added stock option for stakeholder ${input.stakeholderId}`,
-          },
-          tx,
-        );
-      });
+          documents,
+        },
+      );
 
       return { success: true, message: "🎉 Successfully added an option" };
     } catch (error) {

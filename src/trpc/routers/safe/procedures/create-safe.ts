@@ -1,19 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { generatePublicId } from "@/common/id";
 import { uploadFile } from "@/common/uploads";
 import { invariant } from "@/lib/error";
 import { assertAuthorized } from "@/lib/rbac/authorize";
 import { TAG } from "@/lib/tags";
-import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
-import {
-  ledgerErrorResponse,
-  safeIssuance,
-  syncSecurityIssuance,
-} from "@/server/transactions/issuance-sync";
+import { type SafeCreateInput, insertSafe } from "@/server/safes/service";
+import { ledgerErrorResponse } from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
-import type { Prisma } from "@prisma/client";
 import { createBucketHandler } from "../../bucket-router/procedures/create-bucket";
 import { createTemplateHandler } from "../../template-router/procedures/create-template";
 import { ZodCreateSafeMutationSchema } from "../schema";
@@ -109,50 +103,40 @@ export const createSafeProcedure = withAuth
           },
         });
 
-        type SafeCreateBody = Prisma.Args<typeof ctx.db.safe, "create">["data"];
-
-        let safeData: null | SafeCreateBody;
+        let safeData: SafeCreateInput;
 
         if (inputRest.safeTemplate === "CUSTOM") {
           const { document, ...rest } = inputRest;
 
           safeData = {
             ...rest,
-            publicId: generatePublicId(),
-            companyId,
             boardApprovalDate: new Date(rest.boardApprovalDate),
             issueDate: new Date(rest.issueDate),
           };
         } else {
           safeData = {
             ...inputRest,
-            publicId: generatePublicId(),
-            companyId,
             boardApprovalDate: new Date(inputRest.boardApprovalDate),
             issueDate: new Date(inputRest.issueDate),
           };
         }
 
-        const safe = await tx.safe.create({
-          data: safeData,
-        });
-        await syncSecurityIssuance(
+        await insertSafe(
           tx,
-          { companyId, actorUserId: user.id, requestIp, userAgent },
-          { safeId: safe.id },
-          safeIssuance(safe),
-        );
-
-        await Audit.create(
+          {
+            actor: { type: "user", userId: user.id },
+            companyId,
+            request: {
+              requestIp,
+              userAgent,
+              actorName: user.name ?? user.email ?? "A user",
+            },
+          },
+          safeData,
           {
             action: "safe.created",
-            companyId: user.companyId,
-            actor: { type: "user", id: ctx.session.user.id },
-            context: { requestIp, userAgent },
-            target: [{ type: "company", id: user.companyId }],
             summary: `${ctx.session.user.name} created a new SAFE agreement with YC template.`,
           },
-          tx,
         );
 
         return { template };
