@@ -41,6 +41,17 @@ export const en = {
     "An instrument template is not available in the chosen jurisdiction.",
   "corporateStructure.error.authorizedRequired":
     "Enter the authorized shares or quotas for every default class.",
+  "corporateStructure.lockedNotice":
+    "Jurisdiction, entity type and functional currency are locked because the company already has securities or ledger transactions. Changing them requires a data migration.",
+  "corporateStructure.currency.invalid":
+    "Use a three-letter ISO 4217 code, e.g. USD or BRL.",
+  "corporateStructure.group.ownershipInvalid":
+    "Use a percentage between 0 and 100, e.g. 60 or 62.5.",
+  "corporateStructure.group.hiddenParent": "A company you are not a member of",
+  "corporateStructure.group.parentReadOnly":
+    "To change the parent you must be a member of it with rights to update its settings.",
+  "corporateStructure.group.hiddenSubsidiaries":
+    "+{count} subsidiaries you are not a member of",
   "corporateStructure.jurisdiction.title": "Jurisdiction",
   "corporateStructure.jurisdiction.description":
     "Rules, reports and deadlines come from the jurisdiction pack.",

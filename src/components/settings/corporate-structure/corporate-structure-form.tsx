@@ -17,7 +17,9 @@ import { MODULES } from "@/lib/company-settings";
 import {
   type CorporateStructureFormState,
   addVestingTemplate,
+  changeEntityType,
   changeJurisdiction,
+  formIssues,
   hasFormIssues,
   removeVestingTemplate,
   setVestingMonths,
@@ -90,9 +92,30 @@ export function CorporateStructureForm({ data }: { data: Data }) {
       router.refresh();
     },
     onError: (error) => {
-      toast.error(error.message || t("corporateStructure.saveError"));
+      // Typed errors arrive as i18n keys; zod / unexpected errors get a
+      // generic localized message instead of raw JSON.
+      const key = error.message;
+      toast.error(
+        isMessageKey(key)
+          ? t(key)
+          : error.data?.zodError
+            ? t("corporateStructure.saveError")
+            : key || t("corporateStructure.saveError"),
+      );
     },
   });
+
+  // Jurisdiction, entity type and currency need a migration once the
+  // company has securities (enforced by the server too).
+  const locked = data.locked;
+  const issues = formIssues(state);
+  const candidateIds = new Set(data.group.parentCandidates.map((c) => c.id));
+  // The current parent may be a company the viewer can't choose: show it
+  // read-only; saving with it unchanged keeps working.
+  const parentLocked =
+    !!data.group.parentCompanyId &&
+    state.parentCompanyId === data.group.parentCompanyId &&
+    !candidateIds.has(data.group.parentCompanyId);
 
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -124,6 +147,13 @@ export function CorporateStructureForm({ data }: { data: Data }) {
           title={t("corporateStructure.jurisdiction.title")}
           description={t("corporateStructure.jurisdiction.description")}
         >
+          {locked ? (
+            <Alert>
+              <AlertDescription>
+                {t("corporateStructure.lockedNotice")}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="jurisdiction">
@@ -134,7 +164,7 @@ export function CorporateStructureForm({ data }: { data: Data }) {
                 onValueChange={(code) =>
                   setState((s) => changeJurisdiction(s, data.catalog, code))
                 }
-                disabled={readOnly}
+                disabled={readOnly || locked}
               >
                 <SelectTrigger id="jurisdiction">
                   <SelectValue />
@@ -155,9 +185,9 @@ export function CorporateStructureForm({ data }: { data: Data }) {
               <Select
                 value={state.entityType}
                 onValueChange={(entityType) =>
-                  setState((s) => ({ ...s, entityType }))
+                  setState((s) => changeEntityType(s, data.catalog, entityType))
                 }
-                disabled={readOnly}
+                disabled={readOnly || locked}
               >
                 <SelectTrigger id="entityType">
                   <SelectValue />
@@ -187,6 +217,8 @@ export function CorporateStructureForm({ data }: { data: Data }) {
               <Input
                 id="currency"
                 maxLength={3}
+                disabled={locked}
+                aria-invalid={!!issues.currency}
                 value={state.functionalCurrency}
                 onChange={(e) =>
                   setState((s) => ({
@@ -195,9 +227,13 @@ export function CorporateStructureForm({ data }: { data: Data }) {
                   }))
                 }
               />
-              <p className="text-xs text-muted-foreground">
-                {t("corporateStructure.currency.help")}
-              </p>
+              {issues.currency ? (
+                <p className="text-xs text-destructive">{t(issues.currency)}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t("corporateStructure.currency.help")}
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="locale">
@@ -418,30 +454,42 @@ export function CorporateStructureForm({ data }: { data: Data }) {
                 <Label htmlFor="parent">
                   {t("corporateStructure.group.parent")}
                 </Label>
-                <Select
-                  value={state.parentCompanyId ?? NO_PARENT}
-                  onValueChange={(v) =>
-                    setState((s) => ({
-                      ...s,
-                      parentCompanyId: v === NO_PARENT ? null : v,
-                    }))
-                  }
-                  disabled={readOnly}
-                >
-                  <SelectTrigger id="parent">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_PARENT}>
-                      {t("corporateStructure.group.none")}
-                    </SelectItem>
-                    {data.group.parentCandidates.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
+                {parentLocked ? (
+                  <div className="space-y-1" data-testid="parent-read-only">
+                    <p className="text-sm font-medium">
+                      {data.group.parent?.name ??
+                        t("corporateStructure.group.hiddenParent")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t("corporateStructure.group.parentReadOnly")}
+                    </p>
+                  </div>
+                ) : (
+                  <Select
+                    value={state.parentCompanyId ?? NO_PARENT}
+                    onValueChange={(v) =>
+                      setState((s) => ({
+                        ...s,
+                        parentCompanyId: v === NO_PARENT ? null : v,
+                      }))
+                    }
+                    disabled={readOnly}
+                  >
+                    <SelectTrigger id="parent">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_PARENT}>
+                        {t("corporateStructure.group.none")}
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                      {data.group.parentCandidates.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="ownership">
@@ -452,6 +500,7 @@ export function CorporateStructureForm({ data }: { data: Data }) {
                   inputMode="decimal"
                   placeholder="60"
                   disabled={readOnly || !state.parentCompanyId}
+                  aria-invalid={!!issues.ownership}
                   value={state.parentOwnershipPercent}
                   onChange={(e) =>
                     setState((s) => ({
@@ -460,6 +509,11 @@ export function CorporateStructureForm({ data }: { data: Data }) {
                     }))
                   }
                 />
+                {issues.ownership ? (
+                  <p className="text-xs text-destructive">
+                    {t(issues.ownership)}
+                  </p>
+                ) : null}
               </div>
             </div>
           )}
@@ -470,6 +524,13 @@ export function CorporateStructureForm({ data }: { data: Data }) {
               </span>{" "}
               {data.group.subsidiaries.map((c) => c.name).join(", ")}
             </div>
+          ) : null}
+          {data.group.hiddenSubsidiaryCount > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {t("corporateStructure.group.hiddenSubsidiaries", {
+                count: data.group.hiddenSubsidiaryCount,
+              })}
+            </p>
           ) : null}
         </Section>
       </fieldset>

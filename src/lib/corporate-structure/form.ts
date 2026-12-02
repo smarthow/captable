@@ -10,6 +10,8 @@ export interface CatalogEntityType {
   code: string;
   label: string;
   equityUnit: "SHARE" | "QUOTA" | "UNIT";
+  /** Template codes the entity type enables by default (preset). */
+  enabledInstrumentTemplates?: readonly string[];
 }
 
 export interface CatalogJurisdiction {
@@ -63,9 +65,24 @@ export function toUpdateInput(state: CorporateStructureFormState) {
 }
 
 /**
+ * Applies an entity type's default template toggles (as onboarding does);
+ * without defaults in the catalog the current toggles are kept.
+ */
+function withEntityDefaults(
+  templates: readonly InstrumentTemplate[],
+  entity: CatalogEntityType | undefined,
+): InstrumentTemplate[] {
+  const enabled = entity?.enabledInstrumentTemplates;
+  return templates.map((t) =>
+    enabled ? { ...t, enabled: enabled.includes(t.code) } : { ...t },
+  );
+}
+
+/**
  * Switching jurisdiction offers that pack's entity types and instrument
- * templates. Templates already enabled keep their state when the new pack
- * offers the same code. Currency and locale stay as chosen by the user.
+ * templates, enabled per the first entity type's defaults (or keeping the
+ * current toggles for codes both packs offer). Currency and locale stay as
+ * chosen by the user.
  */
 export function changeJurisdiction(
   state: CorporateStructureFormState,
@@ -74,15 +91,34 @@ export function changeJurisdiction(
 ): CorporateStructureFormState {
   const j = catalog.find((c) => c.code === code);
   if (!j) return state;
+  const entity = j.entityTypes[0];
   const current = new Map(state.instrumentTemplates.map((t) => [t.code, t]));
+  const kept = j.instrumentTemplates.map((t) => {
+    const existing = current.get(t.code);
+    return existing ? { ...t, enabled: existing.enabled } : { ...t };
+  });
   return {
     ...state,
     jurisdictionCode: j.code,
-    entityType: j.entityTypes[0]?.code ?? state.entityType,
-    instrumentTemplates: j.instrumentTemplates.map((t) => {
-      const existing = current.get(t.code);
-      return existing ? { ...t, enabled: existing.enabled } : { ...t };
-    }),
+    entityType: entity?.code ?? state.entityType,
+    instrumentTemplates: withEntityDefaults(kept, entity),
+  };
+}
+
+/** Entity type change re-applies that entity's default templates. */
+export function changeEntityType(
+  state: CorporateStructureFormState,
+  catalog: readonly CatalogJurisdiction[],
+  entityType: string,
+): CorporateStructureFormState {
+  const entity = catalog
+    .find((c) => c.code === state.jurisdictionCode)
+    ?.entityTypes.find((e) => e.code === entityType);
+  if (!entity) return state;
+  return {
+    ...state,
+    entityType,
+    instrumentTemplates: withEntityDefaults(state.instrumentTemplates, entity),
   };
 }
 
@@ -191,6 +227,29 @@ export function vestingTemplateIssues(t: VestingTemplate): MessageKey[] {
   return issues;
 }
 
+const PERCENT = /^\d{1,3}(\.\d{1,6})?$/;
+
+/** Form-level hints (currency, ownership %); the server validates again. */
+export function formIssues(state: CorporateStructureFormState): {
+  currency: MessageKey | null;
+  ownership: MessageKey | null;
+} {
+  const currency = /^[A-Z]{3}$/.test(state.functionalCurrency.trim())
+    ? null
+    : "corporateStructure.currency.invalid";
+  const pct = state.parentOwnershipPercent.trim();
+  const ownership =
+    state.parentCompanyId && pct && (!PERCENT.test(pct) || Number(pct) > 100)
+      ? "corporateStructure.group.ownershipInvalid"
+      : null;
+  return { currency, ownership };
+}
+
 export function hasFormIssues(state: CorporateStructureFormState): boolean {
-  return state.vestingTemplates.some((t) => vestingTemplateIssues(t).length);
+  const f = formIssues(state);
+  return (
+    !!f.currency ||
+    !!f.ownership ||
+    state.vestingTemplates.some((t) => vestingTemplateIssues(t).length)
+  );
 }

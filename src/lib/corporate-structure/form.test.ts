@@ -3,7 +3,9 @@ import {
   type CatalogJurisdiction,
   type CorporateStructureFormState,
   addVestingTemplate,
+  changeEntityType,
   changeJurisdiction,
+  formIssues,
   hasFormIssues,
   parseMonths,
   removeVestingTemplate,
@@ -204,5 +206,61 @@ describe("corporate structure form helpers", () => {
     expect(parseMonths("48")).toBe(48);
     expect(parseMonths("")).toBe(0);
     expect(parseMonths("-3")).toBe(0);
+  });
+
+  test("entity type changes apply that entity's default templates", () => {
+    const withDefaults: CatalogJurisdiction[] = catalog.map((j) =>
+      j.code === "US-DE"
+        ? {
+            ...j,
+            entityTypes: [
+              {
+                code: "C_CORP",
+                label: "C corporation",
+                equityUnit: "SHARE",
+                enabledInstrumentTemplates: [
+                  "POST_MONEY_SAFE",
+                  "CONVERTIBLE_NOTE",
+                ],
+              },
+              {
+                code: "LLC",
+                label: "LLC",
+                equityUnit: "UNIT",
+                enabledInstrumentTemplates: ["CONVERTIBLE_NOTE"],
+              },
+            ],
+          }
+        : j,
+    );
+    const llc = changeEntityType(base(), withDefaults, "LLC");
+    expect(llc.entityType).toBe("LLC");
+    expect(
+      llc.instrumentTemplates.filter((t) => t.enabled).map((t) => t.code),
+    ).toEqual(["CONVERTIBLE_NOTE"]);
+    // Switching jurisdiction applies the first entity type's defaults.
+    const back = changeJurisdiction(llc, withDefaults, "US-DE");
+    expect(
+      back.instrumentTemplates.filter((t) => t.enabled).map((t) => t.code),
+    ).toEqual(["POST_MONEY_SAFE", "CONVERTIBLE_NOTE"]);
+    expect(changeEntityType(base(), withDefaults, "LTDA")).toEqual(base());
+  });
+
+  test("flags invalid currency and ownership percentage", () => {
+    expect(formIssues(base())).toEqual({ currency: null, ownership: null });
+    expect(formIssues({ ...base(), functionalCurrency: "US" }).currency).toBe(
+      "corporateStructure.currency.invalid",
+    );
+    const withParent = { ...base(), parentCompanyId: "p1" };
+    expect(
+      formIssues({ ...withParent, parentOwnershipPercent: "100.5" }).ownership,
+    ).toBe("corporateStructure.group.ownershipInvalid");
+    expect(
+      formIssues({ ...withParent, parentOwnershipPercent: "abc" }).ownership,
+    ).toBe("corporateStructure.group.ownershipInvalid");
+    expect(
+      formIssues({ ...withParent, parentOwnershipPercent: "62.5" }).ownership,
+    ).toBeNull();
+    expect(hasFormIssues({ ...base(), functionalCurrency: "" })).toBe(true);
   });
 });
