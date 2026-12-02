@@ -1,8 +1,13 @@
+import { isMessageKey } from "@/lib/i18n";
 import { buildCompanyPresetFor } from "@/lib/jurisdictions";
 import { describe, expect, test } from "vitest";
 import {
+  CORPORATE_STRUCTURE_ERRORS,
+  CorporateStructureError,
   GroupStructureError,
+  PG_BIGINT_MAX,
   assertNoGroupCycle,
+  assertOfferedByPack,
   changedFields,
   corporateStructureInputSchema,
   fractionToPercent,
@@ -32,30 +37,7 @@ describe("corporateStructureInputSchema", () => {
     expect(corporateStructureInputSchema.safeParse(valid()).success).toBe(true);
   });
 
-  test("rejects entity types and templates the pack does not offer", () => {
-    const r = corporateStructureInputSchema.safeParse({
-      ...valid(),
-      entityType: "C_CORP",
-      instrumentTemplates: buildCompanyPresetFor("US-DE", "C_CORP").settings
-        .instrumentTemplates,
-    });
-    expect(paths(r)).toEqual([
-      "entityType",
-      "instrumentTemplates.0.code",
-      "instrumentTemplates.1.code",
-      "instrumentTemplates.2.code",
-    ]);
-  });
-
-  test("rejects unknown jurisdictions, currencies and locales", () => {
-    expect(
-      paths(
-        corporateStructureInputSchema.safeParse({
-          ...valid(),
-          jurisdictionCode: "XX",
-        }),
-      ),
-    ).toEqual(["jurisdictionCode"]);
+  test("rejects bad currencies and locales (client-safe schema)", () => {
     expect(
       paths(
         corporateStructureInputSchema.safeParse({
@@ -65,6 +47,36 @@ describe("corporateStructureInputSchema", () => {
         }),
       ).sort(),
     ).toEqual(["functionalCurrency", "locale"]);
+  });
+
+  test("dedupes modules and never disables the cap table", () => {
+    const r = corporateStructureInputSchema.safeParse({
+      ...valid(),
+      enabledModules: ["captable", "reports", "captable"],
+    });
+    expect(r.success && r.data.enabledModules).toEqual(["captable", "reports"]);
+    expect(
+      paths(
+        corporateStructureInputSchema.safeParse({
+          ...valid(),
+          enabledModules: ["reports"],
+        }),
+      ),
+    ).toEqual(["enabledModules"]);
+  });
+
+  test("enforces cliff ≤ vesting on the server schema", () => {
+    const v = valid();
+    const [first] = v.vestingTemplates;
+    if (!first) throw new Error("fixture");
+    expect(
+      paths(
+        corporateStructureInputSchema.safeParse({
+          ...v,
+          vestingTemplates: [{ ...first, cliffMonths: 60 }],
+        }),
+      ),
+    ).toEqual(["vestingTemplates.0.cliffMonths"]);
   });
 
   test("ownership needs a parent and must be ≤ 100%", () => {
@@ -92,6 +104,42 @@ describe("corporateStructureInputSchema", () => {
         parentOwnershipPercent: "62.5",
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("assertOfferedByPack", () => {
+  const code = (fn: () => void) => {
+    try {
+      fn();
+      return null;
+    } catch (e) {
+      return e instanceof CorporateStructureError ? e.code : String(e);
+    }
+  };
+
+  test("jurisdiction, entity type and templates must be offered", () => {
+    expect(code(() => assertOfferedByPack(valid()))).toBeNull();
+    expect(
+      code(() => assertOfferedByPack({ ...valid(), jurisdictionCode: "XX" })),
+    ).toBe("corporateStructure.error.unknownJurisdiction");
+    expect(
+      code(() => assertOfferedByPack({ ...valid(), entityType: "C_CORP" })),
+    ).toBe("corporateStructure.error.entityTypeNotOffered");
+    expect(
+      code(() =>
+        assertOfferedByPack({
+          ...valid(),
+          instrumentTemplates: buildCompanyPresetFor("US-DE", "C_CORP").settings
+            .instrumentTemplates,
+        }),
+      ),
+    ).toBe("corporateStructure.error.templateNotOffered");
+  });
+
+  test("every error code has an en/pt-BR message", () => {
+    for (const key of Object.keys(CORPORATE_STRUCTURE_ERRORS)) {
+      expect(isMessageKey(key), key).toBe(true);
+    }
   });
 });
 
@@ -164,7 +212,7 @@ describe("shareClassSeeds", () => {
     const preset = buildCompanyPresetFor("BR", "LTDA");
     expect(() =>
       shareClassSeeds(preset, { authorizedShares: [], approvalDate }),
-    ).toThrow(/quotas/);
+    ).toThrow(CorporateStructureError);
     const [quotas] = shareClassSeeds(preset, {
       authorizedShares: ["100000"],
       approvalDate,
@@ -176,25 +224,51 @@ describe("shareClassSeeds", () => {
 });
 
 describe("onboardingJurisdictionSchema", () => {
-  test("validates against the pack", () => {
-    const base = {
-      jurisdictionCode: "US-DE",
-      entityType: "LLC",
-      functionalCurrency: "USD",
-      locale: "en-US",
-      authorizedShares: ["1000000"],
-    };
+  const base = {
+    jurisdictionCode: "US-DE",
+    entityType: "LLC",
+    functionalCurrency: "USD",
+    locale: "en-US",
+    authorizedShares: ["1000000"],
+  };
+
+  test("validates shape; pack offering is checked on the server", () => {
     expect(onboardingJurisdictionSchema.safeParse(base).success).toBe(true);
-    expect(
-      paths(
-        onboardingJurisdictionSchema.safeParse({ ...base, entityType: "SA" }),
-      ),
-    ).toEqual(["entityType"]);
+    expect(() => assertOfferedByPack({ ...base, entityType: "SA" })).toThrow(
+      CorporateStructureError,
+    );
     expect(
       paths(
         onboardingJurisdictionSchema.safeParse({
           ...base,
           authorizedShares: ["1.5"],
+        }),
+      ),
+    ).toEqual(["authorizedShares.0"]);
+  });
+
+  test("authorized amounts fit a Postgres bigint", () => {
+    const ok = PG_BIGINT_MAX.toString();
+    const tooBig = (PG_BIGINT_MAX + 1n).toString();
+    expect(
+      onboardingJurisdictionSchema.safeParse({
+        ...base,
+        authorizedShares: [ok],
+      }).success,
+    ).toBe(true);
+    expect(
+      paths(
+        onboardingJurisdictionSchema.safeParse({
+          ...base,
+          authorizedShares: [tooBig],
+        }),
+      ),
+    ).toEqual(["authorizedShares.0"]);
+    expect(
+      paths(
+        onboardingJurisdictionSchema.safeParse({
+          ...base,
+          authorizedShares: ["0"],
         }),
       ),
     ).toEqual(["authorizedShares.0"]);
