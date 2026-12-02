@@ -16,9 +16,16 @@ import {
 } from "@/server/oauth/authorize";
 import { handleRegister, handleToken } from "@/server/oauth/handlers";
 import { RateLimiter } from "@/server/oauth/rate-limit";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { handleMcpRequest as HandleMcpRequest } from "../http";
 import { TOOLS } from "../tools";
+
+// authorize() → access-control.ts calls React's server-only `cache()` at module
+// load; outside a React server request it is just memoization, so use identity.
+vi.mock("react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react")>()),
+  cache: <T>(fn: T) => fn,
+}));
 
 const REDIRECT = "https://client.example/callback";
 
