@@ -1,4 +1,4 @@
-import { Decimal } from "../shared/decimal";
+import { Decimal } from "@/lib/captable/decimal";
 import type { RuleIssue } from "../shared/rules";
 
 const P = "br";
@@ -8,8 +8,11 @@ export interface CapitalClass {
   classId: string;
   name: string;
   classType: "COMMON" | "PREFERRED";
-  /** Preferred shares/quotas without voting rights. */
-  votingRights: boolean;
+  /**
+   * Voting rights: preferred shares without votes or with restricted votes
+   * both count toward the 50% limit (Lei 6.404/76 art. 15 §2º).
+   */
+  voting: "FULL" | "RESTRICTED" | "NONE";
   /** Quotas or shares subscribed. */
   subscribed: bigint;
   /** Nominal value per unit; `null` for S.A. shares without par value. */
@@ -54,6 +57,7 @@ export function validateCapitalSocial(input: CapitalSocialInput): RuleIssue[] {
           code: `${P}.quota_nominal_value_required`,
           severity: "error",
           subjectId: c.classId,
+          shareClassId: c.classId,
           reference: "Código Civil art. 1.055",
           message: `${c.name}: quotas must have a positive nominal value.`,
           params: { className: c.name },
@@ -107,7 +111,7 @@ export function validateCapitalSocial(input: CapitalSocialInput): RuleIssue[] {
   if (input.entityType === "SA") {
     const allShares = input.classes.reduce((s, c) => s + c.subscribed, 0n);
     const nonVoting = input.classes
-      .filter((c) => c.classType === "PREFERRED" && !c.votingRights)
+      .filter((c) => c.classType === "PREFERRED" && c.voting !== "FULL")
       .reduce((s, c) => s + c.subscribed, 0n);
     // Non-voting (or restricted-vote) preferred shares ≤ 50% of all shares.
     if (allShares > 0n && nonVoting * 2n > allShares) {
@@ -115,7 +119,7 @@ export function validateCapitalSocial(input: CapitalSocialInput): RuleIssue[] {
         code: `${P}.non_voting_preferred_limit`,
         severity: "error",
         reference: "Lei 6.404/76 art. 15 §2º",
-        message: `Non-voting preferred shares (${nonVoting}) exceed 50% of all issued shares (${allShares}).`,
+        message: `Non-voting or restricted-vote preferred shares (${nonVoting}) exceed 50% of all issued shares (${allShares}).`,
         params: {
           nonVoting: nonVoting.toString(),
           total: allShares.toString(),
@@ -146,50 +150,106 @@ export function validateCapitalSocial(input: CapitalSocialInput): RuleIssue[] {
 
 /** Limits of the angel investment contract (LC 123/2006 art. 61-A). */
 export const INVESTIMENTO_ANJO_LIMITS = {
-  maxRemunerationMonths: 84, // § 4º, III – up to 7 years
+  maxContractMonths: 84, // § 1º – contract term up to 7 years
+  maxRemunerationMonths: 84, // § 4º, III – remunerated for up to 7 years
   minRedemptionLockMonths: 24, // § 7º – at least 2 years after contribution
 } as const;
+
+const isWholeMonths = (n: number) => Number.isInteger(n) && n >= 0;
 
 export function validateInvestimentoAnjo(input: {
   instrumentId: string;
   principal: Decimal;
+  /** Contract term (vigência) in months. */
+  contractMonths: number;
   remunerationMonths: number;
   redemptionLockMonths: number;
+  /** Company facts, when known. */
+  company?: {
+    entityType?: string;
+    /** Simples Nacional size: ME / EPP, or OTHER when neither. */
+    size?: "ME" | "EPP" | "OTHER";
+  };
 }): RuleIssue[] {
   const ref = "LC 123/2006 art. 61-A (redação da LC 182/2021)";
   const issues: RuleIssue[] = [];
-  if (!input.principal.greaterThan(0)) {
+  const error = (
+    code: string,
+    message: string,
+    reference?: string,
+    params?: Record<string, string>,
+  ) =>
     issues.push({
-      code: `${P}.anjo_principal_required`,
+      code: `${P}.${code}`,
       severity: "error",
       subjectId: input.instrumentId,
-      message: "The angel contribution must be greater than zero.",
+      message,
+      ...(reference ? { reference } : {}),
+      ...(params ? { params } : {}),
     });
+
+  // Only microempresas and EPPs may take angel contributions; sociedades por
+  // ações are never ME/EPP (art. 3º §4º, X).
+  if (input.company?.entityType === "SA" || input.company?.size === "OTHER") {
+    error(
+      "anjo_requires_me_epp",
+      "Angel investment contracts are only available to microenterprises and small businesses (ME/EPP); sociedades anônimas do not qualify.",
+      "LC 123/2006 arts. 3º §4º X e 61-A",
+    );
+  }
+  if (!input.principal.greaterThan(0)) {
+    error(
+      "anjo_principal_required",
+      "The angel contribution must be greater than zero.",
+    );
+  }
+  for (const [field, value] of [
+    ["contractMonths", input.contractMonths],
+    ["remunerationMonths", input.remunerationMonths],
+    ["redemptionLockMonths", input.redemptionLockMonths],
+  ] as const) {
+    if (!isWholeMonths(value)) {
+      error(
+        "anjo_invalid_months",
+        `${field} must be a whole number of months.`,
+        undefined,
+        { field, value: String(value) },
+      );
+    }
   }
   if (
+    isWholeMonths(input.contractMonths) &&
+    input.contractMonths > INVESTIMENTO_ANJO_LIMITS.maxContractMonths
+  ) {
+    error(
+      "anjo_contract_term",
+      `The participation contract may last at most ${INVESTIMENTO_ANJO_LIMITS.maxContractMonths} months (7 years).`,
+      `${ref}, § 1º`,
+      { months: String(input.contractMonths) },
+    );
+  }
+  if (
+    isWholeMonths(input.remunerationMonths) &&
     input.remunerationMonths > INVESTIMENTO_ANJO_LIMITS.maxRemunerationMonths
   ) {
-    issues.push({
-      code: `${P}.anjo_remuneration_term`,
-      severity: "error",
-      subjectId: input.instrumentId,
-      reference: `${ref}, § 4º, III`,
-      message: `Angel investors may be remunerated for at most ${INVESTIMENTO_ANJO_LIMITS.maxRemunerationMonths} months (7 years).`,
-      params: { months: String(input.remunerationMonths) },
-    });
+    error(
+      "anjo_remuneration_term",
+      `Angel investors may be remunerated for at most ${INVESTIMENTO_ANJO_LIMITS.maxRemunerationMonths} months (7 years).`,
+      `${ref}, § 4º, III`,
+      { months: String(input.remunerationMonths) },
+    );
   }
   if (
+    isWholeMonths(input.redemptionLockMonths) &&
     input.redemptionLockMonths <
-    INVESTIMENTO_ANJO_LIMITS.minRedemptionLockMonths
+      INVESTIMENTO_ANJO_LIMITS.minRedemptionLockMonths
   ) {
-    issues.push({
-      code: `${P}.anjo_redemption_lock`,
-      severity: "error",
-      subjectId: input.instrumentId,
-      reference: `${ref}, § 7º`,
-      message: `Redemption may only be exercised at least ${INVESTIMENTO_ANJO_LIMITS.minRedemptionLockMonths} months after the contribution.`,
-      params: { months: String(input.redemptionLockMonths) },
-    });
+    error(
+      "anjo_redemption_lock",
+      `Redemption may only be exercised at least ${INVESTIMENTO_ANJO_LIMITS.minRedemptionLockMonths} months after the contribution.`,
+      `${ref}, § 7º`,
+      { months: String(input.redemptionLockMonths) },
+    );
   }
   return issues;
 }

@@ -1,4 +1,4 @@
-import { Decimal } from "../shared/decimal";
+import { Decimal } from "@/lib/captable/decimal";
 import { type RuleIssue, isoDate } from "../shared/rules";
 
 /**
@@ -44,6 +44,11 @@ export interface PositionHolding {
   className: string;
   /** Shares or quotas held on 31/12. */
   quantity: bigint;
+  /**
+   * Held on 31/12 of the previous year (IRPF shows both columns). Lines with
+   * zero today but a prior-year position are kept.
+   */
+  priorQuantity?: bigint | null;
   /** Acquisition cost in the functional currency, when known per class. */
   costBasis?: Decimal | null;
   /** Historical acquisition cost in BRL, when known per class. */
@@ -67,6 +72,7 @@ export interface PositionReportInput {
 export interface PositionReportLine {
   className: string;
   quantity: string;
+  priorQuantity: string | null;
   costBasis: string | null;
   costBasisBrl: string | null;
   fairValue: string | null;
@@ -77,7 +83,8 @@ export interface PositionReportRow {
   stakeholderId: string;
   stakeholderName: string;
   lines: PositionReportLine[];
-  totalCostBasis: string;
+  /** Null when any holding's cost is unknown (never a silent zero). */
+  totalCostBasis: string | null;
   /** Historical BRL cost; null when it was not provided. */
   totalCostBasisBrl: string | null;
 }
@@ -135,10 +142,20 @@ export function brYearEndPositionReport(
     }
   }
 
+  const holdingsOf = (id: string) =>
+    input.holdings.filter(
+      (h) =>
+        h.stakeholderId === id &&
+        (h.quantity > 0n || (h.priorQuantity ?? 0n) > 0n),
+    );
+
   const residents = input.stakeholders.filter(
     (s) => s.taxResidence?.toUpperCase() === "BR",
   );
-  const unknown = input.stakeholders.filter((s) => !s.taxResidence);
+  // Only holders matter: someone with no position is not "excluded".
+  const unknown = input.stakeholders.filter(
+    (s) => !s.taxResidence && holdingsOf(s.id).length > 0,
+  );
   for (const s of unknown) {
     warnings.push({
       code: "br.tax_residence_unknown",
@@ -151,17 +168,17 @@ export function brYearEndPositionReport(
 
   const rows: PositionReportRow[] = [];
   for (const s of residents) {
-    const holdings = input.holdings.filter(
-      (h) => h.stakeholderId === s.id && h.quantity > 0n,
-    );
+    const holdings = holdingsOf(s.id);
     if (holdings.length === 0) continue;
 
-    let total = new Decimal(0);
+    // Totals are only reported when every component is known: a missing
+    // cost must never become a silent 0.00 in an IRPF statement.
+    let total: Decimal | null = new Decimal(0);
     let totalBrl: Decimal | null = new Decimal(0);
     const lines: PositionReportLine[] = [];
     for (const h of holdings) {
       const cost = h.costBasis ?? null;
-      if (cost) total = total.plus(cost);
+      total = cost && total ? total.plus(cost) : null;
       // In BRL companies the functional-currency cost already is the BRL cost.
       const costBrl = isBrl ? cost : h.costBasisBrl ?? null;
       totalBrl = costBrl && totalBrl ? totalBrl.plus(costBrl) : null;
@@ -170,6 +187,10 @@ export function brYearEndPositionReport(
       lines.push({
         className: h.className,
         quantity: h.quantity.toString(),
+        priorQuantity:
+          h.priorQuantity === undefined || h.priorQuantity === null
+            ? null
+            : h.priorQuantity.toString(),
         costBasis: cost ? money(cost) : null,
         costBasisBrl: costBrl ? money(costBrl) : null,
         fairValue: fv ? money(fv) : null,
@@ -181,7 +202,15 @@ export function brYearEndPositionReport(
     if (isBrl) totalBrl = total;
     else if (s.costBasisBrl) totalBrl = s.costBasisBrl;
 
-    if (totalBrl === null) {
+    if (total === null) {
+      warnings.push({
+        code: "br.cost_basis_missing",
+        severity: "warning",
+        subjectId: s.id,
+        message: `${s.name}: acquisition cost is unknown for at least one holding (e.g. received by transfer or conversion); enter it before filing.`,
+        params: { name: s.name },
+      });
+    } else if (totalBrl === null) {
       warnings.push({
         code: "br.historical_brl_cost_missing",
         severity: "warning",
@@ -196,8 +225,8 @@ export function brYearEndPositionReport(
       stakeholderId: s.id,
       stakeholderName: s.name,
       lines,
-      totalCostBasis: money(total),
-      totalCostBasisBrl: totalBrl ? money(totalBrl) : null,
+      totalCostBasis: total ? money(total) : null,
+      totalCostBasisBrl: total && totalBrl ? money(totalBrl) : null,
     });
   }
 
@@ -207,7 +236,8 @@ export function brYearEndPositionReport(
     asOf: isoDate(asOf),
     functionalCurrency: input.functionalCurrency.toUpperCase(),
     exchangeRate: rate ? rate.toString() : null,
-    exchangeRateDate: isBrl || !input.ptax ? null : isoDate(input.ptax.date),
+    exchangeRateDate:
+      !isBrl && hasPtax && input.ptax ? isoDate(input.ptax.date) : null,
     rows,
     warnings,
   };

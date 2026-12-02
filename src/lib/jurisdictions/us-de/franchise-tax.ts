@@ -1,4 +1,4 @@
-import { Decimal } from "../shared/decimal";
+import { Decimal } from "@/lib/captable/decimal";
 
 /**
  * Delaware franchise tax estimator for corporations.
