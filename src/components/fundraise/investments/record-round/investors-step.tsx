@@ -23,13 +23,20 @@ import {
   useStepper,
 } from "@/components/ui/stepper";
 import { ZodRoundInvestorSchema } from "@/lib/fundraise/schema";
-import { useFormValueUpdater } from "@/providers/form-value-provider";
+import {
+  useFormValueState,
+  useFormValueUpdater,
+} from "@/providers/form-value-provider";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { RiAddLine, RiDeleteBinLine } from "@remixicon/react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { NumericFormat } from "react-number-format";
 import { z } from "zod";
-import type { RecordRoundFormValues, RecordRoundOptions } from "./types";
+import {
+  type RecordRoundFormValues,
+  type RecordRoundOptions,
+  dateInputValue,
+} from "./types";
 
 const formSchema = z.object({
   investors: z
@@ -41,6 +48,7 @@ type TFormInput = z.input<typeof formSchema>;
 export function InvestorsStep({ stakeholders, currency }: RecordRoundOptions) {
   const { next } = useStepper();
   const setValue = useFormValueUpdater<Partial<RecordRoundFormValues>>();
+  const saved = useFormValueState<Partial<RecordRoundFormValues>>().investors;
   const emptyInvestor = {
     stakeholderId: "",
     originalAmount: "",
@@ -48,7 +56,10 @@ export function InvestorsStep({ stakeholders, currency }: RecordRoundOptions) {
   };
   const form = useForm<TFormInput>({
     resolver: zodResolver(formSchema),
-    defaultValues: { investors: [emptyInvestor] },
+    // Seeded from the shared state so going Back keeps what was entered.
+    defaultValues: {
+      investors: saved?.length ? saved : [emptyInvestor],
+    },
   });
   const { fields, append, remove } = useFieldArray({
     control: form.control,
@@ -179,7 +190,7 @@ export function InvestorsStep({ stakeholders, currency }: RecordRoundOptions) {
                           <FormControl>
                             <Input
                               type="date"
-                              value={String(field.value ?? "")}
+                              value={dateInputValue(field.value)}
                               onChange={(e) =>
                                 field.onChange(e.target.value || undefined)
                               }

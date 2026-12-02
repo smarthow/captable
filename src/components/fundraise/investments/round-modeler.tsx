@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  currencyMinorUnits,
   formatMoney,
   formatPct,
   formatPrice,
@@ -49,7 +50,7 @@ const MoneyInput = ({
   <NumericFormat
     id={id}
     thousandSeparator
-    decimalScale={2}
+    decimalScale={currencyMinorUnits(currency)}
     allowNegative={false}
     prefix={`${currency} `}
     value={value}

@@ -23,12 +23,19 @@ import {
   useStepper,
 } from "@/components/ui/stepper";
 import { ROUND_TYPES, ZodRoundDetailsSchema } from "@/lib/fundraise/schema";
-import { useFormValueUpdater } from "@/providers/form-value-provider";
+import {
+  useFormValueState,
+  useFormValueUpdater,
+} from "@/providers/form-value-provider";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { NumericFormat } from "react-number-format";
 import type { z } from "zod";
-import type { RecordRoundFormValues, RecordRoundOptions } from "./types";
+import {
+  type RecordRoundFormValues,
+  type RecordRoundOptions,
+  dateInputValue,
+} from "./types";
 
 type TDetailsInput = z.input<typeof ZodRoundDetailsSchema>;
 
@@ -38,9 +45,13 @@ export function RoundDetailsStep({
 }: RecordRoundOptions) {
   const { next } = useStepper();
   const setValue = useFormValueUpdater<Partial<RecordRoundFormValues>>();
+  // Seeded from the shared state so going Back keeps what was entered.
+  const saved = useFormValueState<Partial<RecordRoundFormValues>>().details;
   const form = useForm<TDetailsInput>({
     resolver: zodResolver(ZodRoundDetailsSchema),
-    defaultValues: { name: "", roundType: "SEED", pricePerShare: "" },
+    defaultValues: saved
+      ? saved
+      : { name: "", roundType: "SEED", pricePerShare: "" },
   });
 
   const onSubmit = (data: TDetailsInput) => {
@@ -166,7 +177,7 @@ export function RoundDetailsStep({
                 <FormControl>
                   <Input
                     type="date"
-                    value={String(field.value ?? "")}
+                    value={dateInputValue(field.value)}
                     onChange={(e) => field.onChange(e.target.value)}
                   />
                 </FormControl>
@@ -183,7 +194,7 @@ export function RoundDetailsStep({
                 <FormControl>
                   <Input
                     type="date"
-                    value={String(field.value ?? "")}
+                    value={dateInputValue(field.value)}
                     onChange={(e) =>
                       field.onChange(e.target.value || undefined)
                     }
