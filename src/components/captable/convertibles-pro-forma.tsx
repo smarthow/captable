@@ -14,6 +14,7 @@ import {
   formatMoney,
   formatPercent,
   formatShares,
+  moneyByCurrency,
 } from "@/lib/captable-view/format";
 import type {
   CapTableViewModel,
@@ -141,7 +142,14 @@ const ConvertiblesProFormaSection = ({ view }: ConvertiblesProFormaProps) => {
             <TableRow>
               <TableCell colSpan={2}>Total</TableCell>
               <TableCell className="whitespace-nowrap text-right tabular-nums">
-                {formatMoney(convertibles.totals.principal, locale)}
+                {convertibles.totals.principalInOtherCurrencies
+                  ? moneyByCurrency(
+                      convertibles.totals.principalByCurrency,
+                      convertibles.totals.principal.currency,
+                    )
+                      .map((total) => formatMoney(total, locale))
+                      .join(" + ")
+                  : formatMoney(convertibles.totals.principal, locale)}
               </TableCell>
               <TableCell colSpan={2} />
               <TableCell className="whitespace-nowrap text-right tabular-nums">

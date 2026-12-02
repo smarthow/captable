@@ -116,6 +116,37 @@ Additions in the engine PR (W4): `PositionsSnapshot.investedByStakeholder`
 including holders who have fully exited; Decimal, functional currency), `ConversionResult.postMoneyOwnership?` (set by
 `modelPricedRound`).
 
+**Multiple currencies.** Production callers MUST pass
+`positionsAsOf(..., { functionalCurrency })` (the company's
+`CompanySettings.functionalCurrency`). The fallback when it's omitted (the
+first share issuance's currency) is only for tests and hand-built inputs. Functional totals (`investedByStakeholder`,
+`CapTableRow.invested`, `CapTable.totalInvested`) include an amount only when
+it is in the functional currency, or when its `LedgerEntry.amountInFunctionalCurrency`
+carries a stored FX result. Map rows with
+`ledgerEntriesFromPrisma(rows, functionalCurrency)` (load them with
+`include: { investment: { select: { amount: true, currency: true } } }`); it sets
+`amountInFunctionalCurrency = Investment.amount` for foreign rows linked to a
+functional-currency Investment. For other FX sources use
+`ledgerEntryFromPrisma(row, { amountInFunctionalCurrency })`
+(e.g. `originalAmount × fxRate`).
+Foreign amounts are never summed raw:
+
+- `PositionsSnapshot.investedByStakeholderByCurrency`,
+  `CapTableRow.investedByCurrency`, `CapTable.investedByCurrency`: raw amounts
+  per ISO-4217 currency (functional included).
+- `investedInOtherCurrencies: boolean` (snapshot and table): true when some
+  foreign amount had no FX and is missing from the functional totals, so show
+  the `…ByCurrency` map next to them.
+- `PositionsSnapshot.functionalCurrency` / `CapTable.functionalCurrency`.
+- All new fields are optional in the types, so hand-built snapshots and
+  tables still compile; the engine always fills them.
+- Convertible principal is already per currency: `outstandingPrincipal(snapshot)`.
+
+Naming convention, shared with the fundraise view-model (W9):
+`<thing>ByCurrency: Record<ISO4217, Decimal>` holds raw per-currency amounts,
+and `<thing>InOtherCurrencies: boolean` flags amounts left out of
+functional totals.
+
 **Engine extensions owned by other workers** (added after the contract merges;
 W3 ships no stubs for them):
 

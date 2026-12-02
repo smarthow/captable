@@ -56,7 +56,15 @@ function securityIdOf(e: LedgerEntry): string | null {
 export function positionsAsOf(
   ledger: readonly LedgerEntry[],
   asOf: Date,
-  options: { equityPlans?: readonly EquityPlanInput[] } = {},
+  options: {
+    equityPlans?: readonly EquityPlanInput[];
+    /**
+     * Company functional currency (ISO-4217) for invested totals. When
+     * omitted, the currency of the first share issuance with an amount is
+     * used, so single-currency ledgers behave as before.
+     */
+    functionalCurrency?: string;
+  } = {},
 ): PositionsSnapshot {
   const positions = new Map<string, MutablePosition>();
   const pools = new Map<string, MutablePool>();
@@ -74,6 +82,28 @@ export function positionsAsOf(
   }
 
   const invested = new Map<string, Decimal>();
+  const investedRaw = new Map<string, Map<string, Decimal>>();
+  let functionalCurrency: string | null = options.functionalCurrency ?? null;
+  let investedInOtherCurrencies = false;
+  /** Record cash paid for a share issuance (raw per currency + functional). */
+  const addInvested = (holder: string, e: LedgerEntry, amount: Decimal) => {
+    const byCurrency = investedRaw.get(holder) ?? new Map<string, Decimal>();
+    byCurrency.set(
+      e.currency,
+      (byCurrency.get(e.currency) ?? ZERO).plus(amount),
+    );
+    investedRaw.set(holder, byCurrency);
+
+    functionalCurrency ??= e.currency;
+    let functional: Decimal | null = null;
+    if (e.currency === functionalCurrency) functional = amount;
+    else if (e.amountInFunctionalCurrency) {
+      functional = e.amountInFunctionalCurrency;
+    } else investedInOtherCurrencies = true;
+    if (functional) {
+      invested.set(holder, (invested.get(holder) ?? ZERO).plus(functional));
+    }
+  };
   let opened = 0;
   const keyOf = (holder: string, kind: SecurityKind, securityId: string) =>
     `${holder}\u0000${kind}\u0000${securityId}`;
@@ -200,7 +230,7 @@ export function positionsAsOf(
         } else {
           credit(e, holder, e.quantity, securityId, null);
           if (e.kind === "SHARE" && e.amount) {
-            invested.set(holder, (invested.get(holder) ?? ZERO).plus(e.amount));
+            addInvested(holder, e, e.amount);
           }
           if (e.kind === "OPTION") {
             const pool = optionPool(e);
@@ -347,6 +377,11 @@ export function positionsAsOf(
     positions: outPositions,
     pools: outPools,
     investedByStakeholder: Object.fromEntries(invested),
+    functionalCurrency,
+    investedByStakeholderByCurrency: Object.fromEntries(
+      [...investedRaw].map(([holder, m]) => [holder, Object.fromEntries(m)]),
+    ),
+    investedInOtherCurrencies,
   };
 }
 
