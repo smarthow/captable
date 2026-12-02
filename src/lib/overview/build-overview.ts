@@ -297,12 +297,11 @@ export const buildOverview = ({
   const amountRaised = money(toDecimal(equity.amount).plus(principal));
 
   const others = new Map(otherEquity);
-  for (const total of view.convertibles.totals.principalByCurrency) {
-    if (total.currency === currency) continue;
-    others.set(
-      total.currency,
-      (others.get(total.currency) ?? ZERO).plus(toDecimal(total.amount)),
-    );
+  for (const [ccy, amount] of Object.entries(
+    view.convertibles.totals.principalByCurrency,
+  )) {
+    if (ccy === currency) continue;
+    others.set(ccy, (others.get(ccy) ?? ZERO).plus(toDecimal(amount)));
   }
   const otherCurrencies = [...others]
     .filter(([, amount]) => amount.gt(0))

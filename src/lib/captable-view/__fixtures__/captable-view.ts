@@ -204,7 +204,8 @@ export const fullyDilutedFixture: CapTableViewModel = {
     ],
     totals: {
       principal: USD("750000.00"),
-      principalByCurrency: [USD("750000.00")],
+      principalByCurrency: { USD: "750000.00" },
+      principalInOtherCurrencies: false,
       asConvertedShares: "750000",
     },
   },
@@ -265,7 +266,8 @@ export const emptyFixture: CapTableViewModel = {
     assumptions: [],
     totals: {
       principal: USD("0"),
-      principalByCurrency: [USD("0")],
+      principalByCurrency: { USD: "0" },
+      principalInOtherCurrencies: false,
       asConvertedShares: "0",
     },
   },

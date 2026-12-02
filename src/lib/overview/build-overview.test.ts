@@ -198,7 +198,8 @@ describe("buildOverview", () => {
           ...fullyDilutedFixture.convertibles,
           totals: {
             principal: { amount: "1000000.00", currency: "USD" },
-            principalByCurrency: [{ amount: "1000000.00", currency: "USD" }],
+            principalByCurrency: { USD: "1000000.00" },
+            principalInOtherCurrencies: false,
             asConvertedShares: "750000",
           },
         },
@@ -289,10 +290,11 @@ describe("buildOverview", () => {
       amount: "200000",
       currency: "USD",
     });
-    expect(view.convertibles.totals.principalByCurrency).toEqual([
-      { amount: "200000", currency: "USD" },
-      { amount: "500000", currency: "EUR" },
-    ]);
+    expect(view.convertibles.totals.principalByCurrency).toEqual({
+      USD: "200000",
+      EUR: "500000",
+    });
+    expect(view.convertibles.totals.principalInOtherCurrencies).toBe(true);
 
     const overview = buildOverview({
       view,

@@ -121,10 +121,15 @@ export type ConvertiblesProForma = {
      */
     principal: Money;
     /**
-     * Principal per ISO-4217 currency, functional currency first (always
-     * present, possibly "0"), then the others alphabetically.
+     * Raw principal per ISO-4217 currency, in its own currency (functional
+     * currency included). Same convention as the engine's `*ByCurrency`.
      */
-    principalByCurrency: Money[];
+    principalByCurrency: Record<string, DecimalString>;
+    /**
+     * True when some principal is in a non-functional currency and is not
+     * part of `principal`; the UI must then show `principalByCurrency`.
+     */
+    principalInOtherCurrencies: boolean;
     asConvertedShares: ShareCount;
   };
 };

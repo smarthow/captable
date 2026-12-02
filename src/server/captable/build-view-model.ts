@@ -434,11 +434,9 @@ export const buildCapTableViewModel = (
       ),
     );
   }
-  const principalTotals = [...principalByCurrency]
-    .sort(([a], [b]) =>
-      a === currency ? -1 : b === currency ? 1 : a.localeCompare(b),
-    )
-    .map(([ccy, amount]) => money(amount, ccy));
+  const principalInOtherCurrencies = instruments.some(
+    (instrument) => instrument.currency !== currency,
+  );
 
   return {
     companyId: inputs.companyId,
@@ -489,7 +487,10 @@ export const buildCapTableViewModel = (
           principalByCurrency.get(currency) ?? toDecimal(0),
           currency,
         ),
-        principalByCurrency: principalTotals,
+        principalByCurrency: Object.fromEntries(
+          [...principalByCurrency].map(([ccy, amount]) => [ccy, exact(amount)]),
+        ),
+        principalInOtherCurrencies,
         asConvertedShares: (proForma?.conversions ?? [])
           .reduce((sum, c) => sum + c.shares, 0n)
           .toString(),
