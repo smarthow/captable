@@ -29,6 +29,10 @@ export interface BrComplianceInput {
   /** Fiscal year end month (1–12). Defaults to December. */
   fiscalYearEndMonth?: number;
   corporateActs: PendingCorporateAct[];
+  /**
+   * Outstanding convertibles only (not converted or repaid). Matured ones are
+   * reported as overdue.
+   */
   convertibles: ConvertibleMaturity[];
 }
 
@@ -96,7 +100,6 @@ export function brComplianceEvents(
   }
 
   for (const c of input.convertibles) {
-    if (compareDates(c.maturityDate, input.asOf) < 0) continue;
     events.push(
       complianceEvent({
         asOf: input.asOf,
@@ -104,7 +107,8 @@ export function brComplianceEvents(
         title: `Vencimento – ${c.title}`,
         dueDate: c.maturityDate,
         relatedId: c.instrumentId,
-        description: "Convertible instrument reaches maturity.",
+        description:
+          "Convertible instrument reaches maturity; convert, repay or extend it.",
       }),
     );
   }

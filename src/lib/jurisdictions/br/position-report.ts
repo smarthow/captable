@@ -7,7 +7,14 @@ import { type RuleIssue, isoDate } from "../shared/rules";
  * IRPF ("bens e direitos") and CBE declarations.
  *
  * Positions come from the cap table engine (`positionsAsOf`); this module only
- * filters residents, converts with the user-provided PTAX rate and totals.
+ * filters residents and totals.
+ *
+ * BRL values follow the IRPF rules:
+ * - cost basis in BRL is the *historical* acquisition cost, each contribution
+ *   converted at the PTAX of its payment date (Lei 14.754/2023 and the IRPF
+ *   instructions). It is an input (`costBasisBrl`), never derived from the
+ *   year-end rate, so it does not move with the exchange rate;
+ * - the user-provided year-end PTAX converts only the fair value (CBE).
  */
 
 export interface PtaxRate {
@@ -28,6 +35,8 @@ export interface PositionStakeholder {
    * per stakeholder (e.g. capital invested). Overrides the sum of holdings.
    */
   costBasis?: Decimal | null;
+  /** Historical acquisition cost in BRL (sum of contributions at their PTAX). */
+  costBasisBrl?: Decimal | null;
 }
 
 export interface PositionHolding {
@@ -37,12 +46,17 @@ export interface PositionHolding {
   quantity: bigint;
   /** Acquisition cost in the functional currency, when known per class. */
   costBasis?: Decimal | null;
+  /** Historical acquisition cost in BRL, when known per class. */
+  costBasisBrl?: Decimal | null;
 }
 
 export interface PositionReportInput {
   year: number;
   functionalCurrency: string;
-  /** Required when the functional currency is not BRL. */
+  /**
+   * Year-end PTAX, required when the functional currency is not BRL. Used
+   * only for fair values, never for the cost basis.
+   */
   ptax?: PtaxRate | null;
   stakeholders: PositionStakeholder[];
   holdings: PositionHolding[];
@@ -64,7 +78,8 @@ export interface PositionReportRow {
   stakeholderName: string;
   lines: PositionReportLine[];
   totalCostBasis: string;
-  totalCostBasisBrl: string;
+  /** Historical BRL cost; null when it was not provided. */
+  totalCostBasisBrl: string | null;
 }
 
 export interface PositionReport {
@@ -135,28 +150,47 @@ export function brYearEndPositionReport(
     if (holdings.length === 0) continue;
 
     let total = new Decimal(0);
-    const lines = holdings.map((h) => {
+    let totalBrl: Decimal | null = new Decimal(0);
+    const lines: PositionReportLine[] = [];
+    for (const h of holdings) {
       const cost = h.costBasis ?? null;
       if (cost) total = total.plus(cost);
+      // In BRL companies the functional-currency cost already is the BRL cost.
+      const costBrl = isBrl ? cost : h.costBasisBrl ?? null;
+      totalBrl = costBrl && totalBrl ? totalBrl.plus(costBrl) : null;
       const fvUnit = input.fairValuePerUnit?.[h.className];
       const fv = fvUnit ? fvUnit.times(h.quantity.toString()) : null;
-      return {
+      lines.push({
         className: h.className,
         quantity: h.quantity.toString(),
         costBasis: cost ? money(cost) : null,
-        costBasisBrl: cost ? money(cost.times(rate)) : null,
+        costBasisBrl: costBrl ? money(costBrl) : null,
         fairValue: fv ? money(fv) : null,
         fairValueBrl: fv ? money(fv.times(rate)) : null,
-      };
-    });
+      });
+    }
 
     if (s.costBasis) total = s.costBasis;
+    if (isBrl) totalBrl = total;
+    else if (s.costBasisBrl) totalBrl = s.costBasisBrl;
+
+    if (totalBrl === null) {
+      warnings.push({
+        code: "br.historical_brl_cost_missing",
+        severity: "warning",
+        subjectId: s.id,
+        reference: "Lei 14.754/2023",
+        message: `${s.name}: historical acquisition cost in BRL is unknown; IRPF requires each contribution converted at the PTAX of its payment date.`,
+        params: { name: s.name },
+      });
+    }
+
     rows.push({
       stakeholderId: s.id,
       stakeholderName: s.name,
       lines,
       totalCostBasis: money(total),
-      totalCostBasisBrl: money(total.times(rate)),
+      totalCostBasisBrl: totalBrl ? money(totalBrl) : null,
     });
   }
 
