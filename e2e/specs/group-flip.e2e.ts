@@ -107,7 +107,8 @@ test.describe("Scenario 3 — US-DE parent with 100% BR Ltda subsidiary", () => 
 
         const restricted = card.getByTestId("group-company-restricted");
         await expect(restricted).toContainText("Parent company (no access)");
-        await expect(restricted).toContainText("100.00%");
+        // The subsidiary's locale is pt-BR: the stake is formatted as 100,00%.
+        await expect(restricted).toContainText("100,00%");
         await expect(card.getByText(parent.company.name)).toHaveCount(0);
         await expect(card.getByText("US-DE")).toHaveCount(0);
       });
