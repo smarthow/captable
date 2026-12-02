@@ -85,6 +85,8 @@ export const AuditSchema = z.object({
     "passkey.created",
     "passkey.deleted",
     "passkey.updated",
+
+    "report.generated",
   ]),
   occurredAt: z.date().optional(),
   actor: z.object({
@@ -112,6 +114,7 @@ export const AuditSchema = z.object({
         "template",
         "passkey",
         "convertibleNote",
+        "report",
       ]),
       id: z.string().optional().nullable(),
     }),

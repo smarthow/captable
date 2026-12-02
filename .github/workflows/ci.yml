@@ -220,6 +220,10 @@ jobs:
         run: pnpm prisma migrate deploy
       - name: Run Playwright
         if: steps.detect.outputs.enabled == 'true'
+        env:
+          # The job's Postgres service is disposable; the seed refuses any
+          # non-local/non-test database without this explicit opt-in.
+          E2E_ALLOW_SEED: "1"
         run: pnpm exec playwright test
       - name: Upload Playwright report
         if: steps.detect.outputs.enabled == 'true' && failure()
