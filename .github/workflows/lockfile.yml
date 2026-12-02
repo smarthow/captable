@@ -1,0 +1,78 @@
+name: Lockfile bot
+
+# Regenerates pnpm-lock.yaml on a feature branch with the same pnpm as CI
+# (9.1.2), for contributors who cannot resolve dependencies locally.
+#
+#   gh workflow run lockfile.yml -f branch=<your-branch> --repo smarthow/captable
+#
+# Commits "chore(deps): update pnpm-lock.yaml [lockfile-bot]" to the branch only
+# if the lockfile changed, then dispatches CI for the branch (pushes made with
+# GITHUB_TOKEN do not trigger `pull_request` / `push` workflows by themselves).
+# Pull the branch afterwards before pushing again.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to update (never main)
+        required: true
+        type: string
+
+permissions:
+  contents: write # push the lockfile commit
+  actions: write # dispatch CI on the branch
+
+concurrency:
+  group: lockfile-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  lockfile:
+    name: Update pnpm-lock.yaml
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - name: Refuse main
+        run: |
+          if [ -z "$BRANCH" ] || [ "$BRANCH" = "main" ] || [[ "$BRANCH" == refs/* ]]; then
+            echo "::error::refusing to update '$BRANCH' (use a plain feature-branch name, never main)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.1.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.11.0
+
+      - name: Resolve lockfile
+        run: pnpm install --lockfile-only --ignore-scripts
+
+      - name: Commit and push if changed
+        id: commit
+        run: |
+          if git diff --quiet -- pnpm-lock.yaml; then
+            echo "pnpm-lock.yaml already up to date"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          git commit -m "chore(deps): update pnpm-lock.yaml [lockfile-bot]"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch CI on the new commit
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref "$BRANCH" --repo "$GITHUB_REPOSITORY"
