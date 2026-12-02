@@ -1,6 +1,12 @@
 import { generatePublicId } from "@/common/id";
+import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
+import {
+  ledgerErrorResponse,
+  shareIssuance,
+  syncSecurityIssuance,
+} from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddShareMutationSchema } from "../schema";
 
@@ -18,6 +24,13 @@ export const addShareProcedure = withAuth
           session: ctx.session,
           tx,
         });
+        await assertAuthorized(
+          { type: "user", userId: user.id },
+          "securities",
+          "create",
+          companyId,
+          { tx },
+        );
 
         const data = {
           companyId,
@@ -40,6 +53,12 @@ export const addShareProcedure = withAuth
           boardApprovalDate: new Date(input.boardApprovalDate),
         };
         const share = await tx.share.create({ data });
+        await syncSecurityIssuance(
+          tx,
+          { companyId, actorUserId: user.id, requestIp, userAgent },
+          { shareId: share.id },
+          shareIssuance(share),
+        );
 
         const bulkDocuments = documents.map((doc) => ({
           companyId,
@@ -76,6 +95,10 @@ export const addShareProcedure = withAuth
         message: "🎉 Successfully added a share",
       };
     } catch (error) {
+      const ledgerError = ledgerErrorResponse(error);
+      if (ledgerError) {
+        return { success: false, message: ledgerError.message };
+      }
       console.error("Error adding shares: ", error);
       return {
         success: false,
