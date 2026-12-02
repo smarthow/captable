@@ -140,6 +140,9 @@ export const en = {
     "{name}: acquisition cost is unknown for at least one holding (e.g. received by transfer or conversion); enter it before filing.",
   "br.anjo_requires_me_epp":
     "Angel investment contracts are only available to microenterprises and small businesses (ME/EPP).",
+  "param.field.contractMonths": "Contract term",
+  "param.field.remunerationMonths": "Remuneration term",
+  "param.field.redemptionLockMonths": "Minimum period before redemption",
   "br.anjo_invalid_months":
     "{field} must be a whole number of months ({value}).",
   "br.anjo_contract_term":
