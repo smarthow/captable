@@ -15,6 +15,7 @@ import {
   notFound,
   toConvertibleNoteData,
 } from "./helpers";
+import { nextNotePublicIdFrom, withPublicIdRetry } from "./public-id";
 import { fractionToPercent } from "./rates";
 import {
   ZodConvertibleNoteIdSchema,
@@ -27,10 +28,13 @@ import {
   summarizeConvertibleNotes,
 } from "./serialize";
 
-/** Next sequential public id for the company, e.g. CN-07. */
+/** Next sequential public id for the company, e.g. CN-07 (gaps not reused). */
 async function nextNotePublicId(db: TPrismaOrTransaction, companyId: string) {
-  const count = await db.convertibleNote.count({ where: { companyId } });
-  return `CN-${String(count + 1).padStart(2, "0")}`;
+  const existing = await db.convertibleNote.findMany({
+    where: { companyId, publicId: { startsWith: "CN-" } },
+    select: { publicId: true },
+  });
+  return nextNotePublicIdFrom(existing.map((n) => n.publicId));
 }
 
 async function attachDocuments(
@@ -119,49 +123,52 @@ export const createConvertibleNoteProcedure = withAuth
   .mutation(async ({ ctx, input }) => {
     const { db, session, requestIp, userAgent } = ctx;
 
-    const note = await db.$transaction(async (tx) => {
-      const { companyId, memberId } = await authorizeFundraise(
-        session,
-        "create",
-        tx,
-      );
-      const { data, stakeholder } = await toConvertibleNoteData(
-        tx,
-        companyId,
-        input.note,
-      );
-      const note = await tx.convertibleNote.create({
-        data: {
-          ...data,
+    // A concurrent create may take the same CN-NN; retry in a fresh transaction.
+    const note = await withPublicIdRetry(() =>
+      db.$transaction(async (tx) => {
+        const { companyId, memberId } = await authorizeFundraise(
+          session,
+          "create",
+          tx,
+        );
+        const { data, stakeholder } = await toConvertibleNoteData(
+          tx,
           companyId,
-          publicId: await nextNotePublicId(tx, companyId),
-          status: "DRAFT",
-        },
-        select: { id: true, publicId: true },
-      });
-      await attachDocuments(tx, {
-        companyId,
-        memberId,
-        noteId: note.id,
-        documents: input.documents,
-      });
-      await Audit.create(
-        {
-          action: "convertibleNote.created",
+          input.note,
+        );
+        const note = await tx.convertibleNote.create({
+          data: {
+            ...data,
+            companyId,
+            publicId: await nextNotePublicId(tx, companyId),
+            status: "DRAFT",
+          },
+          select: { id: true, publicId: true },
+        });
+        await attachDocuments(tx, {
           companyId,
-          actor: { type: "user", id: session.user.id },
-          context: { requestIp, userAgent },
-          target: [{ type: "convertibleNote", id: note.id }],
-          summary: `${session.user.name} created convertible note ${
-            note.publicId
-          } for ${stakeholder.name} (${
-            data.currency
-          } ${data.capital.toString()}).`,
-        },
-        tx,
-      );
-      return note;
-    });
+          memberId,
+          noteId: note.id,
+          documents: input.documents,
+        });
+        await Audit.create(
+          {
+            action: "convertibleNote.created",
+            companyId,
+            actor: { type: "user", id: session.user.id },
+            context: { requestIp, userAgent },
+            target: [{ type: "convertibleNote", id: note.id }],
+            summary: `${session.user.name} created convertible note ${
+              note.publicId
+            } for ${stakeholder.name} (${
+              data.currency
+            } ${data.capital.toString()}).`,
+          },
+          tx,
+        );
+        return note;
+      }),
+    );
 
     return { success: true as const, note };
   });
