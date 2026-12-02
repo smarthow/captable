@@ -113,7 +113,7 @@ export const en = {
   "us-de.409a_missing":
     "No 409A valuation is effective on {grantDate}. Grants without a current 409A risk IRC § 409A penalties for the holder; record a valuation before granting.",
   "us-de.409a_expired":
-    "The 409A valuation from {valuationDate} expired on {expiresAt}. Grants without a current 409A risk IRC § 409A penalties; obtain a new valuation.",
+    "The 409A valuation from {valuationDate} expired on {expiresAt}. Refresh the 409A: grants on a stale valuation lose the safe-harbor presumption and risk IRC § 409A penalties.",
   "us-de.exercise_price_below_fmv":
     "Exercise price {exercisePrice} is below the minimum {minimum} (409A FMV {fmv}).",
   "br.quota_nominal_value_required":
