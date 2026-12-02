@@ -1,5 +1,10 @@
+import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
+import {
+  ledgerErrorResponse,
+  removeSecurityLedger,
+} from "@/server/transactions/issuance-sync";
 import { withAuth, type withAuthTrpcContextType } from "@/trpc/api/trpc";
 import {
   type TypeZodDeleteShareMutationSchema,
@@ -26,6 +31,16 @@ export async function deleteShareHandler({
   try {
     await db.$transaction(async (tx) => {
       const { companyId } = await checkMembership({ session, tx });
+
+      await assertAuthorized(
+        { type: "user", userId: session.user.id },
+        "securities",
+        "delete",
+        companyId,
+        { tx },
+      );
+      // Only non-posted ledger rows can go; posted history must be cancelled.
+      await removeSecurityLedger(tx, companyId, { shareId: shareId });
 
       const share = await tx.share.delete({
         where: {
@@ -66,6 +81,10 @@ export async function deleteShareHandler({
 
     return { success: true };
   } catch (err) {
+    const ledgerError = ledgerErrorResponse(err);
+    if (ledgerError) {
+      return { success: false, message: ledgerError.message };
+    }
     console.error(err);
     return {
       success: false,

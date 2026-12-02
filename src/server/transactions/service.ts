@@ -273,8 +273,11 @@ const failure = (issues: ValidationIssue[]): TransactionMutationResult => ({
   issues,
 });
 
-/** Serializes ledger writes per company so validation sees every prior entry. */
-async function lockCompanyLedger(
+/**
+ * Serializes ledger writes per company so validation sees every prior entry.
+ * Transaction-scoped and re-entrant within the same transaction.
+ */
+export async function lockCompanyLedger(
   tx: PrismaTransactionalClient,
   companyId: string,
 ) {

@@ -1,5 +1,10 @@
+import { removeSecurityLedger } from "@/server/transactions/issuance-sync";
 import { z } from "@hono/zod-openapi";
 import { ApiError } from "../../error";
+import {
+  assertApiSecuritiesAccess,
+  withLedgerApiErrors,
+} from "../../securities";
 
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
 
@@ -62,6 +67,7 @@ export const _delete = withAuthApiV1
     const { id } = c.req.valid("param");
 
     await db.$transaction(async (tx) => {
+      await assertApiSecuritiesAccess(membership, "delete", tx);
       const share = await tx.share.findUnique({
         where: {
           id,
@@ -79,6 +85,11 @@ export const _delete = withAuthApiV1
           message: `Share with ID ${id} not found`,
         });
       }
+
+      // Only non-posted ledger rows can go; posted history must be cancelled (409).
+      await withLedgerApiErrors(() =>
+        removeSecurityLedger(tx, membership.companyId, { shareId: share.id }),
+      );
 
       await tx.share.delete({
         where: {
