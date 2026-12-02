@@ -25,9 +25,15 @@ The text content starts with a stable code:
 | `forbidden` | The user's current role does not allow this tool |
 | `not_found` | The id does not exist in the connected company |
 | `invalid_argument` | An argument is well-formed but invalid (e.g. foreign cursor) |
+| `conflict` | An `idempotencyKey` was reused with different arguments (use a new key), or the write conflicts with the company's current state |
 | `insufficient_scope` | Defensive check; normally reported as HTTP 403 |
 | `internal_error` | Unexpected failure; safe to retry |
 
 ## OAuth endpoints
 
 JSON `{ "error": "…", "error_description": "…" }` with the standard codes: `invalid_request`, `invalid_client` (401), `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `invalid_scope`, `invalid_target` (RFC 8707), `invalid_redirect_uri` and `invalid_client_metadata` (RFC 7591), `temporarily_unavailable` (429).
+
+## Idempotent retries
+
+Write tools that accept `idempotencyKey` store their result for 24 hours per connection. Retrying with the same key and the same arguments returns the stored result (the response says it was replayed) instead of writing again. The same key with different arguments returns `conflict`. Generate a fresh random key for each intended write and reuse it only for retries.
+

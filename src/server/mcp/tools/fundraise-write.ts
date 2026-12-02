@@ -1,5 +1,6 @@
 import { ROUND_TYPES } from "@/lib/fundraise/schema";
 import { z } from "zod";
+import { idempotencyKeyInput } from "../idempotency";
 import { CREATES_DRAFT, DELETES_DRAFT, defineTool } from "../types";
 import {
   RoundModelInput,
@@ -27,7 +28,9 @@ export const saveRoundScenario = defineTool({
       .describe("Scenario name shown in the app."),
     roundType: z.enum(ROUND_TYPES).default("OTHER"),
     model: RoundModelInput,
+    idempotencyKey: idempotencyKeyInput,
   }),
+  idempotent: true,
   output: z.object({
     roundId: z.string(),
     status: z.literal("SCENARIO"),
