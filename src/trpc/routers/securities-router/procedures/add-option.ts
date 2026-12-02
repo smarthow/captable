@@ -2,8 +2,11 @@ import { generatePublicId } from "@/common/id";
 import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
-import { optionIssuance, syncIssuance } from "@/server/ledger";
-import { securityMutationErrorMessage } from "@/server/security-mutation";
+import {
+  optionIssuanceInput,
+  securityMutationErrorMessage,
+} from "@/server/security-mutation";
+import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddOptionMutationSchema } from "../schema";
 
@@ -48,10 +51,14 @@ export const addOptionProcedure = withAuth
         };
 
         const option = await tx.option.create({ data });
-        await syncIssuance(
+        await syncSecurityIssuance(
           tx,
-          { optionId: option.id },
-          optionIssuance(option, { createdById: user.memberId }),
+          optionIssuanceInput(option, {
+            companyId,
+            actorUserId: user.id,
+            requestIp,
+            userAgent,
+          }),
         );
 
         const bulkDocuments = documents.map((doc) => ({

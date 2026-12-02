@@ -7,8 +7,11 @@ import { assertAuthorized } from "@/lib/rbac/authorize";
 import { TAG } from "@/lib/tags";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
-import { safeIssuance, syncIssuance } from "@/server/ledger";
-import { securityMutationErrorMessage } from "@/server/security-mutation";
+import {
+  safeIssuanceInput,
+  securityMutationErrorMessage,
+} from "@/server/security-mutation";
+import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
 import { withAuth } from "@/trpc/api/trpc";
 import type { Prisma } from "@prisma/client";
 import { createBucketHandler } from "../../bucket-router/procedures/create-bucket";
@@ -133,10 +136,14 @@ export const createSafeProcedure = withAuth
         const safe = await tx.safe.create({
           data: safeData,
         });
-        await syncIssuance(
+        await syncSecurityIssuance(
           tx,
-          { safeId: safe.id },
-          safeIssuance(safe, { createdById: memberId }),
+          safeIssuanceInput(safe, {
+            companyId,
+            actorUserId: user.id,
+            requestIp,
+            userAgent,
+          }),
         );
 
         await Audit.create(

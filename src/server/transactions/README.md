@@ -61,6 +61,28 @@ convertConvertible(tx, ConvertibleRef & {
 
 `Decimal`/`DecimalLike` come from `@/lib/captable/decimal`.
 
+### Existing security records (W3)
+
+The UI/REST flows create Share / Option / SAFE / ConvertibleNote records
+themselves; each keeps exactly one ISSUANCE entry in sync:
+
+```ts
+syncSecurityIssuance(tx, WriterActor & {
+  kind: "SHARE" | "OPTION" | "SAFE" | "CONVERTIBLE_NOTE"; sourceId: string;
+  status: "DRAFT" | "PENDING_APPROVAL" | "POSTED";   // ledgerStatusFor(record.status)
+  stakeholderId: string; shareClassId?; equityPlanId?; quantity: bigint;
+  pricePerShare?; amount?; currency: string; effectiveDate: Date; boardApprovalDate?;
+}): Promise<{ transactionId: string }>
+removeSecurityIssuance(tx, WriterActor & { kind; sourceId }): Promise<void>
+```
+
+- POSTED goes through `appendLedgerEntries` (lock, engine replay, pack,
+  authorized shares, Audit); DRAFT / PENDING_APPROVAL rows are stored and
+  mirrored as-is (the engine ignores them).
+- Once posted, material edits (holder, class/plan, quantity, price, amount,
+  currency, date), un-posting and deleting throw `LedgerWriteError` with
+  `transactions.posted_immutable` (REST maps it to 409).
+
 ## Lower level — `@/server/transactions/service`
 
 - `appendLedgerEntries(tx, actor: ActorContext, drafts: LedgerEntryDraft[], { message?, beforeInsert? })`

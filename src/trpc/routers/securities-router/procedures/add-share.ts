@@ -2,8 +2,11 @@ import { generatePublicId } from "@/common/id";
 import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
-import { shareIssuance, syncIssuance } from "@/server/ledger";
-import { securityMutationErrorMessage } from "@/server/security-mutation";
+import {
+  securityMutationErrorMessage,
+  shareIssuanceInput,
+} from "@/server/security-mutation";
+import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddShareMutationSchema } from "../schema";
 
@@ -50,10 +53,14 @@ export const addShareProcedure = withAuth
           boardApprovalDate: new Date(input.boardApprovalDate),
         };
         const share = await tx.share.create({ data });
-        await syncIssuance(
+        await syncSecurityIssuance(
           tx,
-          { shareId: share.id },
-          shareIssuance(share, { createdById: user.memberId }),
+          shareIssuanceInput(share, {
+            companyId,
+            actorUserId: user.id,
+            requestIp,
+            userAgent,
+          }),
         );
 
         const bulkDocuments = documents.map((doc) => ({

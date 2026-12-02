@@ -2,8 +2,11 @@ import { generatePublicId } from "@/common/id";
 import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
-import { safeIssuance, syncIssuance } from "@/server/ledger";
-import { securityMutationErrorMessage } from "@/server/security-mutation";
+import {
+  safeIssuanceInput,
+  securityMutationErrorMessage,
+} from "@/server/security-mutation";
+import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddExistingSafeMutationSchema } from "../schema";
 
@@ -34,10 +37,14 @@ export const addExistingSafeProcedure = withAuth
             boardApprovalDate: new Date(input.boardApprovalDate),
           },
         });
-        await syncIssuance(
+        await syncSecurityIssuance(
           tx,
-          { safeId: safe.id },
-          safeIssuance(safe, { createdById: memberId }),
+          safeIssuanceInput(safe, {
+            companyId,
+            actorUserId: user.id,
+            requestIp,
+            userAgent,
+          }),
         );
 
         const bulkDocuments = documents.map((doc) => ({

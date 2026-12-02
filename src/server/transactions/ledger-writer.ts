@@ -505,3 +505,227 @@ export async function convertConvertible(
     certificateId: out.certificateId,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Existing security records (W3): shares/options/SAFEs/notes created by the
+// UI and REST flows keep exactly one ISSUANCE row in sync with the record.
+// ---------------------------------------------------------------------------
+
+export type SecurityIssuanceKind =
+  | "SHARE"
+  | "OPTION"
+  | "SAFE"
+  | "CONVERTIBLE_NOTE";
+
+export type SecurityIssuanceStatus = "DRAFT" | "PENDING_APPROVAL" | "POSTED";
+
+export interface SecurityIssuanceRef extends WriterActor {
+  kind: SecurityIssuanceKind;
+  /** Share.id | Option.id | Safe.id | ConvertibleNote.id */
+  sourceId: string;
+}
+
+export interface SyncSecurityIssuanceInput extends SecurityIssuanceRef {
+  status: SecurityIssuanceStatus;
+  stakeholderId: string;
+  shareClassId?: string | null;
+  equityPlanId?: string | null;
+  /** Shares/options; ignored (0) for SAFEs and notes. */
+  quantity: bigint;
+  pricePerShare?: DecimalLike | null;
+  /** Cash paid (shares) or principal (SAFEs/notes). */
+  amount?: DecimalLike | null;
+  currency: string;
+  effectiveDate: Date;
+  boardApprovalDate?: Date | null;
+}
+
+/** Map a security record status onto the ledger status of its issuance. */
+export function ledgerStatusFor(status: string): SecurityIssuanceStatus {
+  switch (status) {
+    case "DRAFT":
+      return "DRAFT";
+    case "PENDING":
+      return "PENDING_APPROVAL";
+    default:
+      // ACTIVE, SIGNED, EXERCISED, EXPIRED, CANCELLED, CONVERTED, REPAID: the
+      // security was issued; later lifecycle events are separate entries.
+      return "POSTED";
+  }
+}
+
+const sourceLink = (kind: SecurityIssuanceKind, id: string) => {
+  switch (kind) {
+    case "SHARE":
+      return { shareId: id };
+    case "OPTION":
+      return { optionId: id };
+    case "SAFE":
+      return { safeId: id };
+    case "CONVERTIBLE_NOTE":
+      return { convertibleNoteId: id };
+  }
+};
+
+const MATERIAL_FIELDS = [
+  "kind",
+  "toStakeholderId",
+  "shareClassId",
+  "equityPlanId",
+  "quantity",
+  "pricePerShare",
+  "amount",
+  "currency",
+  "effectiveDate",
+] as const;
+
+/** Normalize so numerically equal decimals ("1", "1.000") compare equal. */
+const asComparable = (v: unknown): string | null => {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) return v.toISOString();
+  const str = String(v);
+  return str.includes(".") ? str.replace(/\.?0+$/, "") : str;
+};
+
+/** Material fields of `desired` that differ from a posted row. */
+export function materialChanges(
+  existing: Record<string, unknown>,
+  desired: Record<string, unknown>,
+): string[] {
+  return MATERIAL_FIELDS.filter(
+    (f) => asComparable(existing[f]) !== asComparable(desired[f]),
+  );
+}
+
+const postedImmutable = (fields: string[]) =>
+  new LedgerWriteError([
+    {
+      code: "transactions.posted_immutable",
+      severity: "error",
+      message:
+        fields.length > 0
+          ? `This security is already issued on the ledger, so ${fields.join(
+              ", ",
+            )} can't be edited. Record a cancellation, transfer or correction transaction instead.`
+          : "This security is already issued on the ledger and can't be deleted. Record a cancellation instead.",
+      params: { fields: fields.join(",") },
+    },
+  ]);
+
+/**
+ * Keep the ISSUANCE entry of an existing security record in sync:
+ *  - none yet: POSTED goes through the full pipeline (lock, engine replay,
+ *    pack + authorized shares, Audit); DRAFT / PENDING_APPROVAL rows are
+ *    stored as-is (the engine ignores them);
+ *  - existing non-posted: mirrored, or posted through the pipeline when the
+ *    record becomes effective;
+ *  - existing POSTED: material edits or un-posting throw
+ *    `LedgerWriteError` (`transactions.posted_immutable`).
+ */
+export async function syncSecurityIssuance(
+  tx: PrismaTransactionalClient,
+  input: SyncSecurityIssuanceInput,
+): Promise<{ transactionId: string }> {
+  const actor = await resolveActor(tx, input);
+  const link = sourceLink(input.kind, input.sourceId);
+  const convertible =
+    input.kind === "SAFE" || input.kind === "CONVERTIBLE_NOTE";
+  const desired = {
+    kind: input.kind,
+    toStakeholderId: input.stakeholderId,
+    shareClassId: input.shareClassId ?? null,
+    equityPlanId: input.equityPlanId ?? null,
+    quantity: convertible ? 0n : input.quantity,
+    pricePerShare:
+      input.pricePerShare != null ? toDecimal(input.pricePerShare) : null,
+    amount: input.amount != null ? toDecimal(input.amount) : null,
+    currency: input.currency,
+    effectiveDate: input.effectiveDate,
+  };
+
+  const existing = await tx.securityTransaction.findFirst({
+    where: {
+      companyId: input.companyId,
+      type: "ISSUANCE",
+      parentTransactionId: null,
+      reversalOfId: null,
+      ...link,
+    },
+  });
+
+  if (existing?.status === "POSTED") {
+    const changed = materialChanges(
+      existing as unknown as Record<string, unknown>,
+      desired,
+    );
+    if (input.status !== "POSTED") changed.push("status");
+    if (changed.length > 0) throw postedImmutable(changed);
+    return { transactionId: existing.id };
+  }
+
+  if (input.status === "POSTED") {
+    // Becoming effective: validate and post through the single pipeline.
+    if (existing) {
+      await tx.securityTransaction.delete({ where: { id: existing.id } });
+    }
+    const draft: LedgerEntryDraft = {
+      ...emptyDraft(input, input.boardApprovalDate ?? null),
+      ...desired,
+      type: "ISSUANCE",
+      shareId: input.kind === "SHARE" ? input.sourceId : null,
+      optionId: input.kind === "OPTION" ? input.sourceId : null,
+      safeId: input.kind === "SAFE" ? input.sourceId : null,
+      convertibleNoteId:
+        input.kind === "CONVERTIBLE_NOTE" ? input.sourceId : null,
+      needsCertificate: false,
+    };
+    const [transactionId] = await commit(tx, actor, [draft]);
+    if (!transactionId) {
+      throw new Error("syncSecurityIssuance: ledger entry was not created");
+    }
+    return { transactionId };
+  }
+
+  // Not effective yet: store / mirror the pending issuance as-is.
+  const data = {
+    ...desired,
+    status: input.status,
+    boardApprovalDate: input.boardApprovalDate ?? null,
+  };
+  if (existing) {
+    await tx.securityTransaction.update({
+      where: { id: existing.id },
+      data,
+    });
+    return { transactionId: existing.id };
+  }
+  const created = await tx.securityTransaction.create({
+    data: {
+      ...data,
+      ...link,
+      companyId: input.companyId,
+      type: "ISSUANCE",
+      createdById: actor.memberId,
+    },
+    select: { id: true },
+  });
+  return { transactionId: created.id };
+}
+
+/**
+ * Remove the ledger rows of a security record that is being deleted. Only
+ * allowed while nothing about it is posted (`transactions.posted_immutable`).
+ */
+export async function removeSecurityIssuance(
+  tx: PrismaTransactionalClient,
+  input: SecurityIssuanceRef,
+): Promise<void> {
+  const link = sourceLink(input.kind, input.sourceId);
+  const posted = await tx.securityTransaction.count({
+    where: { ...link, companyId: input.companyId, status: "POSTED" },
+  });
+  if (posted > 0) throw postedImmutable([]);
+  await tx.securityTransaction.deleteMany({
+    where: { ...link, companyId: input.companyId },
+  });
+}

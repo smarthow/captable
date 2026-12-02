@@ -1,7 +1,11 @@
-import { shareIssuance, syncIssuance } from "@/server/ledger";
+import { shareIssuanceInput } from "@/server/security-mutation";
+import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
 import { z } from "@hono/zod-openapi";
 import { CreateShareSchema, toShareResponse } from "../../schema/shares";
-import { assertApiSecuritiesAccess } from "../../securities";
+import {
+  assertApiSecuritiesAccess,
+  withLedgerApiErrors,
+} from "../../securities";
 
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
 
@@ -63,10 +67,17 @@ export const create = withAuthApiV1
       const share = await tx.share.create({
         data: { ...body, companyId: membership.companyId },
       });
-      await syncIssuance(
-        tx,
-        { shareId: share.id },
-        shareIssuance(share, { createdById: membership.memberId }),
+      await withLedgerApiErrors(() =>
+        syncSecurityIssuance(
+          tx,
+          shareIssuanceInput(share, {
+            companyId: membership.companyId,
+            actorUserId: membership.userId,
+            requestIp,
+            userAgent,
+            via: "api",
+          }),
+        ),
       );
 
       // if (documents && documents.length > 0) {

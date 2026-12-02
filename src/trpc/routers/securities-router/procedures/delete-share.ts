@@ -1,8 +1,8 @@
 import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
-import { removeSecurityLedger } from "@/server/ledger";
 import { securityMutationErrorMessage } from "@/server/security-mutation";
+import { removeSecurityIssuance } from "@/server/transactions/ledger-writer";
 import { withAuth, type withAuthTrpcContextType } from "@/trpc/api/trpc";
 import {
   type TypeZodDeleteShareMutationSchema,
@@ -38,7 +38,14 @@ export async function deleteShareHandler({
         { tx },
       );
       // Only non-posted ledger rows can go; posted history must be cancelled.
-      await removeSecurityLedger(tx, companyId, { shareId: shareId });
+      await removeSecurityIssuance(tx, {
+        companyId,
+        actorUserId: session.user.id,
+        requestIp,
+        userAgent,
+        kind: "SHARE",
+        sourceId: shareId,
+      });
 
       const share = await tx.share.delete({
         where: {

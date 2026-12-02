@@ -2,8 +2,11 @@ import { generatePublicId } from "@/common/id";
 import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
-import { shareIssuance, syncIssuance } from "@/server/ledger";
-import { securityMutationErrorMessage } from "@/server/security-mutation";
+import {
+  securityMutationErrorMessage,
+  shareIssuanceInput,
+} from "@/server/security-mutation";
+import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodUpdateShareMutationSchema } from "../schema";
 
@@ -78,10 +81,14 @@ export const updateShareProcedure = withAuth
           data,
         });
         // Mirrors draft issuances; rejects edits to posted ones.
-        await syncIssuance(
+        await syncSecurityIssuance(
           tx,
-          { shareId: share.id },
-          shareIssuance(share, { createdById: user.memberId }),
+          shareIssuanceInput(share, {
+            companyId,
+            actorUserId: user.id,
+            requestIp,
+            userAgent,
+          }),
         );
 
         // Only attach newly uploaded documents; existing ones are left untouched.
