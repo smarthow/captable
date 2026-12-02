@@ -341,7 +341,10 @@ describe.skipIf(!TEST_DATABASE_URL)("OAuth 2.1 flow (integration)", () => {
   it("authenticates confidential clients and rejects bad secrets", async () => {
     const reg = await handleRegister(
       deps,
-      jsonRequest("/api/oauth/register", { redirect_uris: [REDIRECT] }),
+      jsonRequest("/api/oauth/register", {
+        redirect_uris: [REDIRECT],
+        grant_types: ["authorization_code", "refresh_token"],
+      }),
     );
     const body = (await reg.json()) as Record<string, string>;
     expect(body.token_endpoint_auth_method).toBe("client_secret_basic");
@@ -370,6 +373,28 @@ describe.skipIf(!TEST_DATABASE_URL)("OAuth 2.1 flow (integration)", () => {
     );
     expect(((await ok.json()) as { error: string }).error).toBe(
       "invalid_grant",
+    );
+  });
+
+  it("refuses refresh_token for clients that did not register it (RFC 7591 default)", async () => {
+    const reg = await handleRegister(
+      deps,
+      jsonRequest("/api/oauth/register", {
+        redirect_uris: [REDIRECT],
+        token_endpoint_auth_method: "none",
+      }),
+    );
+    const { client_id } = (await reg.json()) as { client_id: string };
+    const res = await handleToken(
+      deps,
+      formRequest("/api/oauth/token", {
+        grant_type: "refresh_token",
+        refresh_token: "cto_rt_x",
+        client_id,
+      }),
+    );
+    expect(((await res.json()) as { error: string }).error).toBe(
+      "unauthorized_client",
     );
   });
 
