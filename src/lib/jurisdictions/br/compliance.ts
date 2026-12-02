@@ -67,7 +67,11 @@ export function brComplianceEvents(
   const events: ComplianceEvent[] = [
     complianceEvent({
       asOf: input.asOf,
-      code: `${P}.annual_meeting`,
+      // Distinct codes so translated UIs keep the AGO vs Ltda wording.
+      code:
+        input.entityType === "SA"
+          ? `${P}.annual_shareholders_meeting`
+          : `${P}.annual_meeting`,
       title:
         input.entityType === "SA"
           ? "Assembleia geral ordinária (AGO)"
@@ -89,10 +93,11 @@ export function brComplianceEvents(
       complianceEvent({
         asOf: input.asOf,
         code: `${P}.junta_registration`,
-        title: `Registro na Junta Comercial – ${act.title}`,
+        title: `Arquivamento na Junta Comercial – ${act.title}`,
+        params: { title: act.title },
         dueDate: juntaRegistrationDeadline(act.signedAt),
         relatedId: act.actId,
-        reference: "Lei 8.934/94 art. 36",
+        reference: "Lei 8.934/94 arts. 32 e 36",
         description:
           "File within 30 days of signature so the act takes effect from its signature date.",
       }),
@@ -105,6 +110,7 @@ export function brComplianceEvents(
         asOf: input.asOf,
         code: `${P}.convertible_maturity`,
         title: `Vencimento – ${c.title}`,
+        params: { title: c.title },
         dueDate: c.maturityDate,
         relatedId: c.instrumentId,
         description:

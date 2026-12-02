@@ -1,21 +1,24 @@
 /**
  * Onboarding catalog: entity types, default share classes, instrument
- * templates and vesting templates a jurisdiction offers.
- *
- * Template types come from the engine contract (`src/lib/captable/types.ts`).
- * Conversion math lives in the engine; templates only select a conversion
- * method and default terms.
+ * templates and vesting templates a jurisdiction offers. Template shapes are
+ * the engine contract's (`src/lib/captable/types.ts`); conversion math lives
+ * in the engine and templates only select a conversion method and defaults.
  */
-
-import type { InstrumentTemplate, VestingTemplate } from "../../captable/types";
-
-export type {
+import type {
   ConversionMethod,
   InstrumentTemplate,
   SecurityKind,
   VestingTemplate,
 } from "../../captable/types";
-export type { InstrumentTypeDef } from "../types";
+import type { InstrumentTypeDef } from "../types";
+
+export type {
+  ConversionMethod,
+  InstrumentTemplate,
+  InstrumentTypeDef,
+  SecurityKind,
+  VestingTemplate,
+};
 
 export interface DefaultShareClass {
   name: string;
