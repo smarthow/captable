@@ -23,6 +23,21 @@ test.describe("Scenario 1 — US-DE startup (founders, pool, SAFEs, seed)", () =
     );
   });
 
+  test("overview amount raised = Seed cash + SAFE principal", async ({
+    page,
+  }) => {
+    await openCompanyPage(page, scenario, "", "Overview");
+    // $2,000,000 Seed round + $500,000 + $750,000 post-money SAFEs.
+    await expect(
+      page
+        .locator("div", { hasText: /^Amount raised\s*\$3,250,000\.00/ })
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByTestId("stat-detail")).toHaveText(
+      "Equity $2,000,000.00 · Convertibles $1,250,000.00",
+    );
+  });
+
   test("stakeholders list founders, employees and investors", async ({
     page,
   }) => {

@@ -90,6 +90,14 @@ describe("plan helpers", () => {
     expect(() => validateScenarios([s])).toThrow(/unknown stakeholder/);
   });
 
+  it("rejects extra members from scenarios seeded later", () => {
+    const s = clone(scenarios.brLtda);
+    s.extraMembers = [{ scenario: "group-parent", title: "Admin" }];
+    expect(() => validateScenarios([s, scenarios.groupParent])).toThrow(
+      /must be seeded first/,
+    );
+  });
+
   it("rejects subsidiaries seeded before their parent", () => {
     expect(() =>
       validateScenarios([scenarios.groupSubsidiary, scenarios.groupParent]),

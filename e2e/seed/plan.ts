@@ -116,6 +116,13 @@ export const validateScenarios = (scenarios: Scenario[]) => {
         throw new Error(`${s.key}: ownershipPct must be a fraction in (0, 1]`);
       }
     }
+    for (const extra of s.extraMembers ?? []) {
+      if (!seenScenarioKeys.has(extra.scenario)) {
+        throw new Error(
+          `${s.key}: extra member "${extra.scenario}" must be seeded first`,
+        );
+      }
+    }
     seenScenarioKeys.add(s.key);
 
     toDate(s.company.incorporationDate);
