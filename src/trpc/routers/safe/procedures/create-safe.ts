@@ -3,9 +3,12 @@ import path from "node:path";
 import { generatePublicId } from "@/common/id";
 import { uploadFile } from "@/common/uploads";
 import { invariant } from "@/lib/error";
+import { assertAuthorized } from "@/lib/rbac/authorize";
 import { TAG } from "@/lib/tags";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
+import { safeIssuance, syncIssuance } from "@/server/ledger";
+import { securityMutationErrorMessage } from "@/server/security-mutation";
 import { withAuth } from "@/trpc/api/trpc";
 import type { Prisma } from "@prisma/client";
 import { createBucketHandler } from "../../bucket-router/procedures/create-bucket";
@@ -56,6 +59,13 @@ export const createSafeProcedure = withAuth
           session,
           tx,
         });
+        await assertAuthorized(
+          { type: "user", userId: user.id },
+          "securities",
+          "create",
+          companyId,
+          { tx },
+        );
 
         if (uploadData) {
           const { fileUrl: _fileUrl, ...rest } = uploadData;
@@ -120,9 +130,14 @@ export const createSafeProcedure = withAuth
           };
         }
 
-        await tx.safe.create({
+        const safe = await tx.safe.create({
           data: safeData,
         });
+        await syncIssuance(
+          tx,
+          { safeId: safe.id },
+          safeIssuance(safe, { createdById: memberId }),
+        );
 
         await Audit.create(
           {
@@ -145,6 +160,8 @@ export const createSafeProcedure = withAuth
         template,
       };
     } catch (error) {
+      const message = securityMutationErrorMessage(error);
+      if (message) return { success: false as const, message };
       console.error("Error creating safe:", error);
       return {
         success: false as const,

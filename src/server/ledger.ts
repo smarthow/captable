@@ -37,9 +37,7 @@ type SourceKey =
   | { convertibleNoteId: string };
 
 /** Map a security record status onto the ledger status of its issuance. */
-export function ledgerStatusFor(
-  status: string,
-): SecurityTransactionStatusEnum {
+export function ledgerStatusFor(status: string): SecurityTransactionStatusEnum {
   switch (status) {
     case "DRAFT":
       return "DRAFT";
@@ -64,14 +62,12 @@ const MATERIAL_FIELDS = [
   "effectiveDate",
 ] as const;
 
+/** Normalize so numerically equal decimals ("1", "1.000") compare equal. */
 const asComparable = (v: unknown): string | null => {
   if (v === null || v === undefined) return null;
   if (v instanceof Date) return v.toISOString();
-  if (typeof v === "object" && "toFixed" in (v as object)) {
-    // Decimal: compare numerically so 1 and 1.000 are equal.
-    return (v as { toString(): string }).toString().replace(/\.?0+$/, "");
-  }
-  return String(v).replace(/^(-?\d+)\.0+$/, "$1");
+  const str = String(v);
+  return str.includes(".") ? str.replace(/\.?0+$/, "") : str;
 };
 
 /** Fields of `desired` that differ from the posted `existing` row. */
@@ -116,7 +112,9 @@ export async function syncIssuance(
     if (desired.status !== "POSTED") changed.push("status");
     if (changed.length > 0) {
       throw new LedgerImmutableError(
-        `This security is already issued on the ledger, so ${changed.join(", ")} can't be edited. Record a cancellation, transfer or correction transaction instead.`,
+        `This security is already issued on the ledger, so ${changed.join(
+          ", ",
+        )} can't be edited. Record a cancellation, transfer or correction transaction instead.`,
       );
     }
     return;
@@ -155,7 +153,10 @@ interface IssuanceMeta {
   createdById?: string | null;
 }
 
-export function shareIssuance(share: Share, meta: IssuanceMeta = {}): IssuanceData {
+export function shareIssuance(
+  share: Share,
+  meta: IssuanceMeta = {},
+): IssuanceData {
   return {
     companyId: share.companyId,
     type: "ISSUANCE",
@@ -195,7 +196,10 @@ export function optionIssuance(
   };
 }
 
-export function safeIssuance(safe: Safe, meta: IssuanceMeta = {}): IssuanceData {
+export function safeIssuance(
+  safe: Safe,
+  meta: IssuanceMeta = {},
+): IssuanceData {
   return {
     companyId: safe.companyId,
     type: "ISSUANCE",

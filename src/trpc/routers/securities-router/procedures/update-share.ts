@@ -1,6 +1,9 @@
 import { generatePublicId } from "@/common/id";
+import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
+import { shareIssuance, syncIssuance } from "@/server/ledger";
+import { securityMutationErrorMessage } from "@/server/security-mutation";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodUpdateShareMutationSchema } from "../schema";
 
@@ -20,6 +23,13 @@ export const updateShareProcedure = withAuth
           session: ctx.session,
           tx,
         });
+        await assertAuthorized(
+          { type: "user", userId: user.id },
+          "securities",
+          "update",
+          companyId,
+          { tx },
+        );
 
         // Tenant isolation: never link a share to another company's
         // stakeholder or share class.
@@ -66,8 +76,13 @@ export const updateShareProcedure = withAuth
             companyId,
           },
           data,
-          select: { id: true },
         });
+        // Mirrors draft issuances; rejects edits to posted ones.
+        await syncIssuance(
+          tx,
+          { shareId: share.id },
+          shareIssuance(share, { createdById: user.memberId }),
+        );
 
         // Only attach newly uploaded documents; existing ones are left untouched.
         if (documents.length) {
@@ -110,6 +125,8 @@ export const updateShareProcedure = withAuth
       if (error instanceof ShareUpdateError) {
         return { success: false, message: error.message };
       }
+      const message = securityMutationErrorMessage(error);
+      if (message) return { success: false, message };
       console.error("Error updating share: ", error);
       return {
         success: false,

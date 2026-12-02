@@ -1,5 +1,10 @@
+import { shareIssuance, syncIssuance } from "@/server/ledger";
 import { z } from "@hono/zod-openapi";
 import { ApiError } from "../../error";
+import {
+  assertApiSecuritiesAccess,
+  withLedgerApiErrors,
+} from "../../securities";
 
 import {
   ShareSchema,
@@ -73,6 +78,7 @@ export const update = withAuthApiV1
     const body = c.req.valid("json");
 
     const updatedShare = await db.$transaction(async (tx) => {
+      await assertApiSecuritiesAccess(membership, "update", tx);
       const share = await db.share.findUnique({
         where: {
           id,
@@ -93,6 +99,14 @@ export const update = withAuthApiV1
         },
         data: body,
       });
+      // Mirrors draft issuances; posted ones can't change (409).
+      await withLedgerApiErrors(() =>
+        syncIssuance(
+          tx,
+          { shareId: updatedShare.id },
+          shareIssuance(updatedShare, { createdById: membership.memberId }),
+        ),
+      );
 
       await audit.create(
         {

@@ -1,6 +1,9 @@
 import { generatePublicId } from "@/common/id";
+import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
+import { safeIssuance, syncIssuance } from "@/server/ledger";
+import { securityMutationErrorMessage } from "@/server/security-mutation";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddExistingSafeMutationSchema } from "../schema";
 
@@ -14,6 +17,13 @@ export const addExistingSafeProcedure = withAuth
     try {
       await ctx.db.$transaction(async (tx) => {
         const { companyId, memberId } = await checkMembership({ session, tx });
+        await assertAuthorized(
+          { type: "user", userId: user.id },
+          "securities",
+          "create",
+          companyId,
+          { tx },
+        );
 
         const safe = await tx.safe.create({
           data: {
@@ -24,6 +34,11 @@ export const addExistingSafeProcedure = withAuth
             boardApprovalDate: new Date(input.boardApprovalDate),
           },
         });
+        await syncIssuance(
+          tx,
+          { safeId: safe.id },
+          safeIssuance(safe, { createdById: memberId }),
+        );
 
         const bulkDocuments = documents.map((doc) => ({
           companyId,
@@ -60,6 +75,8 @@ export const addExistingSafeProcedure = withAuth
         message: "SAFEs imported for the stakeholder.",
       };
     } catch (error) {
+      const message = securityMutationErrorMessage(error);
+      if (message) return { success: false, message };
       console.error("Error adding existing SAFEs:", error);
       return {
         success: false,

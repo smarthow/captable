@@ -1,5 +1,7 @@
+import { shareIssuance, syncIssuance } from "@/server/ledger";
 import { z } from "@hono/zod-openapi";
 import { CreateShareSchema, toShareResponse } from "../../schema/shares";
+import { assertApiSecuritiesAccess } from "../../securities";
 
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
 
@@ -57,9 +59,15 @@ export const create = withAuthApiV1
     const body = c.req.valid("json");
 
     const share = await db.$transaction(async (tx) => {
+      await assertApiSecuritiesAccess(membership, "create", tx);
       const share = await tx.share.create({
         data: { ...body, companyId: membership.companyId },
       });
+      await syncIssuance(
+        tx,
+        { shareId: share.id },
+        shareIssuance(share, { createdById: membership.memberId }),
+      );
 
       // if (documents && documents.length > 0) {
       //   const bulkDocuments = documents.map((doc) => ({
