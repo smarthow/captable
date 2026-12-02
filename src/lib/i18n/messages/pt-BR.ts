@@ -76,6 +76,8 @@ export const ptBR: Record<MessageKey, string> = {
   "onboarding.jurisdiction.title": "Onde a empresa está constituída?",
   "onboarding.jurisdiction.description":
     "Pré-configuramos classes, instrumentos e vesting para você. Tudo pode ser alterado depois.",
+  "onboarding.authorized.label": "{unit} autorizadas – {className}",
+  "onboarding.authorized.required": "Informe um número inteiro maior que zero.",
   "onboarding.preset.shareClasses": "Classes",
   "onboarding.preset.instruments": "Instrumentos",
   "onboarding.preset.vesting": "Vesting",

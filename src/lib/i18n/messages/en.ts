@@ -79,6 +79,8 @@ export const en = {
   "onboarding.jurisdiction.title": "Where is the company incorporated?",
   "onboarding.jurisdiction.description":
     "We pre-configure share classes, instruments and vesting for you. You can change everything later.",
+  "onboarding.authorized.label": "Authorized {unit} – {className}",
+  "onboarding.authorized.required": "Enter a whole number greater than zero.",
   "onboarding.preset.shareClasses": "Share classes",
   "onboarding.preset.instruments": "Instruments",
   "onboarding.preset.vesting": "Vesting",

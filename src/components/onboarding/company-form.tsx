@@ -28,6 +28,11 @@ import { useForm } from "react-hook-form";
 import { dayjsExt } from "@/common/dayjs";
 import { uploadFile } from "@/common/uploads";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import {
+  type OnboardingJurisdictionState,
+  missingAuthorized,
+  toOnboardingJurisdictionInput,
+} from "@/lib/corporate-structure/onboarding-form";
 import countries from "@/lib/countries";
 import { cn, isFileExists, validateFile } from "@/lib/utils";
 import { api } from "@/trpc/react";
@@ -38,6 +43,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import Loading from "../common/loading";
 import { LinearCombobox } from "../ui/combobox";
+import { JurisdictionFields } from "./jurisdiction-fields";
 
 const formSchema = ZodOnboardingMutationSchema;
 
@@ -61,6 +67,10 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
   const router = useRouter();
   const [imageUrl, setImageUrl] = useState<string>(data?.company.logo ?? "");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isNewCompany = type === "onboarding" || type === "create";
+  const [jurisdiction, setJurisdiction] =
+    useState<OnboardingJurisdictionState | null>(null);
+  const [showJurisdictionErrors, setShowJurisdictionErrors] = useState(false);
 
   const form = useForm<TypeZodOnboardingMutationSchema>({
     resolver: zodResolver(formSchema),
@@ -180,7 +190,16 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
   async function onSubmit(values: TypeZodOnboardingMutationSchema) {
     try {
       if (type === "create" || type === "onboarding") {
-        await onBoardingMutation.mutateAsync(values);
+        if (jurisdiction && missingAuthorized(jurisdiction).length > 0) {
+          setShowJurisdictionErrors(true);
+          return;
+        }
+        await onBoardingMutation.mutateAsync({
+          ...values,
+          ...(jurisdiction
+            ? { jurisdiction: toOnboardingJurisdictionInput(jurisdiction) }
+            : {}),
+        });
       } else if (type === "edit") {
         await companySettingMutation.mutateAsync(values);
       }
@@ -495,6 +514,16 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
               />
             </div>
           </div>
+
+          {isNewCompany ? (
+            <div className="mt-8">
+              <JurisdictionFields
+                value={jurisdiction}
+                onChange={setJurisdiction}
+                showErrors={showJurisdictionErrors}
+              />
+            </div>
+          ) : null}
 
           <div className="mt-8 flex justify-end">
             <Button
