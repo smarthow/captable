@@ -121,7 +121,7 @@ export const en = {
   "br.paid_in_exceeds_capital":
     "Paid-in capital ({paidIn}) exceeds the capital social ({declared}).",
   "br.non_voting_preferred_limit":
-    "Non-voting preferred shares ({nonVoting}) exceed 50% of all shares ({total}).",
+    "Non-voting or restricted-vote preferred shares ({nonVoting}) exceed 50% of all shares ({total}).",
   "br.authorized_capital_exceeded":
     "Subscribed capital ({subscribed}) exceeds the authorized capital ({authorized}).",
   "br.anjo_principal_required":
@@ -136,6 +136,14 @@ export const en = {
     "Issuing quotas changes the capital social: sign an alteração contratual and file it at the Junta Comercial within 30 days.",
   "br.ltda_option_plan":
     "Ltda quotas have no statutory option plan; options are contractual and exercising them requires a contract amendment.",
+  "br.cost_basis_missing":
+    "{name}: acquisition cost is unknown for at least one holding (e.g. received by transfer or conversion); enter it before filing.",
+  "br.anjo_requires_me_epp":
+    "Angel investment contracts are only available to microenterprises and small businesses (ME/EPP).",
+  "br.anjo_invalid_months":
+    "{field} must be a whole number of months ({value}).",
+  "br.anjo_contract_term":
+    "The participation contract may last at most 84 months (7 years).",
   "br.ptax_date_outside_year_end":
     "PTAX date {date} is not in December {year}.",
   "br.tax_residence_unknown":
@@ -152,6 +160,10 @@ export const en = {
   "br.annual_meeting": "Annual quotaholders' meeting (approval of accounts)",
   "br.annual_shareholders_meeting":
     "Annual general shareholders' meeting (AGO)",
+  "br.annual_meeting_overdue":
+    "Annual quotaholders' meeting overdue (accounts not approved)",
+  "br.annual_meeting_overdue_sa":
+    "Annual general shareholders' meeting (AGO) overdue",
   "br.junta_registration": "Junta Comercial filing – {title}",
   "br.convertible_maturity": "Convertible maturity – {title}",
 
