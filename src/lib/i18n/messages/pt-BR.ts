@@ -109,6 +109,10 @@ export const ptBR: Record<MessageKey, string> = {
   "onboarding.jurisdiction.loading": "Carregando jurisdições…",
   "onboarding.jurisdiction.loadError":
     "Não foi possível carregar as jurisdições. Recarregue a página para tentar de novo.",
+  "onboarding.error.generic":
+    "Algo deu errado ao criar a empresa. Tente novamente.",
+  "onboarding.error.submit":
+    "Não foi possível enviar o formulário. Verifique sua conexão e tente novamente.",
   "onboarding.authorized.label": "{unit} autorizadas – {className}",
   "onboarding.authorized.required":
     "Informe um número inteiro maior que zero (no máximo 9.223.372.036.854.775.807).",

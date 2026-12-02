@@ -107,10 +107,9 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
         // Typed preset errors carry an i18n key: show it in the language
         // chosen for the company.
         const code = "code" in result ? result.code : undefined;
+        const t = createTranslator(jurisdiction?.locale);
         toast.error(
-          code && isMessageKey(code)
-            ? createTranslator(jurisdiction?.locale)(code)
-            : result.message,
+          code && isMessageKey(code) ? t(code) : t("onboarding.error.generic"),
         );
         return;
       }
@@ -219,7 +218,11 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
       }
     } catch (error) {
       console.error("Something went wrong", error);
-      toast.error("Failed submitting the form.");
+      toast.error(
+        isNewCompany
+          ? createTranslator(jurisdiction?.locale)("onboarding.error.submit")
+          : "Failed submitting the form.",
+      );
     }
   }
 
