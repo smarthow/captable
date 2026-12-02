@@ -3,6 +3,7 @@ import {
   addDays,
   compareDates,
   complianceEvent,
+  rollToBusinessDay,
   toUtcDate,
 } from "../shared/rules";
 
@@ -28,6 +29,14 @@ export interface BrComplianceInput {
   asOf: Date;
   /** Fiscal year end month (1–12). Defaults to December. */
   fiscalYearEndMonth?: number;
+  /**
+   * Date of the last annual meeting that approved accounts, when known. If
+   * the meeting for the last closed fiscal year is missing and its deadline
+   * passed, an overdue (error) event is raised.
+   */
+  lastAnnualMeetingAt?: Date | null;
+  /** Holidays (ISO dates) for business-day deadlines. */
+  holidays?: ReadonlySet<string>;
   corporateActs: PendingCorporateAct[];
   /**
    * Outstanding convertibles only (not converted or repaid). Matured ones are
@@ -54,11 +63,37 @@ export function annualMeetingDueDate(
 }
 
 /**
- * Acts filed at the Junta Comercial within 30 days of signature take effect
- * from the signature date (Lei 8.934/94 art. 36).
+ * Most recent annual-meeting deadline strictly before `asOf`, with the fiscal
+ * year end it refers to.
  */
-export function juntaRegistrationDeadline(signedAt: Date): Date {
-  return addDays(signedAt, 30);
+export function previousAnnualMeeting(
+  asOf: Date,
+  fiscalYearEndMonth = 12,
+): { fiscalYearEnd: Date; dueDate: Date } {
+  const d = toUtcDate(asOf);
+  let year = d.getUTCFullYear();
+  for (;;) {
+    const dueDate = new Date(Date.UTC(year, fiscalYearEndMonth + 4, 0));
+    if (compareDates(dueDate, d) < 0) {
+      return {
+        fiscalYearEnd: new Date(Date.UTC(year, fiscalYearEndMonth, 0)),
+        dueDate,
+      };
+    }
+    year--;
+  }
+}
+
+/**
+ * Acts filed at the Junta Comercial within 30 days of signature take effect
+ * from the signature date (Lei 8.934/94 art. 36); a deadline on a weekend or
+ * holiday moves to the next business day.
+ */
+export function juntaRegistrationDeadline(
+  signedAt: Date,
+  holidays?: ReadonlySet<string>,
+): Date {
+  return rollToBusinessDay(addDays(signedAt, 30), holidays);
 }
 
 export function brComplianceEvents(
@@ -87,6 +122,36 @@ export function brComplianceEvents(
     }),
   ];
 
+  if (input.lastAnnualMeetingAt !== undefined) {
+    const prev = previousAnnualMeeting(input.asOf, input.fiscalYearEndMonth);
+    const held =
+      input.lastAnnualMeetingAt !== null &&
+      compareDates(input.lastAnnualMeetingAt, prev.fiscalYearEnd) > 0;
+    if (!held) {
+      events.push(
+        complianceEvent({
+          asOf: input.asOf,
+          code:
+            input.entityType === "SA"
+              ? `${P}.annual_meeting_overdue_sa`
+              : `${P}.annual_meeting_overdue`,
+          title:
+            input.entityType === "SA"
+              ? "AGO em atraso"
+              : "Reunião/assembleia anual de sócios em atraso",
+          dueDate: prev.dueDate,
+          relatedId: input.companyId,
+          reference:
+            input.entityType === "SA"
+              ? "Lei 6.404/76 art. 132"
+              : "Código Civil art. 1.078",
+          description:
+            "The accounts of the last closed fiscal year were not approved within four months.",
+        }),
+      );
+    }
+  }
+
   for (const act of input.corporateActs) {
     if (act.registeredAt) continue;
     events.push(
@@ -95,7 +160,7 @@ export function brComplianceEvents(
         code: `${P}.junta_registration`,
         title: `Arquivamento na Junta Comercial – ${act.title}`,
         params: { title: act.title },
-        dueDate: juntaRegistrationDeadline(act.signedAt),
+        dueDate: juntaRegistrationDeadline(act.signedAt, input.holidays),
         relatedId: act.actId,
         reference: "Lei 8.934/94 arts. 32 e 36",
         description:

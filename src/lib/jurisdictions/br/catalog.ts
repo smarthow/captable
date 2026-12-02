@@ -82,10 +82,9 @@ export const BR_ENTITY_TYPES: EntityTypePreset[] = [
         votesPerShare: 1,
       },
     ],
-    enabledInstrumentTemplates: [
-      "BR_MUTUO_CONVERSIVEL",
-      "BR_INVESTIMENTO_ANJO",
-    ],
+    // Investimento-anjo (LC 123 art. 61-A) is for ME/EPP only, and
+    // sociedades por ações cannot be ME/EPP (art. 3º §4º, X).
+    enabledInstrumentTemplates: ["BR_MUTUO_CONVERSIVEL"],
   },
 ];
 
