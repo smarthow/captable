@@ -94,6 +94,8 @@ export const AuditSchema = z.object({
     "passkey.updated",
 
     "report.generated",
+    "oauthGrant.created",
+    "oauthGrant.revoked",
   ]),
   occurredAt: z.date().optional(),
   actor: z.object({
@@ -125,6 +127,7 @@ export const AuditSchema = z.object({
         "report",
         "fundingRound",
         "investment",
+        "oauthGrant",
       ]),
       id: z.string().optional().nullable(),
     }),

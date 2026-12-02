@@ -18,6 +18,7 @@ import { documentShareRouter } from "../routers/document-share-router/router";
 import { equityPlanRouter } from "../routers/equity-plan/router";
 import { fundraiseRouter } from "../routers/fundraise-router/router";
 import { memberRouter } from "../routers/member-router/router";
+import { oauthGrantRouter } from "../routers/oauth-grant/router";
 import { onboardingRouter } from "../routers/onboarding-router/router";
 import { passkeyRouter } from "../routers/passkey-router/router";
 import { rbacRouter } from "../routers/rbac-router/router";
@@ -67,6 +68,7 @@ export const appRouter = createTRPCRouter({
   accessToken: accessTokenRouter,
   bankAccounts: bankAccountsRouter,
   captable: createCaptableRouter(capTableRouterDeps),
+  oauthGrant: oauthGrantRouter,
 });
 
 // export type definition of API
