@@ -417,6 +417,7 @@ describe("brYearEndPositionReport", () => {
     expect(row?.lines[1]).toEqual({
       className: "Series A",
       quantity: "500",
+      priorQuantity: null,
       costBasis: "5000.00",
       costBasisBrl: "26000.00",
       fairValue: "6250.00",
@@ -526,6 +527,33 @@ describe("brYearEndPositionReport", () => {
       priorQuantity: "100",
     });
     // No tax_residence_unknown for someone holding nothing.
+    expect(r.warnings).toEqual([]);
+  });
+
+  test("a fully disposed line without cost does not null the total", () => {
+    const r = brYearEndPositionReport({
+      year: 2026,
+      functionalCurrency: "BRL",
+      stakeholders: [{ id: "s1", name: "Sócia", taxResidence: "BR" }],
+      holdings: [
+        {
+          stakeholderId: "s1",
+          className: "Quotas",
+          quantity: 100n,
+          costBasis: D("100"),
+        },
+        // Sold during the year: only the prior-year column matters.
+        {
+          stakeholderId: "s1",
+          className: "Quotas B",
+          quantity: 0n,
+          priorQuantity: 40n,
+        },
+      ],
+    });
+    expect(r.rows[0]?.totalCostBasis).toBe("100.00");
+    expect(r.rows[0]?.totalCostBasisBrl).toBe("100.00");
+    expect(r.rows[0]?.lines).toHaveLength(2);
     expect(r.warnings).toEqual([]);
   });
 

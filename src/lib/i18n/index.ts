@@ -52,5 +52,16 @@ export function translateCode(
   fallback: string,
   params?: Record<string, string>,
 ): string {
-  return isMessageKey(code) ? t(code, params) : fallback;
+  if (!isMessageKey(code)) return fallback;
+  // Param values that are identifiers (e.g. field: "contractMonths") are
+  // translated through `param.<name>.<value>` keys when one exists.
+  const localized = params
+    ? Object.fromEntries(
+        Object.entries(params).map(([name, value]) => {
+          const key = `param.${name}.${value}`;
+          return [name, isMessageKey(key) ? t(key) : value];
+        }),
+      )
+    : undefined;
+  return t(code, localized);
 }
