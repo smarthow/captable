@@ -72,6 +72,13 @@ export interface LedgerEntry {
   certificateNumber?: string | null;
   reversalOfId?: string | null;
   parentTransactionId?: string | null;
+  /**
+   * `amount` translated into the company's functional currency with stored FX
+   * (e.g. the linked Investment's `amount`, or originalAmount × fxRate). Only
+   * needed when `currency` differs from the functional currency; without it a
+   * foreign amount is kept per currency but left out of functional totals.
+   */
+  amountInFunctionalCurrency?: Decimal | null;
 }
 
 /** A holder's position in one security as of a date. */
@@ -127,6 +134,16 @@ export interface PositionsSnapshot {
    * repurchases do not change it.
    */
   investedByStakeholder: Record<string, Decimal>;
+  /** Functional currency used for `investedByStakeholder`. */
+  functionalCurrency?: string | null;
+  /** Raw cash paid per stakeholder, per ISO-4217 currency (functional included). */
+  investedByStakeholderByCurrency?: Record<string, Record<string, Decimal>>;
+  /**
+   * True when some cash was paid in another currency without a stored FX
+   * conversion, so it is missing from the functional totals; show the
+   * per-currency amounts alongside.
+   */
+  investedInOtherCurrencies?: boolean;
 }
 
 export type CapTableView = "OUTSTANDING" | "FULLY_DILUTED";
@@ -143,8 +160,13 @@ export interface CapTableRow {
   total: bigint;
   /** Fraction of the view's total; rows (+ pool in FD) sum to exactly 1. */
   ownership: Decimal;
-  /** Cash paid for share issuances (functional currency). */
+  /**
+   * Cash paid for share issuances, in the functional currency (foreign amounts
+   * only when they carry a stored FX conversion).
+   */
   invested: Decimal;
+  /** Raw cash paid per ISO-4217 currency (functional included). */
+  investedByCurrency?: Record<string, Decimal>;
 }
 
 export interface CapTable {
@@ -161,6 +183,12 @@ export interface CapTable {
    * have fully exited (so it may exceed the sum of `rows[].invested`).
    */
   totalInvested: Decimal;
+  /** Functional currency of `totalInvested` / `rows[].invested`. */
+  functionalCurrency?: string | null;
+  /** Raw cash paid per ISO-4217 currency, all holders incl. exited. */
+  investedByCurrency?: Record<string, Decimal>;
+  /** See PositionsSnapshot.investedInOtherCurrencies. */
+  investedInOtherCurrencies?: boolean;
   /** Human-readable conversion assumptions, shown next to the FD view. */
   assumptions: string[];
 }

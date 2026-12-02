@@ -88,6 +88,9 @@ export function buildCapTable(
         ownership: new Decimal(0),
         invested:
           snapshot.investedByStakeholder[stakeholderId] ?? new Decimal(0),
+        investedByCurrency: {
+          ...(snapshot.investedByStakeholderByCurrency?.[stakeholderId] ?? {}),
+        },
       };
       rows.set(stakeholderId, row);
     }
@@ -160,6 +163,16 @@ export function buildCapTable(
     (sum, v) => sum.plus(v),
     new Decimal(0),
   );
+  const investedByCurrency: Record<string, Decimal> = {};
+  for (const byCurrency of Object.values(
+    snapshot.investedByStakeholderByCurrency ?? {},
+  )) {
+    for (const [currency, amount] of Object.entries(byCurrency)) {
+      investedByCurrency[currency] = (
+        investedByCurrency[currency] ?? new Decimal(0)
+      ).plus(amount);
+    }
+  }
 
   return {
     view: options.view,
@@ -171,6 +184,9 @@ export function buildCapTable(
       : new Decimal(0),
     total,
     totalInvested,
+    functionalCurrency: snapshot.functionalCurrency ?? null,
+    investedByCurrency,
+    investedInOtherCurrencies: snapshot.investedInOtherCurrencies ?? false,
     assumptions,
   };
 }

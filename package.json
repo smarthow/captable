@@ -28,6 +28,7 @@
     "copy:pdfjs": "node scripts/copy-pdfjs-worker.cjs",
     "knip": "knip",
     "test": "vitest",
+    "test:integration": "prisma migrate deploy && TEST_DATABASE_URL=$DATABASE_URL vitest run .int.test.",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "e2e:seed": "tsx e2e/seed/run.ts"
