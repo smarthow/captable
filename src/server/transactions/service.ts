@@ -35,11 +35,7 @@ import { getPresignedGetUrl } from "@/server/file-uploads";
 import type { Prisma, SecurityTransaction } from "@prisma/client";
 import { allocateCertificateNumber } from "./certificates";
 import { loadHoldings, toHoldingDto } from "./holdings";
-import {
-  isEngineNotImplemented,
-  loadLedgerContext,
-  validateDrafts,
-} from "./ledger-context";
+import { loadLedgerContext, validateDrafts } from "./ledger-context";
 
 /**
  * Transactions service: the single implementation behind tRPC, the REST API
@@ -235,14 +231,9 @@ export async function getReferenceData(
     try {
       holdings = (await loadHoldings(tx, ctx, options.asOf)).map(toHoldingDto);
     } catch (error) {
-      // An inconsistent ledger (or the engine stub before the engine PR)
-      // must not hide the ledger; flows just have nothing to pick from.
-      if (
-        !(error instanceof LedgerIntegrityError) &&
-        !isEngineNotImplemented(error)
-      ) {
-        throw error;
-      }
+      // An inconsistent ledger must not hide the ledger itself; flows just
+      // have nothing to pick from until it is corrected.
+      if (!(error instanceof LedgerIntegrityError)) throw error;
     }
   }
 

@@ -25,10 +25,6 @@ import type {
 } from "@/lib/transactions/types";
 import type { TPrismaOrTransaction } from "@/server/db";
 
-/** The engine is still a stub until the engine PR lands. */
-export const isEngineNotImplemented = (error: unknown): error is Error =>
-  error instanceof Error && error.name === "EngineNotImplementedError";
-
 /** Replays far enough in the future to include every posted entry. */
 export const END_OF_TIME = new Date("9999-12-31T23:59:59.999Z");
 

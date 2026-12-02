@@ -36,9 +36,16 @@ import { appendLedgerEntries } from "./service";
  */
 
 /** The change would rewrite posted ledger history (REST 409). */
-export class LedgerImmutableError extends Error {
-  constructor(message: string) {
-    super(message);
+export const POSTED_IMMUTABLE_CODE = "core.posted_immutable";
+
+/**
+ * The change would rewrite posted ledger history (REST 409). A
+ * `LedgerWriteError` with a single `core.posted_immutable` issue, so callers
+ * that only handle `LedgerWriteError` still get a structured error.
+ */
+export class LedgerImmutableError extends LedgerWriteError {
+  constructor(message: string, field?: string) {
+    super([{ code: POSTED_IMMUTABLE_CODE, message, field, severity: "error" }]);
     this.name = "LedgerImmutableError";
   }
 }
