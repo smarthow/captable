@@ -298,6 +298,39 @@ describe("US-DE pack", () => {
       undefined,
     ]);
   });
+
+  test("compliance rows use holder and round names when provided", () => {
+    const events = usDePack.complianceEvents(
+      contractContext({
+        jurisdictionCode: "US-DE",
+        entityType: "C_CORP",
+        asOf: day("2026-12-01"),
+        restrictedGrants: [
+          {
+            id: "g1",
+            stakeholderId: "sh_1",
+            stakeholderName: "Founder One",
+            grantDate: day("2026-11-20"),
+            quantity: 1_000n,
+            hasVesting: true,
+          },
+        ],
+        offerings: [
+          {
+            id: "r1",
+            name: "Seed",
+            firstSaleDate: day("2026-11-30"),
+            amount: new Decimal(500_000),
+            currency: "USD",
+          },
+        ],
+      }),
+    );
+    expect(events.map((e) => e.params?.name).filter(Boolean)).toEqual([
+      "Seed",
+      "Founder One",
+    ]);
+  });
 });
 
 describe("US-DE reports", () => {

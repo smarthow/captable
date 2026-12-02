@@ -132,8 +132,12 @@ describe("BR pack", () => {
       ["br.annual_meeting", ["company_test"]],
     ]);
     expect(events.map((e) => e.params)).toEqual([
-      { title: "Aumento de capital, 2026-11-20" },
-      { title: "BR_MUTUO_CONVERSIVEL BRL 100000.00" },
+      { act: "Aumento de capital", date: "2026-11-20" },
+      {
+        instrument: "BR_MUTUO_CONVERSIVEL",
+        amount: "100000.00",
+        currency: "BRL",
+      },
       undefined,
     ]);
   });
