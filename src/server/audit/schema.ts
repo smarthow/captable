@@ -48,6 +48,8 @@ export const AuditSchema = z.object({
     "safe.signed",
     "safe.deleted",
 
+    "captable.exported",
+
     "documentShare.created",
 
     "password.updated",
