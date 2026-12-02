@@ -12,7 +12,10 @@ import {
   noteToInstrument,
   previewConversion,
 } from "@/server/fundraise/conversion-preview";
-import { ledgerActionForTransition } from "@/server/fundraise/convertible-ledger";
+import {
+  ledgerActionForTransition,
+  ledgerLockedChanges,
+} from "@/server/fundraise/convertible-ledger";
 import { loadInstrumentTemplates } from "@/server/fundraise/instrument-templates";
 import { withLedgerErrors } from "@/server/fundraise/post-convertible";
 import {
@@ -229,6 +232,10 @@ export const updateConvertibleNoteProcedure = withAuth
           publicId: true,
           status: true,
           instrumentTemplateCode: true,
+          stakeholderId: true,
+          capital: true,
+          currency: true,
+          issueDate: true,
         },
       });
       if (!existing) notFound();
@@ -245,6 +252,17 @@ export const updateConvertibleNoteProcedure = withAuth
         input.note,
         existing.instrumentTemplateCode,
       );
+      // Once posted, holder / principal / currency / issue date live in the
+      // ledger; changing them here would desync it.
+      const locked = ledgerLockedChanges(existing.status, existing, data);
+      if (locked.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `An active note's ${locked.join(
+            ", ",
+          )} cannot be edited because it is recorded in the ledger. Cancel the note and issue a new one to correct it.`,
+        });
+      }
       await tx.convertibleNote.update({
         where: { id: existing.id },
         data,
