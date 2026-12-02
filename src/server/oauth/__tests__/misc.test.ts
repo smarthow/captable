@@ -74,15 +74,20 @@ describe("RateLimiter", () => {
 });
 
 describe("clientIp", () => {
-  it("prefers X-Real-IP, else the LAST X-Forwarded-For hop (not client-forgeable)", () => {
-    expect(
-      clientIp(
-        new Headers({ "x-real-ip": "1.2.3.4", "x-forwarded-for": "9.9.9.9" }),
-      ),
-    ).toBe("1.2.3.4");
+  it("uses the LAST X-Forwarded-For hop and ignores client-settable headers", () => {
     expect(
       clientIp(new Headers({ "x-forwarded-for": "6.6.6.6, 5.5.5.5, 1.2.3.4" })),
     ).toBe("1.2.3.4");
+    // X-Real-IP is client-settable unless the proxy overwrites it: ignored.
+    expect(
+      clientIp(
+        new Headers({
+          "x-real-ip": "6.6.6.6",
+          "x-forwarded-for": "1.2.3.4",
+        }),
+      ),
+    ).toBe("1.2.3.4");
+    expect(clientIp(new Headers({ "x-real-ip": "6.6.6.6" }))).toBe("unknown");
     expect(clientIp(new Headers())).toBe("unknown");
   });
 });

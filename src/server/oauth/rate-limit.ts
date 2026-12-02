@@ -45,14 +45,15 @@ export class RateLimiter {
 }
 
 /**
- * Client IP for rate-limit keys. Prefers `X-Real-IP` (set by the reverse
- * proxy), else the LAST `X-Forwarded-For` hop: that one is appended by the
- * nearest proxy, while earlier entries are supplied by the client and can be
- * forged to dodge per-IP limits.
+ * Client IP for rate-limit keys: the LAST `X-Forwarded-For` hop, i.e. the
+ * address the nearest reverse proxy saw and appended. Earlier hops, and
+ * headers like `X-Real-IP`, can be supplied by the client and are not trusted
+ * (a client could otherwise rotate them to escape per-IP limits). Assumes the
+ * app runs behind a proxy that appends to `X-Forwarded-For` (see the
+ * self-hosting guide); without one every request shares the "unknown" key,
+ * which fails closed rather than open.
  */
 export function clientIp(headers: Headers): string {
-  const real = headers.get("x-real-ip")?.trim();
-  if (real) return real;
   const hops = headers
     .get("x-forwarded-for")
     ?.split(",")
