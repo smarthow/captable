@@ -187,13 +187,13 @@ model CompanySettings {
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   /// Pack code, e.g. "GENERIC", "US-DE", "BR". Unknown codes fall back to GENERIC.
-  jurisdictionCode   String  @default("GENERIC")
+  jurisdictionCode   String   @default("GENERIC")
   /// Entity type as declared by the pack, e.g. "C_CORP", "LLC", "LTDA", "SA".
-  entityType         String  @default("CORPORATION")
+  entityType         String   @default("CORPORATION")
   /// ISO-4217 functional currency for the company.
-  functionalCurrency String  @default("USD") @db.Char(3)
+  functionalCurrency String   @default("USD") @db.Char(3)
   /// BCP-47 locale, e.g. "en-US", "pt-BR".
-  locale             String  @default("en-US")
+  locale             String   @default("en-US")
   /// Enabled product modules (see src/lib/company-settings MODULES).
   enabledModules     String[] @default(["captable", "securities", "fundraise", "transactions", "reports"])
 
@@ -201,6 +201,10 @@ model CompanySettings {
   vestingTemplates    Json @default("[]")
   /// [InstrumentTemplates]
   instrumentTemplates Json @default("[]")
+
+  /// Charter facts fed to PackCompanyContext.charter.
+  charterAmendedAndRestated Boolean   @default(false)
+  charterEffectiveDate      DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -405,6 +409,10 @@ model ShareClass {
   /// nextCertificateNumber atomically inside the issuing DB transaction.
   certificatePrefix     String?
   nextCertificateNumber Int     @default(1)
+
+  /// Whether the charter / articles authorize this class (packs flag issuing
+  /// into a class that is not, e.g. US-DE preferred requires an A&R charter).
+  authorizedInCharter Boolean @default(true)
 
   // Conversion Rights
   conversionRights       ConversionRightsEnum @default(CONVERTS_TO_FUTURE_ROUND)
@@ -803,7 +811,7 @@ enum OptionStatusEnum {
 }
 
 model Option {
-  id            String @id @default(cuid())
+  id            String  @id @default(cuid())
   grantId       String
   quantity      BigInt
   exercisePrice Decimal @db.Decimal(38, 18)
@@ -956,15 +964,15 @@ enum SafeTemplateEnum {
 }
 
 model Safe {
-  id           String            @id @default(cuid())
-  publicId     String // eg. SAFE-01
-  type         SafeTypeEnum      @default(POST_MONEY)
-  status       SafeStatusEnum    @default(DRAFT)
-  capital      Decimal           @db.Decimal(38, 18) // Amount of money invested, in `currency`
+  id                     String            @id @default(cuid())
+  publicId               String // eg. SAFE-01
+  type                   SafeTypeEnum      @default(POST_MONEY)
+  status                 SafeStatusEnum    @default(DRAFT)
+  capital                Decimal           @db.Decimal(38, 18) // Amount of money invested, in `currency`
   /// ISO-4217 currency of capital / valuationCap.
-  currency     String            @default("USD") @db.Char(3)
-  safeTemplate SafeTemplateEnum?
-  safeId       String?
+  currency               String            @default("USD") @db.Char(3)
+  safeTemplate           SafeTemplateEnum?
+  safeId                 String?
   /// `code` of the CompanySettings.instrumentTemplates entry this SAFE was created from.
   instrumentTemplateCode String?
 
@@ -1036,13 +1044,13 @@ enum ConvertibleInterestPaymentScheduleEnum {
 }
 
 model ConvertibleNote {
-  id       String                @id @default(cuid())
-  publicId String // eg. CN-01
-  status   ConvertibleStatusEnum @default(DRAFT)
-  type     ConvertibleTypeEnum   @default(NOTE)
-  capital  Decimal               @db.Decimal(38, 18) // Amount of money invested, in `currency`
+  id                     String                @id @default(cuid())
+  publicId               String // eg. CN-01
+  status                 ConvertibleStatusEnum @default(DRAFT)
+  type                   ConvertibleTypeEnum   @default(NOTE)
+  capital                Decimal               @db.Decimal(38, 18) // Amount of money invested, in `currency`
   /// ISO-4217 currency of capital / conversionCap.
-  currency String                @default("USD") @db.Char(3)
+  currency               String                @default("USD") @db.Char(3)
   /// `code` of the CompanySettings.instrumentTemplates entry this note was created from.
   instrumentTemplateCode String?
 
@@ -1078,8 +1086,8 @@ model ConvertibleNote {
   /// Date the note stopped accruing interest (conversion or repayment).
   settledAt         DateTime?
   boardApprovalDate DateTime
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@unique([publicId, companyId])
   @@index([companyId])
