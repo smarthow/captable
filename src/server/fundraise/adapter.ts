@@ -23,7 +23,11 @@ import type {
   PackCompanyContext,
   ProposedTransaction,
 } from "@/lib/jurisdictions/types";
-import type { TPrismaOrTransaction } from "@/server/db";
+import type {
+  PrismaTransactionalClient,
+  TPrismaOrTransaction,
+} from "@/server/db";
+import { postIssuance as postLedgerIssuance } from "@/server/transactions/ledger-writer";
 
 /**
  * The only W5 module that knows Prisma model/field names of the W3 contract
@@ -348,16 +352,19 @@ export async function loadPreRoundCapitalization(
 }
 
 /**
- * Writes one ISSUANCE: a Share with the next certificate number of its class
- * and the POSTED ledger entry linked to the round and investment. Must run
- * inside the caller's transaction.
- * TODO(W7): switch to the shared ledger issuance helper if one lands.
+ * Writes one ISSUANCE through the shared ledger writer (W7), the only code
+ * that writes ledger rows: it creates the Share and the POSTED ledger entry
+ * linked to the round and investment, allocates a certificate number that is
+ * unique across the company (skipping numbers already used by any class or
+ * legacy share), re-checks the ledger, authorized shares and pack rules, and
+ * audits the entry. Must run inside the caller's
+ * transaction; throws `LedgerWriteError` so the round rolls back.
  */
-export async function postIssuance(
-  tx: TPrismaOrTransaction,
+export function postIssuance(
+  tx: PrismaTransactionalClient,
   args: {
     companyId: string;
-    memberId: string;
+    actor: { userId: string; requestIp: string; userAgent: string };
     proposal: ProposedTransaction & {
       toStakeholderId: string;
       shareClassId: string;
@@ -367,60 +374,21 @@ export async function postIssuance(
   },
 ) {
   const { proposal: p } = args;
-
-  // Atomic increment: concurrent issuances in the same class never collide.
-  const shareClass = await tx.shareClass.update({
-    where: { id: p.shareClassId },
-    data: { nextCertificateNumber: { increment: 1 } },
-    select: {
-      prefix: true,
-      certificatePrefix: true,
-      nextCertificateNumber: true,
-    },
+  return postLedgerIssuance(tx, {
+    companyId: args.companyId,
+    actorUserId: args.actor.userId,
+    requestIp: args.actor.requestIp,
+    userAgent: args.actor.userAgent,
+    via: "fundraise",
+    stakeholderId: p.toStakeholderId,
+    shareClassId: p.shareClassId,
+    quantity: p.quantity,
+    pricePerShare: p.pricePerShare ?? null,
+    amount: p.amount ?? null,
+    currency: p.currency,
+    effectiveDate: p.effectiveDate,
+    boardApprovalDate: args.boardApprovalDate,
+    fundingRoundId: p.fundingRoundId ?? null,
+    investmentId: args.investmentId,
   });
-  const certificateNumber = `${
-    shareClass.certificatePrefix ?? shareClass.prefix
-  }-${shareClass.nextCertificateNumber - 1}`;
-
-  const share = await tx.share.create({
-    data: {
-      status: "ACTIVE",
-      certificateId: certificateNumber,
-      quantity: p.quantity,
-      pricePerShare: p.pricePerShare?.toFixed() ?? null,
-      capitalContribution: p.amount?.toFixed() ?? null,
-      currency: p.currency,
-      issueDate: p.effectiveDate,
-      boardApprovalDate: args.boardApprovalDate ?? p.effectiveDate,
-      stakeholderId: p.toStakeholderId,
-      shareClassId: p.shareClassId,
-      companyId: args.companyId,
-    },
-    select: { id: true },
-  });
-
-  const entry = await tx.securityTransaction.create({
-    data: {
-      type: "ISSUANCE",
-      kind: "SHARE",
-      status: "POSTED",
-      effectiveDate: p.effectiveDate,
-      quantity: p.quantity,
-      pricePerShare: p.pricePerShare?.toFixed() ?? null,
-      amount: p.amount?.toFixed() ?? null,
-      currency: p.currency,
-      companyId: args.companyId,
-      toStakeholderId: p.toStakeholderId,
-      shareClassId: p.shareClassId,
-      shareId: share.id,
-      investmentId: args.investmentId,
-      fundingRoundId: p.fundingRoundId ?? null,
-      certificateNumber,
-      boardApprovalDate: args.boardApprovalDate,
-      createdById: args.memberId,
-    },
-    select: { id: true },
-  });
-
-  return { shareId: share.id, transactionId: entry.id, certificateNumber };
 }

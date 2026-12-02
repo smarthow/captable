@@ -13,6 +13,13 @@ vi.mock("@/lib/rbac/authorize", () => ({
   ForbiddenError,
 }));
 
+class LedgerWriteError extends Error {
+  constructor(public readonly issues: ValidationIssue[]) {
+    super(issues[0]?.message ?? "Ledger validation failed");
+  }
+}
+vi.mock("@/server/transactions/ledger-writer", () => ({ LedgerWriteError }));
+
 const auditCreate = vi.fn();
 vi.mock("@/server/audit", () => ({
   Audit: { create: (...a: unknown[]) => auditCreate(...a) },
@@ -181,7 +188,11 @@ describe("recordRound", () => {
       db,
       expect.objectContaining({
         investmentId: "inv-1",
-        memberId: "m1",
+        actor: {
+          userId: "u1",
+          requestIp: "127.0.0.1",
+          userAgent: "vitest",
+        },
         proposal: expect.objectContaining({
           toStakeholderId: "b",
           type: "ISSUANCE",
@@ -267,6 +278,22 @@ describe("recordRound", () => {
     expect(res.issues.map((i) => i.code)).toEqual([
       "us-de.preferred_requires_charter",
     ]);
+  });
+
+  it("maps ledger writer rejections to blocking issues", async () => {
+    postIssuance.mockRejectedValueOnce(
+      new LedgerWriteError([
+        {
+          code: "core.authorized_exceeded",
+          severity: "error",
+          message: "Exceeds authorized shares.",
+        },
+      ]),
+    );
+    await expect(recordRound(deps(), round)).rejects.toMatchObject({
+      code: "BLOCKING_ISSUES",
+      issues: [expect.objectContaining({ code: "core.authorized_exceeded" })],
+    });
   });
 
   it("propagates authorization failures without writing", async () => {

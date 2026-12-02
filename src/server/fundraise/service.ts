@@ -35,6 +35,7 @@ import {
 } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import type { TPrisma, TPrismaOrTransaction } from "@/server/db";
+import { LedgerWriteError } from "@/server/transactions/ledger-writer";
 import {
   engine,
   loadPackContext,
@@ -298,6 +299,26 @@ export async function recordRound(
   deps: FundraiseDeps,
   input: TRecordRound,
 ): Promise<{ roundId: string; issues: PackWarningView[] }> {
+  try {
+    return await recordRoundTx(deps, input);
+  } catch (error) {
+    // The ledger writer re-validates each issuance; surface its issues the
+    // same way as round-level pack errors.
+    if (error instanceof LedgerWriteError) {
+      throw new FundraiseError(
+        "BLOCKING_ISSUES",
+        error.message,
+        error.issues.map((i) => ({ ...i })),
+      );
+    }
+    throw error;
+  }
+}
+
+function recordRoundTx(
+  deps: FundraiseDeps,
+  input: TRecordRound,
+): Promise<{ roundId: string; issues: PackWarningView[] }> {
   return deps.db.$transaction(async (tx) => {
     const membership = await can(deps, "create", tx);
 
@@ -374,7 +395,11 @@ export async function recordRound(
       });
       await postIssuance(tx, {
         companyId: deps.companyId,
-        memberId: membership.memberId,
+        actor: {
+          userId: deps.actor.userId,
+          requestIp: deps.request.requestIp,
+          userAgent: deps.request.userAgent,
+        },
         proposal: {
           ...proposal,
           toStakeholderId: issuance.stakeholderId,
