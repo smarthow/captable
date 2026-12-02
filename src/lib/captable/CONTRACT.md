@@ -116,6 +116,30 @@ Additions in the engine PR (W4): `PositionsSnapshot.investedByStakeholder`
 including holders who have fully exited; Decimal, functional currency), `ConversionResult.postMoneyOwnership?` (set by
 `modelPricedRound`).
 
+**Multiple currencies.** Pass `positionsAsOf(..., { functionalCurrency })`
+(the company's `CompanySettings.functionalCurrency`; if omitted, the first
+share issuance's currency is used). Functional totals (`investedByStakeholder`,
+`CapTableRow.invested`, `CapTable.totalInvested`) include an amount only when
+it is in the functional currency, or when its `LedgerEntry.amountInFunctionalCurrency`
+carries a stored FX result. Map it with
+`ledgerEntryFromPrisma(row, { amountInFunctionalCurrency })`; for rows linked
+to an Investment that is `Investment.amount`, otherwise `originalAmount × fxRate`.
+Foreign amounts are never summed raw:
+
+- `PositionsSnapshot.investedByStakeholderByCurrency`,
+  `CapTableRow.investedByCurrency`, `CapTable.investedByCurrency`: raw amounts
+  per ISO-4217 currency (functional included).
+- `investedInOtherCurrencies: boolean` (snapshot and table): true when some
+  foreign amount had no FX and is missing from the functional totals, so show
+  the `…ByCurrency` map next to them.
+- `PositionsSnapshot.functionalCurrency` / `CapTable.functionalCurrency`.
+- Convertible principal is already per currency: `outstandingPrincipal(snapshot)`.
+
+Naming convention, shared with the fundraise view-model (W9):
+`<thing>ByCurrency: Record<ISO4217, Decimal>` holds raw per-currency amounts,
+and `<thing>InOtherCurrencies: boolean` flags amounts left out of
+functional totals.
+
 **Engine extensions owned by other workers** (added after the contract merges;
 W3 ships no stubs for them):
 
