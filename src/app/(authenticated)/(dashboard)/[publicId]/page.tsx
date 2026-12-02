@@ -1,41 +1,55 @@
 import ActivitiesCard from "@/components/dashboard/overview/activities-card";
 import DonutCard from "@/components/dashboard/overview/donut-card";
 import EmptyOverview from "@/components/dashboard/overview/empty";
+import GroupStructureCard from "@/components/dashboard/overview/group-structure-card";
 import SummaryTable from "@/components/dashboard/overview/summary-table";
 import OverviewCard from "@/components/dashboard/overview/top-card";
 import { UnAuthorizedState } from "@/components/ui/un-authorized-state";
-import { serverAccessControl } from "@/lib/rbac/access-control";
+import { formatMoney, formatShares, toDonutData } from "@/lib/overview/format";
+import { authorize } from "@/lib/rbac/authorize";
 import { withServerComponentSession } from "@/server/auth";
-import { getOverviewData } from "@/server/overview";
+import { db } from "@/server/db";
+import {
+  loadGroupStructure,
+  loadOverview,
+} from "@/server/overview/load-overview";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Overview",
 };
 
+const todayUtc = () => new Date().toISOString().slice(0, 10);
+
 const OverviewPage = async ({
   params: { publicId },
 }: {
   params: { publicId: string };
 }) => {
-  const { allow } = await serverAccessControl();
+  const { user } = await withServerComponentSession();
+  const firstName = user.name?.split(" ")[0];
 
-  // The overview is derived from cap-table data; gate it like the cap table.
-  const canView = allow(true, ["stakeholder", "read"]);
-
-  if (!canView) {
+  // The overview is a projection of the cap table: same permission.
+  const access = await authorize(
+    { type: "user", userId: user.id },
+    "captable",
+    "read",
+    user.companyId,
+  );
+  if (!access.allowed) {
     return <UnAuthorizedState />;
   }
 
-  const session = await withServerComponentSession();
-  const companyId = session?.user?.companyId;
-  const firstName = session?.user?.name?.split(" ")[0];
+  const [overview, group] = await Promise.all([
+    loadOverview({ db, companyId: user.companyId, asOf: todayUtc() }),
+    loadGroupStructure({ db, companyId: user.companyId, userId: user.id }),
+  ]);
 
-  const overview = companyId ? await getOverviewData(companyId) : null;
-
-  if (!overview || overview.isEmpty) {
+  if (overview.isEmpty) {
     return <EmptyOverview firstName={firstName} publicCompanyId={publicId} />;
   }
+
+  const { locale } = overview;
 
   return (
     <>
@@ -48,33 +62,42 @@ const OverviewPage = async ({
 
       <div className="grid gap-8 md:grid-cols-12">
         <div className="sm:col-span-12 md:col-span-6 lg:col-span-8">
-          {/* Overview */}
           <section className="mt-6">
             <div className="grid grid-cols-2 gap-8 md:grid-cols-2 lg:grid-cols-3">
               <OverviewCard
                 title="Amount raised"
-                amount={overview.amountRaised}
-                prefix="$"
+                value={formatMoney(
+                  overview.amountRaised.amount,
+                  overview.amountRaised.currency,
+                  locale,
+                )}
               />
               <OverviewCard
                 title="Diluted shares"
-                amount={overview.fullyDilutedShares}
+                value={formatShares(overview.fullyDilutedShares, locale)}
               />
               <OverviewCard
                 title="Stakeholders"
-                amount={overview.stakeholderCount}
-                format={false}
+                value={String(overview.stakeholderCount)}
               />
             </div>
           </section>
 
-          {/* Tremor chart */}
           <section className="mt-6">
             <DonutCard
-              stakeholders={overview.ownershipByStakeholder}
-              shareClasses={overview.ownershipByShareClass}
+              stakeholders={toDonutData(
+                overview.ownershipByStakeholder,
+                locale,
+              )}
+              shareClasses={toDonutData(overview.ownershipByShareClass, locale)}
             />
           </section>
+
+          {group && (
+            <section className="mt-6">
+              <GroupStructureCard group={group} locale={locale} />
+            </section>
+          )}
         </div>
 
         <div className="mt-6 sm:col-span-12 md:col-span-6 lg:col-span-4">
@@ -88,12 +111,13 @@ const OverviewPage = async ({
       <div className="mt-10">
         <h4 className="font-medium">Summary</h4>
         <p className="text-sm text-muted-foreground">
-          Summary of your company{`'`}s captable
+          Summary of your company{`'`}s captable as of {overview.asOf}
         </p>
 
         <SummaryTable
           rows={overview.summary}
-          totalRaised={overview.totalRaised}
+          totalRaised={overview.amountRaised}
+          locale={locale}
         />
       </div>
     </>

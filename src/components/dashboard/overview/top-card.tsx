@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Card,
   CardDescription,
@@ -9,30 +7,17 @@ import {
 
 type Props = {
   title: string;
-  amount: number;
-  prefix?: string;
-  format?: boolean;
+  /** Display value, already formatted by `@/lib/overview/format`. */
+  value: string;
 };
 
-const OverviewCard = ({ title, amount, prefix, format = true }: Props) => {
-  const formatter = Intl.NumberFormat("en", {
-    notation: "compact",
-    compactDisplay: "short",
-    minimumIntegerDigits: 1,
-    minimumFractionDigits: 2,
-  });
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>{title}</CardDescription>
-        <CardTitle>
-          {prefix && <span>{`${prefix} `}</span>}
-          {format ? formatter.format(amount) : amount}
-        </CardTitle>
-      </CardHeader>
-    </Card>
-  );
-};
+const OverviewCard = ({ title, value }: Props) => (
+  <Card>
+    <CardHeader>
+      <CardDescription>{title}</CardDescription>
+      <CardTitle>{value}</CardTitle>
+    </CardHeader>
+  </Card>
+);
 
 export default OverviewCard;

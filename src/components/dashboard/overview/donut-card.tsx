@@ -12,9 +12,12 @@ type DonutTooltipProps = {
   value: number;
 };
 
+/** Chart-ready slice from `toDonutData` in `@/lib/overview/format`. */
 type OwnershipSlice = {
   key: string;
+  label: string;
   value: number;
+  display: string;
 };
 
 type DonutCardProps = {
@@ -56,8 +59,8 @@ const DonutCard = ({ stakeholders, shareClasses }: DonutCardProps) => {
                   <ul className="space-y-3 text-sm">
                     {data.map((slice) => (
                       <li key={slice.key} className="flex justify-between">
-                        <span className="font-medium">{slice.key}</span>
-                        <span>{slice.value}%</span>
+                        <span className="font-medium">{slice.label}</span>
+                        <span>{slice.display}</span>
                       </li>
                     ))}
                   </ul>
@@ -67,7 +70,7 @@ const DonutCard = ({ stakeholders, shareClasses }: DonutCardProps) => {
                   className="h-60 py-4"
                   data={data}
                   category="value"
-                  index="key"
+                  index="label"
                   showLabel={false}
                   showAnimation={true}
                   customTooltip={({ payload }) => {
@@ -78,7 +81,7 @@ const DonutCard = ({ stakeholders, shareClasses }: DonutCardProps) => {
                         <div className="rounded bg-white p-2 shadow-md">
                           <p className="text-xs text-primary/80">
                             <span className="font-semibold">{data.name}</span>:{" "}
-                            {data.value}%
+                            {data.value.toFixed(2)}%
                           </p>
                         </div>
                       );
