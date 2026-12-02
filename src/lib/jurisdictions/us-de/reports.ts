@@ -54,7 +54,11 @@ export const franchiseTaxReport: ReportDefinition<
     },
   ],
   async build(ctx, params) {
-    const classes = await ctx.data.shareClasses();
+    // As of the report date, not "now": later issuances must not count.
+    const { shareClasses: classes } = await ctx.data.capTable({
+      asOf: ctx.asOf,
+      view: "outstanding",
+    });
     const issuedShares = classes.reduce((s, c) => s + c.issuedShares, 0n);
     const estimate = estimateDelawareFranchiseTax({
       shareClasses: classes.map((c) => ({
@@ -140,6 +144,7 @@ export const franchiseTaxReport: ReportDefinition<
       notes: [
         `Issued shares used for the assumed par: ${issuedShares}.`,
         "Estimate based on the Delaware Division of Corporations rate schedule (8 Del. C. § 503). The filed annual report is authoritative.",
+        "Applies to corporations only. Delaware LLCs pay a flat annual tax (USD 300, due June 1) instead and file no annual report.",
       ],
     };
   },

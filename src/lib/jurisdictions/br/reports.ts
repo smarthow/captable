@@ -1,4 +1,5 @@
 import { Decimal } from "@/lib/captable/decimal";
+import type { ReportLedgerEntry } from "@/lib/reports/data-source";
 import type {
   AnyReportDefinition,
   DecimalLike,
@@ -10,23 +11,76 @@ import { type PtaxRate, brYearEndPositionReport } from "./position-report";
 
 const toDecimal = (v: DecimalLike) => new Decimal(v.toFixed());
 
+/** Accepts "5.4321", "5,4321" and "1.234,56" (pt-BR thousands separator). */
+const normalizeDecimal = (v: string) =>
+  v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v;
+
 const positionParams = z.object({
   year: z
     .string()
     .trim()
     .regex(/^\d{4}$/, "Year must have four digits")
+    .refine((v) => Number(v) >= 1900, "Year must be 1900 or later")
     .optional(),
   ptaxRate: z
     .string()
     .trim()
-    .regex(/^\d+(\.\d+)?$/, "Must be a positive decimal number")
+    .transform(normalizeDecimal)
+    .refine((v) => /^\d+(\.\d+)?$/.test(v), "Must be a decimal number")
+    .refine((v) => new Decimal(v).greaterThan(0), "Must be greater than zero")
     .optional(),
   ptaxDate: z
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+    .refine((v) => {
+      const d = new Date(`${v}T00:00:00Z`);
+      return !Number.isNaN(d.getTime()) && isoDate(d) === v;
+    }, "Not a valid date")
     .optional(),
 });
+
+/**
+ * The engine's `capitalInvested` is cumulative cash paid for share
+ * issuances; it is never reduced by transfers out, repurchases or
+ * cancellations and ignores shares received by transfer or conversion. It is
+ * only a valid acquisition cost when the holder's whole history is cash
+ * issuances (option grants aside). Ledger entries carry names, so ambiguous
+ * names are not trusted either.
+ */
+export function holdersWithCashOnlyHistory(
+  ledger: readonly ReportLedgerEntry[],
+  names: readonly string[],
+): Set<string> {
+  const counts = new Map<string, number>();
+  for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
+  const trusted = new Set<string>();
+  for (const [name, count] of counts) {
+    if (count !== 1) continue;
+    const entries = ledger.filter(
+      (e) => e.fromStakeholderName === name || e.toStakeholderName === name,
+    );
+    const cashIssuance = (e: ReportLedgerEntry) =>
+      e.type === "ISSUANCE" &&
+      e.securityKind === "SHARE" &&
+      e.toStakeholderName === name &&
+      !e.reversalOfId &&
+      !!e.amount &&
+      new Decimal(e.amount.toFixed()).greaterThan(0);
+    const optionGrant = (e: ReportLedgerEntry) =>
+      e.type === "ISSUANCE" &&
+      e.securityKind === "OPTION" &&
+      e.toStakeholderName === name &&
+      !e.reversalOfId;
+    if (
+      entries.some(cashIssuance) &&
+      entries.every((e) => cashIssuance(e) || optionGrant(e))
+    ) {
+      trusted.add(name);
+    }
+  }
+  return trusted;
+}
 
 type PositionParams = z.output<typeof positionParams>;
 
@@ -53,7 +107,8 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
     const year = params.year
       ? Number(params.year)
       : ctx.asOf.getUTCFullYear() - 1;
-    const yearEnd = new Date(Date.UTC(year, 11, 31));
+    // As-of convention: end of day 31/12 (UTC).
+    const yearEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
     const currency = ctx.company.functionalCurrency.toUpperCase();
 
     let ptax: PtaxRate | null = null;
@@ -63,7 +118,7 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
           rate: new Decimal(params.ptaxRate),
           date: params.ptaxDate
             ? new Date(`${params.ptaxDate}T00:00:00Z`)
-            : yearEnd,
+            : new Date(Date.UTC(year, 11, 31)),
           quote: "SELL",
         };
       } else {
@@ -78,10 +133,15 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
       }
     }
 
-    const [stakeholders, capTable] = await Promise.all([
+    const [stakeholders, capTable, ledger] = await Promise.all([
       ctx.data.stakeholders(),
       ctx.data.capTable({ asOf: yearEnd, view: "outstanding" }),
+      ctx.data.ledger({ asOf: yearEnd }),
     ]);
+    const cashOnly = holdersWithCashOnlyHistory(
+      ledger,
+      stakeholders.map((s) => s.name),
+    );
     const classNames = new Map(
       capTable.shareClasses.map((c) => [c.id, c.name]),
     );
@@ -100,11 +160,12 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
         id: s.id,
         name: s.name,
         taxResidence: s.country,
-        // Zero invested cash (e.g. units received by transfer or conversion)
-        // means the cost is unknown, never R$ 0,00.
-        costBasis: invested.get(s.id)?.greaterThan(0)
-          ? invested.get(s.id)
-          : null,
+        // Unknown (null → warning) unless capital invested really is the
+        // cost: never R$ 0,00, never the full cost after a partial sale.
+        costBasis:
+          cashOnly.has(s.name) && invested.get(s.id)?.greaterThan(0)
+            ? invested.get(s.id)
+            : null,
       })),
       holdings: capTable.holdings.flatMap((h) =>
         Object.entries(h.sharesByClassId).map(([classId, quantity]) => ({
@@ -178,7 +239,7 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
         "Only stakeholders whose country of tax residence is Brazil are included.",
         `Positions as of ${isoDate(
           yearEnd,
-        )}; cost basis is the cash paid for issuances. Holdings received by transfer or conversion have no recorded cost and are left blank.`,
+        )}; cost basis is the cash paid for issuances, used only when the holder has no transfers, sales, repurchases, cancellations or conversions. Other costs are left blank and must be entered.`,
         "IRPF (bens e direitos) uses the historical BRL cost: each contribution converted at the PTAX of its payment date (Lei 14.754/2023). It is never converted at the year-end rate.",
         ...report.warnings.map((w) => w.message),
       ],
