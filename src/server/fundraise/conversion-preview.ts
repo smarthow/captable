@@ -106,7 +106,8 @@ export function noteToInstrument(
     maturityDate: note.maturityDate,
     valuationCap: toDecimalOrNull(note.conversionCap),
     discountRate: toDecimalOrNull(note.discountRate),
-    accruedInterest: toDecimal(interest.interest.toString()),
+    // Interest converts in currency cents (half-up), like the amounts shown.
+    accruedInterest: toDecimal(interest.interest.toFixed(2)),
   };
 }
 
@@ -128,6 +129,8 @@ export function previewConversion(
     conversionDate: Date;
     roundPricePerShare: DecimalLike;
     companyCapitalization: bigint;
+    /** Human label (e.g. "CN-01") used instead of the internal id in assumptions. */
+    label?: string;
   },
 ): ConversionPreviewDTO {
   const result = convertInstrument(instrument, {
@@ -143,6 +146,10 @@ export function previewConversion(
     conversionPrice: result.conversionPrice.toString(),
     priceBasis: result.priceBasis,
     shares: result.shares.toString(),
-    assumptions: result.assumptions,
+    assumptions: context.label
+      ? result.assumptions.map((a) =>
+          a.split(instrument.id).join(context.label ?? instrument.id),
+        )
+      : result.assumptions,
   };
 }

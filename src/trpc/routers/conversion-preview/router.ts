@@ -36,18 +36,21 @@ export const conversionPreviewRouter = createTRPCRouter({
       const templates = await loadInstrumentTemplates(db, companyId);
 
       let instrument: ConvertibleInstrument;
+      let label: string;
       if (input.instrument.type === "SAFE") {
         const safe = await db.safe.findFirst({
           where: { id: input.instrument.id, companyId },
         });
         if (!safe) throw new TRPCError({ code: "NOT_FOUND" });
         instrument = safeToInstrument(safe, templates);
+        label = safe.publicId;
       } else {
         const note = await db.convertibleNote.findFirst({
           where: { id: input.instrument.id, companyId },
         });
         if (!note) throw new TRPCError({ code: "NOT_FOUND" });
         instrument = noteToInstrument(note, templates, conversionDate);
+        label = note.publicId;
       }
 
       try {
@@ -55,6 +58,7 @@ export const conversionPreviewRouter = createTRPCRouter({
           conversionDate,
           roundPricePerShare: input.roundPricePerShare,
           companyCapitalization: BigInt(input.companyCapitalization),
+          label,
         });
       } catch (error) {
         if (error instanceof RangeError) {

@@ -84,10 +84,20 @@ describe("previewConversion", () => {
       conversionDate: d("2026-01-01"),
       roundPricePerShare: "2",
       companyCapitalization: 4_000_000n,
+      label: "CN-01",
     });
     expect(r.currency).toBe("BRL");
+    expect(r.assumptions.join(" ")).not.toContain("cn_1");
     expect(r.conversionAmount).toBe("108000.00");
     expect(r.priceBasis).toBe("CAP");
     expect(r.shares).toBe("108000");
+  });
+});
+
+describe("interest rounding", () => {
+  it("converts interest in cents", () => {
+    // 100 days × 8% on 100,000 = 2,191.780821… → 2,191.78
+    const i = noteToInstrument(note, [], d("2025-04-11"));
+    expect(i.accruedInterest?.toString()).toBe("2191.78");
   });
 });
