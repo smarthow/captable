@@ -92,9 +92,11 @@ function asConvertedIssues(
       .filter((i) => i.code === "core.authorized_exceeded")
       .map((i) => i.shareClassId),
   );
+  // Only the classes the subject issues into; others are not affected.
+  const subjectClasses = new Set(proposed.map((p) => p.shareClassId));
   return validateAuthorizedShares(
     ctx.shareClasses
-      .filter((c) => !flagged.has(c.id))
+      .filter((c) => subjectClasses.has(c.id) && !flagged.has(c.id))
       .map((c) => ({
         classId: c.id,
         name: c.name,
@@ -142,13 +144,19 @@ function validateUsDe(ctx: PackValidationContext): ValidationIssue[] {
     }
     // For OPTION issuances `pricePerShare` is the exercise price.
     if (tx.type === "ISSUANCE" && tx.kind === "OPTION" && tx.pricePerShare) {
+      const found = validateOptionExercisePrice({
+        grantId: tx.optionId ?? tx.id ?? "option",
+        grantDate: tx.effectiveDate,
+        exercisePrice: tx.pricePerShare,
+        valuations: valuationsOf(ctx),
+      });
+      // Without valuation facts in the context we cannot tell "no 409A" from
+      // "not loaded": ask to verify instead of blocking the grant.
+      const unknown = ctx.valuations === undefined && !ctx.latestValuation;
       issues.push(
-        ...validateOptionExercisePrice({
-          grantId: tx.optionId ?? tx.id ?? "option",
-          grantDate: tx.effectiveDate,
-          exercisePrice: tx.pricePerShare,
-          valuations: valuationsOf(ctx),
-        }),
+        ...(unknown
+          ? found.map((i) => ({ ...i, severity: "warning" as const }))
+          : found),
       );
     }
   } else {
@@ -170,7 +178,9 @@ function validateUsDe(ctx: PackValidationContext): ValidationIssue[] {
         }),
       );
     }
-    issues.push(...asConvertedIssues(ctx, round.issuances, core));
+    // Round issuances already include the conversion shares, so adding the
+    // as-converted convertibles again would double-count them; the core
+    // authorized-shares check covers rounds.
   }
 
   return [...core, ...issues];
