@@ -118,6 +118,8 @@ export interface PackCompanyContext {
     grantDate: Date;
     quantity: bigint;
     hasVesting: boolean;
+    /** Display name of the holder, when known. */
+    stakeholderName?: string;
   }>;
   /** Securities offerings (e.g. for Form D). */
   offerings?: ReadonlyArray<{
@@ -126,6 +128,8 @@ export interface PackCompanyContext {
     amount: Decimal;
     currency: string;
     kind?: string;
+    /** Display name of the offering (e.g. the funding round name). */
+    name?: string;
   }>;
   /** Outstanding convertibles. */
   convertibles?: ReadonlyArray<{
