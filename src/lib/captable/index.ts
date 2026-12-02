@@ -7,6 +7,8 @@
  * Never compute cap table figures inside React components; call these.
  */
 export * from "./types";
+export * from "./interest";
+export * from "./convertible-note";
 export {
   Decimal,
   type DecimalLike,

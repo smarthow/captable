@@ -10,6 +10,8 @@ import { createCaptableRouter } from "../routers/captable-router/router";
 import { commonRouter } from "../routers/common/router";
 import { companyRouter } from "../routers/company-router/router";
 import { companySettingsRouter } from "../routers/company-settings-router/router";
+import { conversionPreviewRouter } from "../routers/conversion-preview/router";
+import { convertibleNoteRouter } from "../routers/convertible-note/router";
 import { dataRoomRouter } from "../routers/data-room-router/router";
 import { documentRouter } from "../routers/document-router/router";
 import { documentShareRouter } from "../routers/document-share-router/router";
@@ -51,6 +53,8 @@ export const appRouter = createTRPCRouter({
   stakeholder: stakeholderRouter,
   securities: securitiesRouter,
   safe: safeRouter,
+  convertibleNote: convertibleNoteRouter,
+  conversionPreview: conversionPreviewRouter,
   fundraise: fundraiseRouter,
   update: updateRouter,
   auth: authRouter,

@@ -3,6 +3,23 @@
  * accepts numeric strings (ES2023), which preserves precision for large
  * share counts and amounts. No arithmetic happens here.
  */
+/**
+ * Number of minor-unit digits for an ISO-4217 currency (USD → 2, JPY → 0,
+ * BHD → 3), from Intl so no table is maintained here. Falls back to 2 for
+ * codes the runtime does not know.
+ */
+export function currencyMinorUnits(currency: string): number {
+  try {
+    const digits = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency,
+    }).resolvedOptions().maximumFractionDigits;
+    return digits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
 type IntlStringFormat = (value: string) => string;
 
 function fmt(options: Intl.NumberFormatOptions, locale?: string) {
