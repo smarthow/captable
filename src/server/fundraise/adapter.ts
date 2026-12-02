@@ -8,7 +8,7 @@ import {
   shareClassStatesAsOf,
 } from "@/lib/captable";
 import { toDecimal } from "@/lib/captable/decimal";
-import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
+import { ledgerEntriesFromPrisma } from "@/lib/captable/from-prisma";
 import type {
   ConversionMethod,
   ConvertibleInstrument,
@@ -87,28 +87,40 @@ export async function loadSettings(
   };
 }
 
+/**
+ * Positions as of a date. Ledger rows carry their linked Investment so cash
+ * received in another currency is valued at the stored functional amount
+ * instead of being mislabelled (CONTRACT.md, "Multiple currencies").
+ */
 async function loadSnapshot(
   db: TPrismaOrTransaction,
   companyId: string,
+  functionalCurrency: string,
   asOf: Date,
 ): Promise<PositionsSnapshot> {
   const [ledger, plans] = await Promise.all([
     db.securityTransaction.findMany({
       where: { companyId, status: "POSTED", effectiveDate: { lte: asOf } },
       orderBy: [{ effectiveDate: "asc" }, { sequence: "asc" }],
+      include: { investment: { select: { amount: true, currency: true } } },
     }),
     db.equityPlan.findMany({
       where: { companyId },
       select: { id: true, shareClassId: true, initialSharesReserved: true },
     }),
   ]);
-  return positionsAsOf(ledger.map(ledgerEntryFromPrisma), asOf, {
-    equityPlans: plans.map((p) => ({
-      id: p.id,
-      shareClassId: p.shareClassId,
-      reserved: p.initialSharesReserved,
-    })),
-  });
+  return positionsAsOf(
+    ledgerEntriesFromPrisma(ledger, functionalCurrency),
+    asOf,
+    {
+      functionalCurrency,
+      equityPlans: plans.map((p) => ({
+        id: p.id,
+        shareClassId: p.shareClassId,
+        reserved: p.initialSharesReserved,
+      })),
+    },
+  );
 }
 
 export async function loadPackContext(
@@ -118,7 +130,7 @@ export async function loadPackContext(
   asOf: Date,
 ): Promise<PackCompanyContext> {
   const [snapshot, classes, valuation, safes, notes] = await Promise.all([
-    loadSnapshot(db, companyId, asOf),
+    loadSnapshot(db, companyId, settings.functionalCurrency, asOf),
     db.shareClass.findMany({
       where: { companyId },
       select: {
@@ -320,7 +332,7 @@ export async function loadPreRoundCapitalization(
   asOf: Date,
 ): Promise<PreRoundCapitalization & { assumptions: string[] }> {
   const [snapshot, convertibles, stakeholders] = await Promise.all([
-    loadSnapshot(db, companyId, asOf),
+    loadSnapshot(db, companyId, settings.functionalCurrency, asOf),
     loadConvertibles(db, companyId, settings),
     db.stakeholder.findMany({
       where: { companyId },
