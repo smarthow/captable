@@ -107,6 +107,12 @@ describe("corporate structure form helpers", () => {
     });
   });
 
+  test("sends a supported locale", () => {
+    expect(toUpdateInput({ ...base(), locale: "pt-BR" }).locale).toBe("pt-BR");
+    expect(toUpdateInput({ ...base(), locale: "pt" }).locale).toBe("pt-BR");
+    expect(toUpdateInput({ ...base(), locale: "fr-FR" }).locale).toBe("en-US");
+  });
+
   test("ownership is only sent with a parent", () => {
     const s = { ...base(), parentOwnershipPercent: "60" };
     expect(toUpdateInput(s).parentOwnershipPercent).toBeNull();

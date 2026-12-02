@@ -4,7 +4,7 @@
  */
 import type { InstrumentTemplate, VestingTemplate } from "@/lib/captable/types";
 import type { TCompanySettings, TModule } from "@/lib/company-settings";
-import type { MessageKey } from "@/lib/i18n";
+import { type MessageKey, resolveLocale } from "@/lib/i18n";
 
 export interface CatalogEntityType {
   code: string;
@@ -53,7 +53,7 @@ export function toUpdateInput(state: CorporateStructureFormState) {
     jurisdictionCode: state.jurisdictionCode,
     entityType: state.entityType,
     functionalCurrency: state.functionalCurrency.trim().toUpperCase(),
-    locale: state.locale,
+    locale: resolveLocale(state.locale),
     enabledModules: state.enabledModules,
     vestingTemplates: state.vestingTemplates,
     instrumentTemplates: state.instrumentTemplates,
