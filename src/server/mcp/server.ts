@@ -1,7 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { TOOLS } from "./tools";
-import { type McpContext, type ToolDefinition, ToolError } from "./types";
+import {
+  ATTACHMENTS,
+  type AttachmentBlock,
+  type McpContext,
+  type ToolDefinition,
+  ToolError,
+} from "./types";
 
 export const MCP_SERVER_NAME = "captable";
 export const MCP_SERVER_VERSION = "0.1.0";
@@ -40,9 +46,12 @@ export async function callTool(
   }
   try {
     const input = tool.input.parse(args ?? {});
-    const output = tool.output.parse(await tool.handler(ctx, input));
+    const raw = await tool.handler(ctx, input);
+    const attachments =
+      (raw as { [ATTACHMENTS]?: AttachmentBlock[] })[ATTACHMENTS] ?? [];
+    const output = tool.output.parse(raw);
     return {
-      content: [{ type: "text", text: JSON.stringify(output) }],
+      content: [{ type: "text", text: JSON.stringify(output) }, ...attachments],
       structuredContent: output,
     };
   } catch (e) {

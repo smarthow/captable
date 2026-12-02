@@ -46,6 +46,8 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
   let companyB: string;
   let stakeholderA: string;
   let stakeholderB: string;
+  let txA: string;
+  let txB: string;
   const members: Record<RoleName, string> = {} as Record<RoleName, string>;
   const deps = () => ({
     db,
@@ -178,7 +180,59 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
         ).user.id;
       }
     }
+    // Seeded last (hooks run in parallel in vitest 1.x; keep one beforeAll).
+    const adminB = (await createMember(db, companyB)).user.id;
+    txA = await seedIssuance(companyA, members.admin, stakeholderA, 4_000_000n);
+    txB = await seedIssuance(companyB, adminB, stakeholderB, 1_000_000n);
   });
+
+  /** Posts a real issuance through the shared ledger writer (W7). */
+  async function seedIssuance(
+    companyId: string,
+    actorUserId: string,
+    stakeholderId: string,
+    quantity: bigint,
+  ) {
+    const { postIssuance } = await import(
+      "@/server/transactions/ledger-writer"
+    );
+    await db.companySettings.upsert({
+      where: { companyId },
+      create: { companyId },
+      update: {},
+    });
+    const idx = (await db.shareClass.count({ where: { companyId } })) + 1;
+    const shareClass = await db.shareClass.create({
+      data: {
+        companyId,
+        idx,
+        name: `Common ${idx}`,
+        initialSharesAuthorized: 10_000_000n,
+        boardApprovalDate: new Date("2024-01-01"),
+        stockholderApprovalDate: new Date("2024-01-01"),
+        votesPerShare: 1,
+        parValue: "0.00001",
+        pricePerShare: "0.00001",
+        seniority: 1,
+        liquidationPreferenceMultiple: "1",
+        participationCapMultiple: "0",
+      },
+    });
+    const { transactionId } = await db.$transaction((tx) =>
+      postIssuance(tx, {
+        companyId,
+        actorUserId,
+        via: "test",
+        stakeholderId,
+        shareClassId: shareClass.id,
+        quantity,
+        pricePerShare: "0.00001",
+        currency: "USD",
+        effectiveDate: new Date("2025-01-15"),
+      }),
+    );
+    return transactionId;
+  }
 
   afterAll(async () => db.$disconnect());
 
@@ -310,12 +364,13 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
         ? [tool.scope]
         : OAUTH_SCOPE_NAMES.filter((s) => s !== tool.scope);
       const token = await tokenFor(members[role], companyA, scopes);
-      const args =
-        tool.name === "get_stakeholder"
-          ? { stakeholderId: stakeholderA }
-          : tool.name === "list_securities"
-            ? { type: "share" }
-            : {};
+      const argsByTool: Record<string, unknown> = {
+        get_stakeholder: { stakeholderId: stakeholderA },
+        list_securities: { type: "share" },
+        get_transaction: { transactionId: txA },
+        get_report: { reportId: "stakeholders", format: "csv" },
+      };
+      const args = argsByTool[tool.name] ?? {};
       const { status, body } = await callTool(token, tool.name, args);
 
       if (!withScope) {
@@ -508,6 +563,96 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
         (c: { name: string }) => c.name === "GBP Preferred",
       );
       expect(gbp).toMatchObject({ currency: "GBP", pricePerShare: "1.25" });
+    });
+  });
+
+  describe("phase 2 read tools over the shared services", () => {
+    it("get_cap_table reflects ledger issuances (same engine as the app)", async () => {
+      const token = await tokenFor(members.admin, companyA, ["captable:read"]);
+      const { body } = await callTool(token, "get_cap_table", {
+        view: "outstanding",
+      });
+      const view = body.result.structuredContent;
+      expect(body.result.isError ?? false).toBe(false);
+      expect(view.companyId).toBe(companyA);
+      expect(view.mode).toBe("outstanding");
+      const ada = view.rows.find(
+        (r: { stakeholderId: string }) => r.stakeholderId === stakeholderA,
+      );
+      expect(ada.total).toBe("4000000");
+      expect(
+        view.rows.some((r: { name: string }) => r.name === "Beta Secret"),
+      ).toBe(false);
+    });
+
+    it("get_cap_table validates the as-of date", async () => {
+      const token = await tokenFor(members.admin, companyA, ["captable:read"]);
+      const { body } = await callTool(token, "get_cap_table", {
+        asOf: "31/12/2026",
+      });
+      expect(body.result?.isError ?? !!body.error).toBe(true);
+    });
+
+    it("list_transactions / get_transaction are tenant isolated", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "transactions:read",
+      ]);
+      const list = (await callTool(token, "list_transactions", {})).body.result
+        .structuredContent;
+      const ids = list.items.map((t: { id: string }) => t.id);
+      expect(ids).toContain(txA);
+      expect(ids).not.toContain(txB);
+      expect(list.items[0].type).toBe("ISSUANCE");
+
+      const own = await callTool(token, "get_transaction", {
+        transactionId: txA,
+      });
+      expect(own.body.result.structuredContent.transaction.quantity).toBe(
+        "4000000",
+      );
+      const foreign = await callTool(token, "get_transaction", {
+        transactionId: txB,
+      });
+      expect(foreign.body.result.isError).toBe(true);
+      expect(foreign.body.result.content[0].text).toMatch(/^not_found:/);
+    });
+
+    it("list_transactions rejects a malformed cursor", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "transactions:read",
+      ]);
+      const { body } = await callTool(token, "list_transactions", {
+        cursor: "garbage",
+      });
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toMatch(/^invalid_argument:/);
+    });
+
+    it("list_reports and get_report go through the reports runner", async () => {
+      const token = await tokenFor(members.admin, companyA, ["reports:read"]);
+      const list = (await callTool(token, "list_reports", {})).body.result
+        .structuredContent;
+      const ids = list.reports.map((r: { id: string }) => r.id);
+      expect(ids).toEqual(
+        expect.arrayContaining(["captable-summary", "stakeholders"]),
+      );
+
+      const { body } = await callTool(token, "get_report", {
+        reportId: "stakeholders",
+        format: "csv",
+      });
+      expect(body.result.isError ?? false).toBe(false);
+      const meta = body.result.structuredContent;
+      expect(meta.encoding).toBe("text");
+      const resource = body.result.content.find(
+        (c: { type: string }) => c.type === "resource",
+      );
+      expect(resource.resource.uri).toBe(meta.resourceUri);
+      expect(resource.resource.text).toContain("Ada Founder");
+      expect(resource.resource.text).not.toContain("Beta Secret");
+
+      const unknown = await callTool(token, "get_report", { reportId: "nope" });
+      expect(unknown.body.result.content[0].text).toMatch(/^not_found:/);
     });
   });
 });

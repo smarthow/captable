@@ -48,6 +48,13 @@ export const OAUTH_SCOPES = [
     access: "write",
   },
   {
+    name: "transactions:read",
+    title: "Read the securities ledger",
+    description:
+      "View ledger transactions (issuances, transfers, cancellations, exercises, conversions).",
+    access: "read",
+  },
+  {
     name: "transactions:write",
     title: "Record transactions",
     description:

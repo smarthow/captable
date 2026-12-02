@@ -66,6 +66,30 @@ export function defineTool<I extends z.AnyZodObject, O extends z.AnyZodObject>(
   return def;
 }
 
+/**
+ * Extra MCP content blocks a handler can attach to its result (e.g. a
+ * generated report file). Stored under a symbol so it never reaches the
+ * outputSchema-validated `structuredContent`.
+ */
+export const ATTACHMENTS = Symbol("mcp.attachments");
+
+export type AttachmentBlock =
+  | {
+      type: "resource";
+      resource: { uri: string; mimeType: string; text: string };
+    }
+  | {
+      type: "resource";
+      resource: { uri: string; mimeType: string; blob: string };
+    };
+
+export function withAttachments<T extends object>(
+  output: T,
+  attachments: AttachmentBlock[],
+): T {
+  return Object.assign(output, { [ATTACHMENTS]: attachments });
+}
+
 export const READ_ONLY: ToolAnnotations = {
   readOnlyHint: true,
   destructiveHint: false,
