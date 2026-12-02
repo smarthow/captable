@@ -4,13 +4,15 @@ import {
   parseScopeParam,
 } from "@/lib/oauth/scopes";
 import { describe, expect, it } from "vitest";
+import { readClientCredentials } from "../clients";
 import { canonicalResource, createOAuthConfig } from "../config";
+import { OAuthError } from "../errors";
 import {
   authorizationServerMetadata,
   protectedResourceMetadata,
   protectedResourceMetadataUrl,
 } from "../metadata";
-import { RateLimiter } from "../rate-limit";
+import { RateLimiter, clientIp } from "../rate-limit";
 
 const config = createOAuthConfig("https://captable.example/");
 
@@ -68,5 +70,37 @@ describe("RateLimiter", () => {
     expect(rl.hit("b").ok).toBe(true);
     t = 1000;
     expect(rl.hit("a").ok).toBe(true);
+  });
+});
+
+describe("clientIp", () => {
+  it("prefers X-Real-IP, else the LAST X-Forwarded-For hop (not client-forgeable)", () => {
+    expect(
+      clientIp(
+        new Headers({ "x-real-ip": "1.2.3.4", "x-forwarded-for": "9.9.9.9" }),
+      ),
+    ).toBe("1.2.3.4");
+    expect(
+      clientIp(new Headers({ "x-forwarded-for": "6.6.6.6, 5.5.5.5, 1.2.3.4" })),
+    ).toBe("1.2.3.4");
+    expect(clientIp(new Headers())).toBe("unknown");
+  });
+});
+
+describe("readClientCredentials", () => {
+  it("maps malformed Basic percent-encoding to invalid_client, not a 500", () => {
+    const headers = new Headers({
+      authorization: `Basic ${Buffer.from("client:%E0%A4%A").toString(
+        "base64",
+      )}`,
+    });
+    let caught: unknown;
+    try {
+      readClientCredentials(headers, new URLSearchParams());
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(OAuthError);
+    expect((caught as OAuthError).code).toBe("invalid_client");
   });
 });

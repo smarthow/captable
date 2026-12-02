@@ -4,6 +4,7 @@ import {
   approveAuthorization,
   validateAuthorizationRequest,
 } from "../authorize";
+import { resolveClient } from "../clients";
 import { hashSecret } from "../crypto";
 import { handleRegister, handleRevoke, handleToken } from "../handlers";
 import { revokeGrant, verifyAccessToken } from "../tokens";
@@ -395,6 +396,35 @@ describe.skipIf(!TEST_DATABASE_URL)("OAuth 2.1 flow (integration)", () => {
     );
     expect(((await res.json()) as { error: string }).error).toBe(
       "unauthorized_client",
+    );
+  });
+
+  it("serves a stale metadata document (bounded) when its host is down", async () => {
+    const down = {
+      resolveHost: async () => ["93.184.216.34"],
+      httpGet: () => Promise.reject(new Error("ECONNREFUSED")),
+    };
+    const mk = (id: string, ageMs: number) =>
+      db.oAuthClient.create({
+        data: {
+          clientId: id,
+          registrationType: "METADATA_DOCUMENT",
+          clientName: "Stale",
+          redirectUris: [REDIRECT],
+          grantTypes: ["authorization_code", "refresh_token"],
+          metadata: {},
+          metadataFetchedAt: new Date(Date.now() - ageMs),
+        },
+      });
+    const recent = `https://stale.example/${Math.random()}/client.json`;
+    await mk(recent, 2 * 60 * 60 * 1000); // past the 1 h cache, within 7 d
+    const ok = await resolveClient(db, testConfig, recent, down);
+    expect(ok?.clientId).toBe(recent);
+
+    const ancient = `https://stale.example/${Math.random()}/client.json`;
+    await mk(ancient, 8 * 24 * 60 * 60 * 1000);
+    await expect(resolveClient(db, testConfig, ancient, down)).rejects.toThrow(
+      /could not be fetched/,
     );
   });
 

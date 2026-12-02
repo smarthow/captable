@@ -14,6 +14,9 @@ import type { OAuthServerConfig } from "./config";
 import { generateSecret, hashSecret, safeEqual } from "./crypto";
 import { OAuthError } from "./errors";
 
+/** How long a cached metadata document may be served when refetching fails. */
+const MAX_STALE_METADATA_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** RFC 7591 dynamic client registration. */
 export async function registerClient(
   db: TPrismaOrTransaction,
@@ -101,10 +104,20 @@ export async function resolveClient(
       config.clientMetadataCacheSeconds * 1000;
   if (existing && fresh) return existing;
 
-  const meta: ClientMetadata = await fetchClientMetadataDocument(
-    clientId,
-    options,
-  );
+  let meta: ClientMetadata;
+  try {
+    meta = await fetchClientMetadataDocument(clientId, options);
+  } catch (e) {
+    // The publisher's host is down or misbehaving: keep serving the last good
+    // copy for a bounded time instead of breaking every token refresh.
+    if (
+      existing?.metadataFetchedAt &&
+      Date.now() - existing.metadataFetchedAt.getTime() < MAX_STALE_METADATA_MS
+    ) {
+      return existing;
+    }
+    throw e;
+  }
   const data = {
     registrationType: "METADATA_DOCUMENT" as const,
     clientName: meta.client_name ?? new URL(clientId).hostname,
@@ -150,11 +163,16 @@ export function readClientCredentials(
     if (idx < 0) {
       throw new OAuthError("invalid_client", "Malformed Basic credentials");
     }
-    return {
-      clientId: decodeURIComponent(decoded.slice(0, idx)),
-      clientSecret: decodeURIComponent(decoded.slice(idx + 1)),
-      method: "client_secret_basic",
-    };
+    try {
+      return {
+        clientId: decodeURIComponent(decoded.slice(0, idx)),
+        clientSecret: decodeURIComponent(decoded.slice(idx + 1)),
+        method: "client_secret_basic",
+      };
+    } catch {
+      // Malformed percent-encoding (URIError) is a client error, not a 500.
+      throw new OAuthError("invalid_client", "Malformed Basic credentials");
+    }
   }
   const clientId = form.get("client_id") ?? undefined;
   const clientSecret = form.get("client_secret") ?? undefined;

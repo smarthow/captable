@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { request } from "node:https";
+import { type LookupFunction, isIP } from "node:net";
 import {
   type ClientMetadata,
   ClientMetadataSchema,
@@ -14,9 +15,10 @@ import { OAuthError } from "./errors";
  *
  * Fetching a URL chosen by an unauthenticated party is an SSRF vector, so:
  *  - https only, default port only, no credentials, must have a path;
- *  - the host must not be an IP literal or resolve to a private/loopback/
- *    link-local address;
- *  - no redirects, 5 s timeout, 10 KB body limit.
+ *  - the host must not be an IP literal, and every address it resolves to
+ *    must be public; the check happens inside the connection's own DNS
+ *    lookup, so the fetched address is the validated one (no DNS rebinding);
+ *  - no redirects, 5 s timeout, 10 KB body limit enforced while streaming.
  */
 
 const MAX_BYTES = 10 * 1024;
@@ -35,16 +37,20 @@ export function isClientIdMetadataUrl(clientId: string): boolean {
 export function isPrivateAddress(address: string): boolean {
   const v = isIP(address);
   if (v === 4) {
-    const [a = 0, b = 0] = address.split(".").map(Number);
+    const [a = 0, b = 0, c = 0] = address.split(".").map(Number);
     return (
-      a === 0 ||
+      a === 0 || // "this" network
       a === 10 ||
       a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127) || // CGNAT
+      (a === 169 && b === 254) || // link-local, cloud metadata
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) ||
-      a >= 224
+      (a === 192 && b === 0 && (c === 0 || c === 2)) || // IETF, TEST-NET-1
+      (a === 198 && (b === 18 || b === 19)) || // benchmarking
+      (a === 198 && b === 51 && c === 100) || // TEST-NET-2
+      (a === 203 && b === 0 && c === 113) || // TEST-NET-3
+      a >= 224 // multicast, reserved, broadcast
     );
   }
   if (v === 6) {
@@ -53,10 +59,12 @@ export function isPrivateAddress(address: string): boolean {
     return (
       lower === "::" ||
       lower === "::1" ||
-      lower.startsWith("fc") ||
-      lower.startsWith("fd") ||
-      lower.startsWith("fe80") ||
-      lower.startsWith("ff")
+      /^f[cd]/.test(lower) || // unique local fc00::/7
+      /^fe[89ab]/.test(lower) || // link-local fe80::/10
+      lower.startsWith("ff") || // multicast
+      lower.startsWith("64:ff9b:") || // NAT64
+      lower.startsWith("2002:") || // 6to4
+      lower.startsWith("2001:db8:") // documentation
     );
   }
   return true;
@@ -67,8 +75,91 @@ export type HostResolver = (hostname: string) => Promise<string[]>;
 const defaultResolver: HostResolver = async (hostname) =>
   (await lookup(hostname, { all: true })).map((r) => r.address);
 
+class UnsafeAddressError extends Error {}
+class BodyTooLargeError extends Error {}
+
+/**
+ * DNS lookup used BY THE CONNECTION ITSELF: it resolves the name, rejects the
+ * request if any address is private, and hands the socket only the validated
+ * addresses. Because the check and the connection share one resolution, DNS
+ * rebinding (public answer for a pre-check, private answer for the fetch)
+ * is not possible.
+ */
+export function createPinnedLookup(resolveHost: HostResolver): LookupFunction {
+  const pinned = (
+    hostname: string,
+    options: { all?: boolean },
+    callback: (...args: unknown[]) => void,
+  ) => {
+    resolveHost(hostname).then(
+      (addresses) => {
+        if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
+          callback(new UnsafeAddressError(hostname));
+          return;
+        }
+        const list = addresses.map((address) => ({
+          address,
+          family: isIP(address),
+        }));
+        if (options?.all) callback(null, list);
+        else callback(null, list[0]?.address, list[0]?.family);
+      },
+      (err: unknown) => callback(err),
+    );
+  };
+  return pinned as unknown as LookupFunction;
+}
+
+export interface HttpGetOptions {
+  lookup: LookupFunction;
+  timeoutMs: number;
+  maxBytes: number;
+}
+
+export type HttpGetter = (
+  url: URL,
+  options: HttpGetOptions,
+) => Promise<{ status: number; body: string }>;
+
+/** GET over https with the pinned lookup, no redirects, timeout and size cap. */
+const httpsGet: HttpGetter = (url, { lookup, timeoutMs, maxBytes }) =>
+  new Promise((resolve, reject) => {
+    const req = request(
+      url,
+      {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        lookup,
+        timeout: timeoutMs,
+        agent: false, // fresh socket: every connection goes through `lookup`
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on("data", (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > maxBytes) {
+            req.destroy(new BodyTooLargeError());
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+        res.on("error", reject);
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", reject);
+    req.end();
+  });
+
 export interface FetchClientMetadataOptions {
-  fetchImpl?: typeof fetch;
+  httpGet?: HttpGetter;
   resolveHost?: HostResolver;
 }
 
@@ -76,7 +167,7 @@ export async function fetchClientMetadataDocument(
   clientId: string,
   options: FetchClientMetadataOptions = {},
 ): Promise<ClientMetadata> {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const httpGet = options.httpGet ?? httpsGet;
   const resolveHost = options.resolveHost ?? defaultResolver;
   const invalid = (msg: string) =>
     new OAuthError("invalid_client", `Client metadata document: ${msg}`);
@@ -91,46 +182,33 @@ export async function fetchClientMetadataDocument(
   if (isIP(host) || host === "localhost" || host.endsWith(".localhost")) {
     throw invalid("client_id host must be a public DNS name");
   }
-  let addresses: string[];
-  try {
-    addresses = await resolveHost(host);
-  } catch {
-    throw invalid("client_id host could not be resolved");
-  }
-  if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
-    throw invalid("client_id host resolves to a non-public address");
-  }
 
-  // AbortController + an unref'd, always-cleared timer rather than
-  // AbortSignal.timeout(): on Node 20 the latter keeps the event loop (and
-  // test workers) alive until it fires.
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  timer.unref?.();
-  let res: Response;
+  let res: { status: number; body: string };
   try {
-    res = await fetchImpl(clientId, {
-      redirect: "error",
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
+    res = await httpGet(url, {
+      lookup: createPinnedLookup(resolveHost),
+      timeoutMs: TIMEOUT_MS,
+      maxBytes: MAX_BYTES,
     });
-  } catch {
-    clearTimeout(timer);
+  } catch (e) {
+    if (e instanceof UnsafeAddressError) {
+      throw invalid("client_id host resolves to a non-public address");
+    }
+    if (e instanceof BodyTooLargeError) {
+      throw invalid(`document exceeds ${MAX_BYTES} bytes`);
+    }
     throw invalid("could not be fetched");
   }
-  if (!res.ok) {
-    clearTimeout(timer);
+  if (res.status >= 300 && res.status < 400) {
+    throw invalid("redirects are not allowed");
+  }
+  if (res.status < 200 || res.status >= 300) {
     throw invalid(`fetch returned HTTP ${res.status}`);
   }
 
-  const text = await readLimited(res, MAX_BYTES)
-    .catch(() => {
-      throw invalid(`document exceeds ${MAX_BYTES} bytes`);
-    })
-    .finally(() => clearTimeout(timer));
   let json: unknown;
   try {
-    json = JSON.parse(text);
+    json = JSON.parse(res.body);
   } catch {
     throw invalid("document is not valid JSON");
   }
@@ -148,22 +226,4 @@ export async function fetchClientMetadataDocument(
     throw invalid("only token_endpoint_auth_method=none is supported");
   }
   return parsed.data;
-}
-
-async function readLimited(res: Response, max: number): Promise<string> {
-  if (!res.body) return "";
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel();
-      throw new Error("too large");
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }
