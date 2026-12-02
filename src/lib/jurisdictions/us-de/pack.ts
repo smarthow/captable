@@ -74,7 +74,11 @@ function preferredCharterIssues(
     issueDate,
     charter: charterOf(ctx),
   });
-  return ctx.charter === undefined
+  // Unknown charter facts (no settings, or the defaults: not A&R and no
+  // effective date) ask to verify instead of blocking the issuance.
+  const c = ctx.charter;
+  const unknown = !c || (!c.amendedAndRestated && !c.effectiveDate);
+  return unknown
     ? issues.map((i) => ({ ...i, severity: "warning" as const }))
     : issues;
 }
@@ -150,13 +154,15 @@ function validateUsDe(ctx: PackValidationContext): ValidationIssue[] {
         exercisePrice: tx.pricePerShare,
         valuations: valuationsOf(ctx),
       });
-      // Without valuation facts in the context we cannot tell "no 409A" from
-      // "not loaded": ask to verify instead of blocking the grant.
-      const unknown = ctx.valuations === undefined && !ctx.latestValuation;
+      // No 409A on file means the data is missing, not that the grant is
+      // non-compliant: ask to record it instead of blocking the grant.
+      // Below-FMV and expired valuations stay errors.
       issues.push(
-        ...(unknown
-          ? found.map((i) => ({ ...i, severity: "warning" as const }))
-          : found),
+        ...found.map((i) =>
+          i.code === "us-de.409a_missing"
+            ? { ...i, severity: "warning" as const }
+            : i,
+        ),
       );
     }
   } else {
@@ -208,8 +214,10 @@ function complianceUsDe(ctx: PackCompanyContext): ComplianceEvent[] {
       firstSaleDate: o.firstSaleDate,
     })),
   }).filter(
+    // Filing dates of 83(b) elections and Form D are not tracked, so only
+    // upcoming deadlines are raised (past ones would stay "overdue" forever).
     (e) =>
-      e.code !== "us-de.83b_election" ||
+      (e.code !== "us-de.83b_election" && e.code !== "us-de.form_d") ||
       e.dueDate.getTime() >= ctx.asOf.getTime() - 86_400_000,
   );
   return [...genericPack.complianceEvents(ctx), ...events].sort(
