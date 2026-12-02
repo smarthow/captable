@@ -1,3 +1,4 @@
+import { capTableRouterDeps } from "@/server/captable/router-deps";
 import { createTRPCRouter } from "@/trpc/api/trpc";
 import { accessTokenRouter } from "../routers/access-token/router";
 import { auditRouter } from "../routers/audit-router/router";
@@ -5,6 +6,7 @@ import { authRouter } from "../routers/auth/router";
 import { bankAccountsRouter } from "../routers/bank-accounts/router";
 import { billingRouter } from "../routers/billing-router/router";
 import { bucketRouter } from "../routers/bucket-router/router";
+import { createCaptableRouter } from "../routers/captable-router/router";
 import { commonRouter } from "../routers/common/router";
 import { companyRouter } from "../routers/company-router/router";
 import { companySettingsRouter } from "../routers/company-settings-router/router";
@@ -23,6 +25,7 @@ import { shareClassRouter } from "../routers/share-class/router";
 import { stakeholderRouter } from "../routers/stakeholder-router/router";
 import { templateFieldRouter } from "../routers/template-field-router/router";
 import { templateRouter } from "../routers/template-router/router";
+import { transactionsRouter } from "../routers/transactions-router/router";
 import { updateRouter } from "../routers/update/router";
 
 /**
@@ -42,6 +45,7 @@ export const appRouter = createTRPCRouter({
   member: memberRouter,
   bucket: bucketRouter,
   template: templateRouter,
+  transactions: transactionsRouter,
   templateField: templateFieldRouter,
   stakeholder: stakeholderRouter,
   securities: securitiesRouter,
@@ -56,6 +60,7 @@ export const appRouter = createTRPCRouter({
   rbac: rbacRouter,
   accessToken: accessTokenRouter,
   bankAccounts: bankAccountsRouter,
+  captable: createCaptableRouter(capTableRouterDeps),
 });
 
 // export type definition of API

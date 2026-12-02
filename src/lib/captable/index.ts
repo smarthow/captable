@@ -27,3 +27,5 @@ export {
 export { modelPricedRound } from "./pro-forma";
 export { availableAuthorized, checkAuthorizedShares } from "./authorized";
 export { type ShareClassInput, shareClassStatesAsOf } from "./share-classes";
+
+export * from "./vesting";

@@ -1,13 +1,10 @@
-import CaptableMatrix from "@/components/captable/captable-matrix";
-import ConvertiblesCard from "@/components/captable/convertibles-card";
-import EmptyState from "@/components/common/empty-state";
-import OverviewCard from "@/components/dashboard/overview/top-card";
+import CapTableScreen from "@/components/captable/captable-screen";
+import CapTableToolbar from "@/components/captable/captable-toolbar";
 import { Button } from "@/components/ui/button";
 import { UnAuthorizedState } from "@/components/ui/un-authorized-state";
-import { serverAccessControl } from "@/lib/rbac/access-control";
-import { withServerComponentSession } from "@/server/auth";
-import { getCapTable } from "@/server/captable";
-import { RiPieChartFill } from "@remixicon/react";
+import { parseCapTableSearchParams } from "@/lib/captable-view/search-params";
+import { api } from "@/trpc/server";
+import { TRPCClientError } from "@trpc/client";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -15,80 +12,49 @@ export const metadata: Metadata = {
   title: "Cap table",
 };
 
-const CaptablePage = async ({
-  params: { publicId },
-}: {
+type CapTablePageProps = {
   params: { publicId: string };
-}) => {
-  const { allow } = await serverAccessControl();
+  searchParams: Record<string, string | string[] | undefined>;
+};
 
-  const canView = allow(true, ["stakeholder", "read"]);
+const isForbidden = (error: unknown) =>
+  error instanceof TRPCClientError &&
+  (error.data?.code === "FORBIDDEN" || error.data?.code === "UNAUTHORIZED");
 
-  if (!canView) {
-    return <UnAuthorizedState />;
-  }
+const CapTablePage = async ({
+  params: { publicId },
+  searchParams,
+}: CapTablePageProps) => {
+  const query = parseCapTableSearchParams(searchParams);
 
-  const session = await withServerComponentSession();
-  const companyId = session?.user?.companyId;
-
-  const capTable = companyId ? await getCapTable(companyId) : null;
-
-  if (!capTable || capTable.summary.isEmpty) {
-    return (
-      <EmptyState
-        icon={<RiPieChartFill />}
-        title="Your cap table is empty"
-        subtitle="Issue shares, grant options or record fundraising to see your ownership breakdown."
-      >
-        <Button size="lg" asChild>
-          <Link href={`/${publicId}/securities/shares`}>Issue shares</Link>
-        </Button>
-      </EmptyState>
-    );
+  let view: Awaited<ReturnType<typeof api.captable.get.query>>;
+  try {
+    view = await api.captable.get.query(query);
+  } catch (error) {
+    if (isForbidden(error)) {
+      return <UnAuthorizedState />;
+    }
+    throw error;
   }
 
   return (
-    <div className="flex flex-col gap-y-3">
-      <div className="gap-y-3">
-        <h3 className="font-medium">Cap table</h3>
-        <p className="text-sm text-muted-foreground">
-          Fully-diluted ownership of your company by stakeholder
-        </p>
-      </div>
-
-      <section className="mt-3">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-2 lg:grid-cols-3">
-          <OverviewCard
-            title="Fully-diluted shares"
-            amount={capTable.summary.fullyDilutedShares}
-          />
-          <OverviewCard
-            title="Amount raised"
-            amount={capTable.summary.amountRaised}
-            prefix="$"
-          />
-          <OverviewCard
-            title="Stakeholders"
-            amount={capTable.summary.stakeholderCount}
-            format={false}
-          />
-        </div>
-      </section>
-
-      <CaptableMatrix
-        shareClasses={capTable.shareClasses}
-        rows={capTable.rows}
-        pool={capTable.pool}
-        totals={capTable.totals}
-      />
-
-      <ConvertiblesCard
-        safes={capTable.convertibles.safes}
-        notes={capTable.convertibles.notes}
-        totalCapital={capTable.convertibles.totalCapital}
-      />
-    </div>
+    <CapTableScreen
+      view={view}
+      toolbar={
+        <CapTableToolbar
+          mode={view.mode}
+          asOf={view.asOf}
+          maxDate={new Date().toISOString().slice(0, 10)}
+          currency={view.currency}
+        />
+      }
+      emptyAction={
+        <Button size="lg" asChild>
+          <Link href={`/${publicId}/securities/shares`}>Issue shares</Link>
+        </Button>
+      }
+    />
   );
 };
 
-export default CaptablePage;
+export default CapTablePage;
