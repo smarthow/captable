@@ -94,13 +94,11 @@ export function CorporateStructureForm({ data }: { data: Data }) {
     onError: (error) => {
       // Typed errors arrive as i18n keys; zod / unexpected errors get a
       // generic localized message instead of raw JSON.
+      // Typed errors arrive as i18n keys; anything else (zod, unexpected)
+      // gets the generic localized message, never raw server text.
       const key = error.message;
       toast.error(
-        isMessageKey(key)
-          ? t(key)
-          : error.data?.zodError
-            ? t("corporateStructure.saveError")
-            : key || t("corporateStructure.saveError"),
+        isMessageKey(key) ? t(key) : t("corporateStructure.saveError"),
       );
     },
   });
@@ -463,6 +461,22 @@ export function CorporateStructureForm({ data }: { data: Data }) {
                     <p className="text-xs text-muted-foreground">
                       {t("corporateStructure.group.parentReadOnly")}
                     </p>
+                    {/* Unlinking needs no consent from the parent. */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={readOnly}
+                      onClick={() =>
+                        setState((s) => ({
+                          ...s,
+                          parentCompanyId: null,
+                          parentOwnershipPercent: "",
+                        }))
+                      }
+                    >
+                      {t("corporateStructure.group.removeParent")}
+                    </Button>
                   </div>
                 ) : (
                   <Select

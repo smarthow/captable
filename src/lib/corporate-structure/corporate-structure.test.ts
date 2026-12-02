@@ -245,6 +245,15 @@ describe("onboardingJurisdictionSchema", () => {
         }),
       ),
     ).toEqual(["authorizedShares.0"]);
+    // Must be a validation error, not a BigInt SyntaxError.
+    expect(
+      paths(
+        onboardingJurisdictionSchema.safeParse({
+          ...base,
+          authorizedShares: ["1e3"],
+        }),
+      ),
+    ).toEqual(["authorizedShares.0"]);
   });
 
   test("authorized amounts fit a Postgres bigint", () => {

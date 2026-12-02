@@ -7,6 +7,7 @@ import {
   jurisdictionPresets,
 } from "@/lib/jurisdictions";
 import { type TAuthorizeAction, authorize } from "@/lib/rbac/authorize";
+import { runSerializable } from "@/server/corporate-structure/retry";
 import {
   getCorporateStructure,
   updateCorporateStructure,
@@ -107,30 +108,33 @@ export const companySettingsRouter = createTRPCRouter({
       const companyId = ctx.session.user.companyId;
       try {
         // Serializable: the group-cycle check and the parent update must not
-        // race with a concurrent re-link of an ancestor.
-        return await ctx.db.$transaction(
-          async (tx) => {
-            const result = await authorize(
-              { type: "user", userId },
-              "company-settings",
-              "update",
-              companyId,
-              { tx },
-            );
-            if (!result.allowed) {
-              throw new TRPCError({
-                code: "FORBIDDEN",
-                message: "You are not allowed to update company settings",
+        // race with a concurrent re-link of an ancestor. Serialization
+        // failures (P2034) are retried, then reported as a conflict.
+        return await runSerializable(() =>
+          ctx.db.$transaction(
+            async (tx) => {
+              const result = await authorize(
+                { type: "user", userId },
+                "company-settings",
+                "update",
+                companyId,
+                { tx },
+              );
+              if (!result.allowed) {
+                throw new TRPCError({
+                  code: "FORBIDDEN",
+                  message: "You are not allowed to update company settings",
+                });
+              }
+              return updateCorporateStructure(tx, companyId, input, {
+                userId,
+                userName: ctx.session.user.name ?? null,
+                requestIp: ctx.requestIp,
+                userAgent: ctx.userAgent,
               });
-            }
-            return updateCorporateStructure(tx, companyId, input, {
-              userId,
-              userName: ctx.session.user.name ?? null,
-              requestIp: ctx.requestIp,
-              userAgent: ctx.userAgent,
-            });
-          },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+            },
+            { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          ),
         );
       } catch (error) {
         if (error instanceof CorporateStructureError) {

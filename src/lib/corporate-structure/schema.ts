@@ -36,6 +36,8 @@ export const CORPORATE_STRUCTURE_ERRORS = {
     "An instrument template is not available in the chosen jurisdiction.",
   "corporateStructure.error.authorizedRequired":
     "Enter the authorized shares or quotas for every default class.",
+  "corporateStructure.error.conflict":
+    "The company settings changed at the same time. Please try again.",
 } as const;
 
 export type CorporateStructureErrorCode =
@@ -114,11 +116,12 @@ export type CorporateStructureInput = z.infer<
 
 const authorizedAmount = z
   .string()
-  .regex(/^\d+$/, "Whole number")
-  .refine((v) => {
-    const n = BigInt(v);
-    return n > 0n && n <= PG_BIGINT_MAX;
-  }, "Enter a whole number between 1 and 9,223,372,036,854,775,807");
+  // One check (no separate regex): zod would still run a later refine after
+  // a failed regex, and BigInt("1.5") throws.
+  .refine(
+    (v) => /^\d+$/.test(v) && BigInt(v) > 0n && BigInt(v) <= PG_BIGINT_MAX,
+    "Enter a whole number between 1 and 9,223,372,036,854,775,807",
+  );
 
 /** Onboarding: jurisdiction + entity type and authorized amount per class. */
 export const onboardingJurisdictionSchema = z.object({
