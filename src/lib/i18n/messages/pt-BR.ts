@@ -111,6 +111,12 @@ export const ptBR: Record<MessageKey, string> = {
     "O investidor-anjo pode ser remunerado por no máximo 84 meses (7 anos).",
   "br.anjo_redemption_lock":
     "O resgate só é permitido após, no mínimo, 24 meses do aporte.",
+  "br.capital_increase_approval_required":
+    "Aumento de capital: exige assembleia geral, ou deliberação do conselho dentro do capital autorizado, arquivada na Junta Comercial.",
+  "br.contract_amendment_required":
+    "Emitir quotas altera o capital social: assine uma alteração contratual e arquive-a na Junta Comercial em até 30 dias.",
+  "br.ltda_option_plan":
+    "Quotas de Ltda não têm plano de opções estatutário; as opções são contratuais e o exercício exige alteração contratual.",
   "br.ptax_date_outside_year_end":
     "A data da PTAX {date} não está em dezembro de {year}.",
   "br.tax_residence_unknown":
