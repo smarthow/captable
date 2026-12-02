@@ -1,3 +1,4 @@
+import { Decimal } from "@/lib/captable/decimal";
 import { describe, expect, test } from "vitest";
 import {
   US_DE_ENTITY_TYPES,
@@ -16,7 +17,6 @@ import {
   validateParValue,
   validatePreferredRequiresRestatedCharter,
 } from ".";
-import { Decimal } from "../shared/decimal";
 import { isoDate } from "../shared/rules";
 
 const D = (n: number | string) => new Decimal(n);
@@ -439,6 +439,11 @@ describe("compliance deadlines", () => {
       "info",
     ]);
     expect(events[0]?.refs).toEqual(["r1"]);
+    expect(events.map((e) => e.params)).toEqual([
+      { name: "Seed" },
+      { name: "Founder A" },
+      undefined,
+    ]);
   });
 
   test("LLCs get the annual tax instead of the annual report", () => {
