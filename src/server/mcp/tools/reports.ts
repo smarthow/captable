@@ -1,11 +1,5 @@
 import { REPORT_FORMATS, type ReportParamField } from "@/lib/reports/types";
-import { getReportRunnerDeps } from "@/server/reports/deps";
-import {
-  type ReportActor,
-  type ReportRunError,
-  listReports as listReportsService,
-  runReport,
-} from "@/server/reports/runner";
+import type { ReportActor, ReportRunError } from "@/server/reports/runner";
 import { z } from "zod";
 import {
   type McpContext,
@@ -111,6 +105,10 @@ export const listReports = defineTool({
   output: z.object({ reports: z.array(ReportSummary) }),
   examples: [{ title: "What reports can I generate?", input: {}, output: {} }],
   async handler(ctx) {
+    const { listReports: listReportsService } = await import(
+      "@/server/reports/runner"
+    );
+    const { getReportRunnerDeps } = await import("@/server/reports/deps");
     const result = await listReportsService(getReportRunnerDeps(), {
       publicId: await companyPublicId(ctx),
       actor: actorFor(ctx),
@@ -179,6 +177,8 @@ export const getReport = defineTool({
     if (input.format) query.set("format", input.format);
     if (input.asOf) query.set("asOf", input.asOf);
 
+    const { runReport } = await import("@/server/reports/runner");
+    const { getReportRunnerDeps } = await import("@/server/reports/deps");
     const result = await runReport(getReportRunnerDeps(), {
       publicId: await companyPublicId(ctx),
       reportId: input.reportId,

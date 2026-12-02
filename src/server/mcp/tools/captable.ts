@@ -1,7 +1,5 @@
 import { CAPTABLE_VIEW_MODES } from "@/lib/captable-view/types";
 import type { CapTableViewModel } from "@/lib/captable-view/types";
-import { buildCapTableViewModel } from "@/server/captable/build-view-model";
-import { loadCapTableInputs } from "@/server/captable/load-inputs";
 import { z } from "zod";
 import { READ_ONLY, defineTool } from "../types";
 
@@ -134,6 +132,14 @@ export const getCapTable = defineTool({
     },
   ],
   async handler(ctx, input) {
+    // Services are imported lazily so tool definitions stay loadable without
+    // the server runtime (docs generator, registry tests).
+    const { buildCapTableViewModel } = await import(
+      "@/server/captable/build-view-model"
+    );
+    const { loadCapTableInputs } = await import(
+      "@/server/captable/load-inputs"
+    );
     return toOutput(
       buildCapTableViewModel(
         await loadCapTableInputs({

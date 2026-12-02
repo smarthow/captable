@@ -2,7 +2,6 @@ import type { LedgerRowDto } from "@/lib/transactions/dto";
 import { decodeLedgerCursor } from "@/lib/transactions/ledger-query";
 import { LEDGER_PAGE_SIZE_MAX } from "@/lib/transactions/schemas";
 import { TRANSACTION_TYPES } from "@/lib/transactions/types";
-import { getLedgerEntry, listLedger } from "@/server/transactions/service";
 import { z } from "zod";
 import { READ_ONLY, ToolError, defineTool } from "../types";
 import { nextCursorOutput } from "./pagination";
@@ -107,6 +106,7 @@ export const listTransactions = defineTool({
     if (input.from && input.to && input.from > input.to) {
       throw new ToolError("invalid_argument", "from must be before to");
     }
+    const { listLedger } = await import("@/server/transactions/service");
     const page = await listLedger(ctx.db, ctx.auth.companyId, {
       cursor: input.cursor ?? null,
       limit: input.limit,
@@ -143,6 +143,7 @@ export const getTransaction = defineTool({
   async handler(ctx, input) {
     // Tenant isolation: the service filters by the token's company, so an id
     // from another company is indistinguishable from a missing one.
+    const { getLedgerEntry } = await import("@/server/transactions/service");
     const row = await getLedgerEntry(
       ctx.db,
       ctx.auth.companyId,

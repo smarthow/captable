@@ -67,6 +67,10 @@ export function typeName(schema: z.ZodTypeAny): string {
   else if (inner instanceof z.ZodArray)
     t = `array of ${typeName(inner.element)}`;
   else if (inner instanceof z.ZodObject) t = "object";
+  else if (inner instanceof z.ZodRecord)
+    t = `map of string → ${typeName(inner._def.valueType)}`;
+  else if (inner instanceof z.ZodUnion)
+    t = (inner.options as z.ZodTypeAny[]).map(typeName).join(" \\| ");
   else
     throw new Error(
       `zod-to-markdown: unsupported schema ${inner.constructor.name}`,
