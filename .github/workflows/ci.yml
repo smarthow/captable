@@ -286,6 +286,9 @@ jobs:
         if: steps.detect.outputs.mcp == 'true'
         env:
           MCP_BASE_URL: http://localhost:3000
+          # Ephemeral CI database only: lets the script create fictional
+          # fixtures and simulate consent (it revokes its grant at the end).
+          MCP_CONFORMANCE_SIMULATE_CONSENT: "1"
         run: pnpm run mcp:conformance
       - name: App log (on failure)
         if: failure() && steps.detect.outputs.mcp == 'true'

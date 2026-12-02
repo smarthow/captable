@@ -6,8 +6,11 @@
  *
  * Token for the authenticated part:
  *   - MCP_CONFORMANCE_TOKEN=<access token>    use an existing token, or
- *   - DATABASE_URL set (CI against the seed)  simulate the user's consent
- *     directly in the database, then run the real PKCE code exchange over HTTP.
+ *   - MCP_CONFORMANCE_SIMULATE_CONSENT=1 (CI only, with DATABASE_URL): create
+ *     a FICTIONAL company/user/membership, simulate its consent in the
+ *     database, run the real PKCE code exchange over HTTP, and revoke the
+ *     grant at the end. Never touches existing users. Do not set it against
+ *     a database with real data.
  *
  * Exits non-zero on the first failed check.
  */
@@ -174,16 +177,26 @@ async function tokenEndpointNegative(
   );
 }
 
+type Minted = { token: string; cleanup: () => Promise<void> };
+
 async function mintToken(
   meta: Record<string, string>,
   clientId: string,
-): Promise<string | null> {
-  if (process.env.MCP_CONFORMANCE_TOKEN)
-    return process.env.MCP_CONFORMANCE_TOKEN;
-  if (!process.env.DATABASE_URL) {
+): Promise<Minted | null> {
+  if (process.env.MCP_CONFORMANCE_TOKEN) {
+    return {
+      token: process.env.MCP_CONFORMANCE_TOKEN,
+      cleanup: async () => {},
+    };
+  }
+  if (process.env.MCP_CONFORMANCE_SIMULATE_CONSENT !== "1") {
     console.log(
-      "… skipping authenticated checks (set MCP_CONFORMANCE_TOKEN or DATABASE_URL)",
+      "… skipping authenticated checks (set MCP_CONFORMANCE_TOKEN, or MCP_CONFORMANCE_SIMULATE_CONSENT=1 in CI)",
     );
+    return null;
+  }
+  if (!process.env.DATABASE_URL) {
+    check("MCP_CONFORMANCE_SIMULATE_CONSENT requires DATABASE_URL", false);
     return null;
   }
   const { PrismaClient } = await import("@prisma/client");
@@ -192,55 +205,53 @@ async function mintToken(
   const { approveAuthorization, validateAuthorizationRequest } = await import(
     "../src/server/oauth/authorize"
   );
+  const { revokeGrant } = await import("../src/server/oauth/tokens");
   const { OAUTH_SCOPE_NAMES } = await import("../src/lib/oauth/scopes");
   const db = new PrismaClient().$extends(pagination());
+  let grantId: string | undefined;
+  let handedOff = false;
   try {
-    // Use any active admin member (e.g. from the seed); otherwise create a
-    // fictional one so the check is self-contained (CI has an empty DB).
-    let member = await db.member.findFirst({
-      where: { status: "ACTIVE", isOnboarded: true, role: "ADMIN" },
+    // Always a dedicated FICTIONAL company/user: never grant tokens on behalf
+    // of an existing (possibly real) member.
+    const suffix = randomBytes(4).toString("hex");
+    const company = await db.company.create({
+      data: {
+        name: `Conformance Test Co ${suffix}`,
+        publicId: `conformance-${suffix}`,
+        incorporationType: "c-corp",
+        incorporationDate: new Date("2024-01-01"),
+        incorporationCountry: "US",
+        incorporationState: "DE",
+        streetAddress: "1 Example Street",
+        city: "Exampleville",
+        state: "DE",
+        zipcode: "00000",
+        country: "US",
+      },
     });
-    if (!member) {
-      const suffix = randomBytes(4).toString("hex");
-      const company = await db.company.create({
-        data: {
-          name: `Conformance Test Co ${suffix}`,
-          publicId: `conformance-${suffix}`,
-          incorporationType: "c-corp",
-          incorporationDate: new Date("2024-01-01"),
-          incorporationCountry: "US",
-          incorporationState: "DE",
-          streetAddress: "1 Example Street",
-          city: "Exampleville",
-          state: "DE",
-          zipcode: "00000",
-          country: "US",
-        },
-      });
-      const user = await db.user.create({
-        data: {
-          email: `conformance-${suffix}@example.test`,
-          name: "Conformance Admin",
-          emailVerified: new Date(),
-        },
-      });
-      member = await db.member.create({
-        data: {
-          userId: user.id,
-          companyId: company.id,
-          status: "ACTIVE",
-          isOnboarded: true,
-          role: "ADMIN",
-        },
-      });
-      await db.stakeholder.create({
-        data: {
-          companyId: company.id,
-          name: "Ada Example",
-          email: `ada-${suffix}@example.test`,
-        },
-      });
-    }
+    const user = await db.user.create({
+      data: {
+        email: `conformance-${suffix}@example.test`,
+        name: "Conformance Admin",
+        emailVerified: new Date(),
+      },
+    });
+    const member = await db.member.create({
+      data: {
+        userId: user.id,
+        companyId: company.id,
+        status: "ACTIVE",
+        isOnboarded: true,
+        role: "ADMIN",
+      },
+    });
+    await db.stakeholder.create({
+      data: {
+        companyId: company.id,
+        name: "Ada Example",
+        email: `ada-${suffix}@example.test`,
+      },
+    });
     const { userId, companyId } = member;
     const config = createOAuthConfig(BASE);
     const verifier = randomBytes(32).toString("base64url");
@@ -262,13 +273,16 @@ async function mintToken(
     if (!check("authorization request validates", v.ok, v)) return null;
     if (!v.ok) return null;
     // Simulates the user clicking "Allow access" on the consent screen.
-    const { redirectUrl } = await approveAuthorization(db as never, config, {
+    const approved = await approveAuthorization(db as never, config, {
       request: v.request,
       userId: userId,
       companyId: companyId,
       approvedScopes: [...OAUTH_SCOPE_NAMES],
     });
-    const code = new URL(redirectUrl).searchParams.get("code") as string;
+    grantId = approved.grantId;
+    const code = new URL(approved.redirectUrl).searchParams.get(
+      "code",
+    ) as string;
 
     const wrong = await fetch(meta.token_endpoint as string, {
       method: "POST",
@@ -330,9 +344,39 @@ async function mintToken(
         r1.refresh_token !== tokens.refresh_token,
       r1,
     );
-    return (r1.access_token as string) ?? null;
+    const token = r1.access_token as string | undefined;
+    if (!token) return null;
+    handedOff = true;
+    return {
+      token,
+      cleanup: async () => {
+        try {
+          if (grantId) await revokeGrant(db as never, grantId);
+        } finally {
+          await db.$disconnect();
+        }
+        const res = await fetch(MCP, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+        });
+        check(
+          "revoked grant: its token is rejected (401)",
+          res.status === 401,
+          res.status,
+        );
+      },
+    };
   } finally {
-    await db.$disconnect();
+    // Early exit or error: never leave a grant behind.
+    if (!handedOff) {
+      if (grantId) await revokeGrant(db as never, grantId).catch(() => {});
+      await db.$disconnect();
+    }
   }
 }
 
@@ -387,8 +431,14 @@ async function main() {
   const meta = await discovery();
   const clientId = await register(meta);
   await tokenEndpointNegative(meta, clientId);
-  const token = await mintToken(meta, clientId);
-  if (token) await mcpChecks(token);
+  const minted = await mintToken(meta, clientId);
+  if (minted) {
+    try {
+      await mcpChecks(minted.token);
+    } finally {
+      await minted.cleanup();
+    }
+  }
   console.log(
     `\n${failures === 0 ? "All checks passed" : `${failures} check(s) failed`}`,
   );
