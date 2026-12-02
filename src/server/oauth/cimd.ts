@@ -101,21 +101,33 @@ export async function fetchClientMetadataDocument(
     throw invalid("client_id host resolves to a non-public address");
   }
 
+  // AbortController + an unref'd, always-cleared timer rather than
+  // AbortSignal.timeout(): on Node 20 the latter keeps the event loop (and
+  // test workers) alive until it fires.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  timer.unref?.();
   let res: Response;
   try {
     res = await fetchImpl(clientId, {
       redirect: "error",
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: controller.signal,
     });
   } catch {
+    clearTimeout(timer);
     throw invalid("could not be fetched");
   }
-  if (!res.ok) throw invalid(`fetch returned HTTP ${res.status}`);
+  if (!res.ok) {
+    clearTimeout(timer);
+    throw invalid(`fetch returned HTTP ${res.status}`);
+  }
 
-  const text = await readLimited(res, MAX_BYTES).catch(() => {
-    throw invalid(`document exceeds ${MAX_BYTES} bytes`);
-  });
+  const text = await readLimited(res, MAX_BYTES)
+    .catch(() => {
+      throw invalid(`document exceeds ${MAX_BYTES} bytes`);
+    })
+    .finally(() => clearTimeout(timer));
   let json: unknown;
   try {
     json = JSON.parse(text);
