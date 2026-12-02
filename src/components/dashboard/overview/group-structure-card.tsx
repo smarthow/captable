@@ -7,22 +7,38 @@ import {
 } from "@/components/ui/card";
 import { formatFraction } from "@/lib/overview/format";
 import type {
-  GroupCompanyRef,
+  GroupCompany,
   GroupStructure,
 } from "@/lib/overview/group-structure";
-import Link from "next/link";
+import GroupCompanyLink from "./group-company-link";
 
 type Props = {
   group: GroupStructure;
   locale: string;
 };
 
+const Stake = ({
+  ownershipPct,
+  label,
+  locale,
+}: {
+  ownershipPct: string | null;
+  label: string;
+  locale: string;
+}) =>
+  ownershipPct === null ? null : (
+    <span className="whitespace-nowrap text-sm">
+      {formatFraction(ownershipPct, locale)}{" "}
+      <span className="text-muted-foreground">{label}</span>
+    </span>
+  );
+
 const CompanyLine = ({
   company,
   stakeLabel,
   locale,
 }: {
-  company: GroupCompanyRef;
+  company: GroupCompany;
   stakeLabel: string;
   locale: string;
 }) => {
@@ -36,29 +52,23 @@ const CompanyLine = ({
       data-testid="group-company"
     >
       <div className="min-w-0">
-        {company.publicId ? (
-          <Link
-            href={`/${company.publicId}`}
-            className="font-medium hover:underline"
-          >
-            {company.name}
-          </Link>
-        ) : (
-          <span className="font-medium">{company.name}</span>
-        )}
+        <GroupCompanyLink
+          memberId={company.memberId}
+          publicId={company.publicId}
+          name={company.name}
+        />
         {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
       </div>
-      {company.ownershipPct !== null && (
-        <span className="whitespace-nowrap text-sm">
-          {formatFraction(company.ownershipPct, locale)}{" "}
-          <span className="text-muted-foreground">{stakeLabel}</span>
-        </span>
-      )}
+      <Stake
+        ownershipPct={company.ownershipPct}
+        label={stakeLabel}
+        locale={locale}
+      />
     </li>
   );
 };
 
-/** Shown on the overview only for companies that belong to a group. */
+/** Shown on the overview only for companies with a visible group relation. */
 const GroupStructureCard = ({ group, locale }: Props) => (
   <Card data-testid="group-structure-card">
     <CardHeader>
@@ -74,11 +84,27 @@ const GroupStructureCard = ({ group, locale }: Props) => (
             Parent company
           </h5>
           <ul>
-            <CompanyLine
-              company={group.parent}
-              stakeLabel="of this company"
-              locale={locale}
-            />
+            {group.parent.access === "member" ? (
+              <CompanyLine
+                company={group.parent}
+                stakeLabel="of this company"
+                locale={locale}
+              />
+            ) : (
+              <li
+                className="flex items-center justify-between gap-4"
+                data-testid="group-company-restricted"
+              >
+                <span className="text-muted-foreground">
+                  Parent company (no access)
+                </span>
+                <Stake
+                  ownershipPct={group.parent.ownershipPct}
+                  label="of this company"
+                  locale={locale}
+                />
+              </li>
+            )}
           </ul>
         </div>
       )}

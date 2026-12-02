@@ -11,6 +11,7 @@ import {
   Decimal,
   type LedgerEntry,
   effectiveEntries,
+  ownershipFractions,
   toDecimal,
 } from "@/lib/captable";
 import type {
@@ -22,32 +23,49 @@ import type {
 } from "@/lib/captable-view/types";
 
 export type OverviewSlice = {
+  /** Unique key (stakeholder id, share class id or one of the *_KEY ids). */
   key: string;
   label: string;
   /** Percentage with two decimals, e.g. "12.50". */
   percent: DecimalString;
 };
 
-export type OverviewShareClassRow = {
+export type OverviewSummaryRow = {
+  /** Share class id or one of the *_KEY ids. */
   id: string;
   name: string;
-  authorized: ShareCount;
-  /** Fully-diluted shares attributed to the class (or the stock plan). */
+  /** Null for rows without an authorized limit (convertibles, unclassified). */
+  authorized: ShareCount | null;
+  /** Fully-diluted shares attributed to the row. */
   diluted: ShareCount;
+  /** Engine `ownershipFractions` over all rows: sums to exactly 1. */
   ownership: FractionString;
-  raised: Money;
+  /** Cash raised by the row; null when the row does not raise cash. */
+  raised: Money | null;
 };
 
 export type OverviewModel = {
   asOf: string;
   currency: string;
   locale: string;
+  /**
+   * Equity cash invested plus outstanding convertible principal, when both
+   * are in the functional currency (otherwise equity only; see breakdown).
+   */
   amountRaised: Money;
+  raisedBreakdown: {
+    /** Engine `totalInvested`: cash paid for share issuances. */
+    equity: Money;
+    /** Principal of SAFEs / notes still outstanding (not yet converted). */
+    convertibles: Money;
+    /** False when convertibles are in another currency and not summed. */
+    convertiblesIncluded: boolean;
+  };
   fullyDilutedShares: ShareCount;
   stakeholderCount: number;
   ownershipByStakeholder: OverviewSlice[];
   ownershipByShareClass: OverviewSlice[];
-  summary: OverviewShareClassRow[];
+  summary: OverviewSummaryRow[];
   isEmpty: boolean;
 };
 
@@ -64,7 +82,9 @@ export type BuildOverviewInput = {
 };
 
 export const STOCK_PLAN_KEY = "__stock_plan__";
+export const WARRANTS_KEY = "__warrants__";
 export const CONVERTIBLES_KEY = "__convertibles__";
+export const UNCLASSIFIED_KEY = "__unclassified__";
 export const OTHERS_KEY = "__others__";
 export const POOL_SLICE_KEY = "__pool__";
 
@@ -74,14 +94,10 @@ const ZERO = new Decimal(0);
 export const fractionToPercent = (fraction: string): string =>
   toDecimal(fraction).times(100).toFixed(2);
 
-const share = (part: bigint, total: bigint): FractionString =>
-  total === 0n
-    ? "0"
-    : new Decimal(part.toString()).div(total.toString()).toString();
-
 /**
  * Cash raised per share class as of `asOf`: the `amount` of effective SHARE
- * ISSUANCE rows, the same rule the engine uses for `invested`.
+ * ISSUANCE rows, the same rule the engine uses for `invested`. Rows without
+ * a share class are reported under `UNCLASSIFIED_KEY`.
  */
 export const raisedByShareClass = (
   ledger: readonly LedgerEntry[],
@@ -90,16 +106,24 @@ export const raisedByShareClass = (
   const totals = new Map<string, Decimal>();
   for (const e of effectiveEntries(ledger, asOf)) {
     if (e.type !== "ISSUANCE" || e.kind !== "SHARE" || !e.amount) continue;
-    if (!e.shareClassId) continue;
-    totals.set(
-      e.shareClassId,
-      (totals.get(e.shareClassId) ?? ZERO).plus(toDecimal(e.amount)),
-    );
+    const key = e.shareClassId ?? UNCLASSIFIED_KEY;
+    totals.set(key, (totals.get(key) ?? ZERO).plus(toDecimal(e.amount)));
   }
   return totals;
 };
 
 const endOfDayUtc = (isoDate: string) => new Date(`${isoDate}T23:59:59.999Z`);
+
+type RowDraft = {
+  id: string;
+  name: string;
+  authorized: bigint | null;
+  diluted: bigint;
+  raised: Decimal | null;
+  raisedCurrency?: string;
+  /** Rows that always show (even with zero shares), e.g. share classes. */
+  keep: boolean;
+};
 
 export const buildOverview = ({
   view,
@@ -109,76 +133,108 @@ export const buildOverview = ({
   maxStakeholderSlices = 6,
 }: BuildOverviewInput): OverviewModel => {
   const { currency } = view;
-  const total = BigInt(view.totals.total);
-  const money = (amount: Decimal): Money => ({
+  const money = (amount: Decimal, ccy = currency): Money => ({
     amount: amount.toString(),
-    currency,
+    currency: ccy,
   });
+  const total = BigInt(view.totals.total);
+  const raised = raisedByShareClass(ledger, endOfDayUtc(view.asOf));
 
-  // Ownership by stakeholder: largest holders, the long tail, the pool.
-  const rows = [...view.rows].sort((a, b) => {
-    const diff = BigInt(b.total) - BigInt(a.total);
-    return diff === 0n ? a.name.localeCompare(b.name) : diff > 0n ? 1 : -1;
-  });
-  const ownershipByStakeholder: OverviewSlice[] = rows
-    .slice(0, maxStakeholderSlices)
-    .filter((row) => BigInt(row.total) > 0n)
-    .map((row) => ({
-      key: row.stakeholderId,
-      label: row.name,
-      percent: fractionToPercent(row.ownership),
-    }));
+  // --- Summary rows: share classes, stock plan, warrants, convertibles, unclassified.
+  const knownClassIds = new Set(view.shareClasses.map((c) => c.id));
+  const drafts: RowDraft[] = view.shareClasses.map((klass) => ({
+    id: klass.id,
+    name: klass.name,
+    authorized: BigInt(klass.authorized),
+    diluted: BigInt(view.totals.sharesByClass[klass.id] ?? "0"),
+    raised: raised.get(klass.id) ?? ZERO,
+    keep: true,
+  }));
 
-  const tail = rows.slice(maxStakeholderSlices);
-  const tailOwnership = tail.reduce(
-    (sum, row) => sum.plus(toDecimal(row.ownership)),
-    ZERO,
-  );
-  if (tailOwnership.gt(0)) {
-    ownershipByStakeholder.push({
-      key: OTHERS_KEY,
-      label: "Others",
-      percent: fractionToPercent(tailOwnership.toString()),
-    });
-  }
-  if (view.pool && BigInt(view.pool.available) > 0n) {
-    ownershipByStakeholder.push({
-      key: POOL_SLICE_KEY,
-      label: "Available option pool",
-      percent: fractionToPercent(view.pool.ownership),
-    });
-  }
-
-  // Ownership by share class (+ stock plan and as-converted convertibles).
-  const options = BigInt(view.totals.options);
   const poolAvailable = view.pool ? BigInt(view.pool.available) : 0n;
-  const stockPlanShares = options + poolAvailable;
-  const convertibles = BigInt(view.totals.convertibles);
-
-  const asOf = endOfDayUtc(view.asOf);
-  const raised = raisedByShareClass(ledger, asOf);
-
-  const summary: OverviewShareClassRow[] = view.shareClasses.map((klass) => {
-    const diluted = BigInt(view.totals.sharesByClass[klass.id] ?? "0");
-    return {
-      id: klass.id,
-      name: klass.name,
-      authorized: klass.authorized,
-      diluted: diluted.toString(),
-      ownership: share(diluted, total),
-      raised: money(raised.get(klass.id) ?? ZERO),
-    };
-  });
-  if (stockPlanShares > 0n || planReserved > 0n) {
-    summary.push({
+  const stockPlan = BigInt(view.totals.options) + poolAvailable;
+  if (stockPlan > 0n || planReserved > 0n) {
+    drafts.push({
       id: STOCK_PLAN_KEY,
       name: "Stock plan",
-      authorized: planReserved.toString(),
-      diluted: stockPlanShares.toString(),
-      ownership: share(stockPlanShares, total),
-      raised: money(ZERO),
+      authorized: planReserved,
+      diluted: stockPlan,
+      raised: null,
+      keep: true,
     });
   }
+
+  const warrants = BigInt(view.totals.warrants);
+  if (warrants > 0n) {
+    drafts.push({
+      id: WARRANTS_KEY,
+      name: "Warrants",
+      authorized: null,
+      diluted: warrants,
+      raised: null,
+      keep: false,
+    });
+  }
+
+  const convertibleShares = BigInt(view.totals.convertibles);
+  const convertiblePrincipal = view.convertibles.totals.principal;
+  const principal = toDecimal(convertiblePrincipal.amount);
+  if (convertibleShares > 0n || principal.gt(0)) {
+    drafts.push({
+      id: CONVERTIBLES_KEY,
+      name: "Convertibles (as converted)",
+      authorized: null,
+      diluted: convertibleShares,
+      raised: principal,
+      raisedCurrency: convertiblePrincipal.currency,
+      keep: true,
+    });
+  }
+
+  // Shares in classes the view does not list, and any residual the rows
+  // above do not explain, are shown rather than silently dropped.
+  let unclassifiedShares = 0n;
+  for (const [classId, qty] of Object.entries(view.totals.sharesByClass)) {
+    if (!knownClassIds.has(classId)) unclassifiedShares += BigInt(qty);
+  }
+  const explained =
+    drafts.reduce((sum, row) => sum + row.diluted, 0n) + unclassifiedShares;
+  if (total > explained) unclassifiedShares += total - explained;
+
+  let unclassifiedRaised = ZERO;
+  for (const [classId, amount] of raised) {
+    if (!knownClassIds.has(classId)) {
+      unclassifiedRaised = unclassifiedRaised.plus(amount);
+    }
+  }
+  if (unclassifiedShares > 0n || unclassifiedRaised.gt(0)) {
+    drafts.push({
+      id: UNCLASSIFIED_KEY,
+      name: "Unclassified",
+      authorized: null,
+      diluted: unclassifiedShares,
+      raised: unclassifiedRaised,
+      keep: true,
+    });
+  }
+
+  // Exact ownership over the rows (largest-remainder, sums to exactly 1).
+  const fractions = ownershipFractions(
+    new Map(drafts.map((row) => [row.id, row.diluted])),
+  );
+  const fractionOf = (id: string) => (fractions.get(id) ?? ZERO).toString();
+
+  const summary: OverviewSummaryRow[] = drafts
+    .filter((row) => row.keep || row.diluted > 0n)
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      authorized: row.authorized === null ? null : row.authorized.toString(),
+      diluted: row.diluted.toString(),
+      ownership: fractionOf(row.id),
+      raised:
+        row.raised === null ? null : money(row.raised, row.raisedCurrency),
+    }));
 
   const ownershipByShareClass: OverviewSlice[] = summary
     .filter((row) => BigInt(row.diluted) > 0n)
@@ -187,19 +243,56 @@ export const buildOverview = ({
       label: row.name,
       percent: fractionToPercent(row.ownership),
     }));
-  if (convertibles > 0n) {
-    ownershipByShareClass.push({
-      key: CONVERTIBLES_KEY,
-      label: "Convertibles (as converted)",
-      percent: fractionToPercent(share(convertibles, total)),
+
+  // --- Ownership by stakeholder: largest holders, the long tail, the pool.
+  const holders = [...view.rows].sort((a, b) => {
+    const diff = BigInt(b.total) - BigInt(a.total);
+    return diff === 0n ? a.name.localeCompare(b.name) : diff > 0n ? 1 : -1;
+  });
+  const ownershipByStakeholder: OverviewSlice[] = holders
+    .slice(0, maxStakeholderSlices)
+    .filter((row) => BigInt(row.total) > 0n)
+    .map((row) => ({
+      key: row.stakeholderId,
+      label: row.name,
+      percent: fractionToPercent(row.ownership),
+    }));
+  const tailOwnership = holders
+    .slice(maxStakeholderSlices)
+    .reduce((sum, row) => sum.plus(toDecimal(row.ownership)), ZERO);
+  if (tailOwnership.gt(0)) {
+    ownershipByStakeholder.push({
+      key: OTHERS_KEY,
+      label: "Others",
+      percent: fractionToPercent(tailOwnership.toString()),
     });
   }
+  if (view.pool && poolAvailable > 0n) {
+    ownershipByStakeholder.push({
+      key: POOL_SLICE_KEY,
+      label: "Available option pool",
+      percent: fractionToPercent(view.pool.ownership),
+    });
+  }
+
+  // --- Amount raised: equity cash + outstanding convertible principal.
+  const equity = view.totals.invested ?? money(ZERO);
+  const convertiblesIncluded =
+    convertiblePrincipal.currency === equity.currency;
+  const amountRaised = convertiblesIncluded
+    ? money(toDecimal(equity.amount).plus(principal), equity.currency)
+    : equity;
 
   return {
     asOf: view.asOf,
     currency,
     locale: view.locale,
-    amountRaised: view.totals.invested ?? money(ZERO),
+    amountRaised,
+    raisedBreakdown: {
+      equity,
+      convertibles: convertiblePrincipal,
+      convertiblesIncluded,
+    },
     fullyDilutedShares: total.toString(),
     stakeholderCount,
     ownershipByStakeholder,

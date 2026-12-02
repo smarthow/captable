@@ -44,8 +44,9 @@ export const loadOverview = async ({
 
 /**
  * Loads the optional group structure (parent and subsidiaries) of a company.
- * Returns null for standalone companies. Links are only exposed for companies
- * where `userId` has an active, onboarded membership.
+ * Never reads a related company unless `userId` has an active, onboarded
+ * membership there (filtered in the query); a parent without access is
+ * represented only by data on the current company's own row.
  */
 export const loadGroupStructure = async ({
   db,
@@ -56,60 +57,62 @@ export const loadGroupStructure = async ({
   companyId: string;
   userId: string;
 }): Promise<GroupStructure | null> => {
-  const companySelect = {
-    id: true,
-    name: true,
-    publicId: true,
-    ownershipPct: true,
-    settings: { select: { jurisdictionCode: true, functionalCurrency: true } },
-  } as const;
-
   const company = await db.company.findUnique({
     where: { id: companyId },
     select: { parentCompanyId: true, ownershipPct: true },
   });
   if (!company) return null;
 
+  const viewerMembership = {
+    where: { userId, status: "ACTIVE", isOnboarded: true },
+    select: { id: true },
+    take: 1,
+  } as const;
+  const relatedSelect = {
+    id: true,
+    name: true,
+    publicId: true,
+    ownershipPct: true,
+    settings: { select: { jurisdictionCode: true, functionalCurrency: true } },
+    users: viewerMembership,
+  } as const;
+  const asMember = { users: { some: viewerMembership.where } } as const;
+
   const [parent, subsidiaries] = await Promise.all([
     company.parentCompanyId
-      ? db.company.findUnique({
-          where: { id: company.parentCompanyId },
-          select: companySelect,
+      ? db.company.findFirst({
+          where: { id: company.parentCompanyId, ...asMember },
+          select: relatedSelect,
         })
       : Promise.resolve(null),
     db.company.findMany({
-      where: { parentCompanyId: companyId },
-      select: companySelect,
+      where: { parentCompanyId: companyId, ...asMember },
+      select: relatedSelect,
     }),
   ]);
-  if (!parent && subsidiaries.length === 0) return null;
 
-  const related = [parent, ...subsidiaries].filter(
-    (c): c is NonNullable<typeof c> => c !== null,
-  );
-  const memberships = await db.member.findMany({
-    where: {
-      userId,
-      status: "ACTIVE",
-      isOnboarded: true,
-      companyId: { in: related.map((c) => c.id) },
-    },
-    select: { companyId: true },
-  });
-
-  const toInput = (c: (typeof related)[number]) => ({
-    id: c.id,
-    name: c.name,
-    publicId: c.publicId,
-    ownershipPct: c.ownershipPct?.toString() ?? null,
-    jurisdictionCode: c.settings?.jurisdictionCode ?? null,
-    functionalCurrency: c.settings?.functionalCurrency ?? null,
-  });
+  const toRecord = (c: NonNullable<typeof parent>) => {
+    const memberId = c.users[0]?.id;
+    if (!memberId) return null;
+    return {
+      id: c.id,
+      name: c.name,
+      publicId: c.publicId,
+      memberId,
+      jurisdictionCode: c.settings?.jurisdictionCode ?? null,
+      functionalCurrency: c.settings?.functionalCurrency ?? null,
+      ownershipPct: c.ownershipPct?.toString() ?? null,
+    };
+  };
 
   return buildGroupStructure({
-    company: { ownershipPct: company.ownershipPct?.toString() ?? null },
-    parent: parent ? toInput(parent) : null,
-    subsidiaries: subsidiaries.map(toInput),
-    viewerCompanyIds: new Set(memberships.map((m) => m.companyId)),
+    company: {
+      parentCompanyId: company.parentCompanyId,
+      ownershipPct: company.ownershipPct?.toString() ?? null,
+    },
+    parent: parent ? toRecord(parent) : null,
+    subsidiaries: subsidiaries
+      .map(toRecord)
+      .filter((s): s is NonNullable<typeof s> => s !== null),
   });
 };

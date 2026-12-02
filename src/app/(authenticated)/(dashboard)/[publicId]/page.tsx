@@ -45,11 +45,35 @@ const OverviewPage = async ({
     loadGroupStructure({ db, companyId: user.companyId, userId: user.id }),
   ]);
 
+  const { locale } = overview;
+
+  // Holding companies may have no equity of their own yet: still show the group.
   if (overview.isEmpty) {
-    return <EmptyOverview firstName={firstName} publicCompanyId={publicId} />;
+    return (
+      <>
+        <EmptyOverview firstName={firstName} publicCompanyId={publicId} />
+        {group && (
+          <section className="mx-auto mt-6 max-w-2xl">
+            <GroupStructureCard group={group} locale={locale} />
+          </section>
+        )}
+      </>
+    );
   }
 
-  const { locale } = overview;
+  const { raisedBreakdown } = overview;
+  const raisedDetail = [
+    `Equity ${formatMoney(
+      raisedBreakdown.equity.amount,
+      raisedBreakdown.equity.currency,
+      locale,
+    )}`,
+    `Convertibles ${formatMoney(
+      raisedBreakdown.convertibles.amount,
+      raisedBreakdown.convertibles.currency,
+      locale,
+    )}${raisedBreakdown.convertiblesIncluded ? "" : " (not included)"}`,
+  ].join(" · ");
 
   return (
     <>
@@ -71,6 +95,7 @@ const OverviewPage = async ({
                   overview.amountRaised.currency,
                   locale,
                 )}
+                detail={raisedDetail}
               />
               <OverviewCard
                 title="Diluted shares"

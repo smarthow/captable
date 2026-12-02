@@ -8,8 +8,7 @@ import { Fragment, useEffect, useState } from "react";
 import DonutSelector from "./donut-selector";
 
 type DonutTooltipProps = {
-  name: string;
-  value: number;
+  payload?: { label?: string; display?: string };
 };
 
 /** Chart-ready slice from `toDonutData` in `@/lib/overview/format`. */
@@ -70,18 +69,20 @@ const DonutCard = ({ stakeholders, shareClasses }: DonutCardProps) => {
                   className="h-60 py-4"
                   data={data}
                   category="value"
-                  index="label"
+                  index="key"
                   showLabel={false}
                   showAnimation={true}
                   customTooltip={({ payload }) => {
                     if (Array.isArray(payload) && payload.length > 0) {
-                      const data = payload[0] as DonutTooltipProps;
+                      const slice = (payload[0] as DonutTooltipProps).payload;
 
                       return (
                         <div className="rounded bg-white p-2 shadow-md">
                           <p className="text-xs text-primary/80">
-                            <span className="font-semibold">{data.name}</span>:{" "}
-                            {data.value.toFixed(2)}%
+                            <span className="font-semibold">
+                              {slice?.label}
+                            </span>
+                            : {slice?.display}
                           </p>
                         </div>
                       );

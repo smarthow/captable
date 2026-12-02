@@ -1,67 +1,67 @@
 /**
  * Optional group structure (holding / subsidiaries) for the overview.
- * Companies without a parent and without subsidiaries get `null`, so they
- * never see any group UI.
+ *
+ * Tenant isolation: details of a related company (name, jurisdiction,
+ * currency, stake stored on its row) are only shown when the viewer is an
+ * active member of that company. A parent the viewer cannot access is shown
+ * only through data stored on the *current* company's row (its
+ * `ownershipPct`); subsidiaries the viewer cannot access are omitted.
+ * Companies without any visible relation get `null` and see no group UI.
  */
-export type GroupCompanyInput = {
+export type GroupCompany = {
   id: string;
   name: string;
   publicId: string;
-  /** Parent's ownership of this company, as a fraction (Company.ownershipPct). */
-  ownershipPct: string | null;
+  /** The viewer's membership in that company (used to switch to it). */
+  memberId: string;
   jurisdictionCode: string | null;
   functionalCurrency: string | null;
+  /** Fraction held by the parent in the relationship, when recorded. */
+  ownershipPct: string | null;
 };
 
-export type GroupCompanyRef = {
-  id: string;
-  name: string;
-  /** Present only when the viewer is an active member of that company. */
-  publicId: string | null;
-  /** Fraction owned by the parent in the relationship, when recorded. */
-  ownershipPct: string | null;
-  jurisdictionCode: string | null;
-  functionalCurrency: string | null;
-};
+export type GroupParent =
+  | ({ access: "member" } & GroupCompany)
+  | {
+      access: "restricted";
+      /** Parent's stake in the current company (current company's row). */
+      ownershipPct: string | null;
+    };
 
 export type GroupStructure = {
-  /** The company that owns the current one, with its stake in it. */
-  parent: GroupCompanyRef | null;
-  /** Companies owned by the current one, each with the stake held. */
-  subsidiaries: GroupCompanyRef[];
+  parent: GroupParent | null;
+  subsidiaries: GroupCompany[];
 };
+
+export type GroupCompanyRecord = Omit<
+  GroupCompany,
+  "memberId" | "ownershipPct"
+>;
 
 export const buildGroupStructure = ({
   company,
   parent,
   subsidiaries,
-  viewerCompanyIds,
 }: {
-  company: Pick<GroupCompanyInput, "ownershipPct">;
-  parent: GroupCompanyInput | null;
-  subsidiaries: readonly GroupCompanyInput[];
-  /** Companies where the viewer has an active membership. */
-  viewerCompanyIds: ReadonlySet<string>;
+  /** The current company's own row. */
+  company: { parentCompanyId: string | null; ownershipPct: string | null };
+  /** Parent details, present only when the viewer is a member there. */
+  parent: (GroupCompanyRecord & { memberId: string }) | null;
+  /** Subsidiaries where the viewer is a member (others must not be loaded). */
+  subsidiaries: ReadonlyArray<
+    GroupCompanyRecord & { memberId: string; ownershipPct: string | null }
+  >;
 }): GroupStructure | null => {
-  if (!parent && subsidiaries.length === 0) return null;
+  const parentView: GroupParent | null = !company.parentCompanyId
+    ? null
+    : parent && parent.id === company.parentCompanyId
+      ? { access: "member", ...parent, ownershipPct: company.ownershipPct }
+      : { access: "restricted", ownershipPct: company.ownershipPct };
 
-  const ref = (
-    c: GroupCompanyInput,
-    ownershipPct: string | null,
-  ): GroupCompanyRef => ({
-    id: c.id,
-    name: c.name,
-    publicId: viewerCompanyIds.has(c.id) ? c.publicId : null,
-    ownershipPct,
-    jurisdictionCode: c.jurisdictionCode,
-    functionalCurrency: c.functionalCurrency,
-  });
+  const visibleSubsidiaries = [...subsidiaries].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
 
-  return {
-    // The parent's stake in *this* company lives on this company's row.
-    parent: parent ? ref(parent, company.ownershipPct) : null,
-    subsidiaries: [...subsidiaries]
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((s) => ref(s, s.ownershipPct)),
-  };
+  if (!parentView && visibleSubsidiaries.length === 0) return null;
+  return { parent: parentView, subsidiaries: visibleSubsidiaries };
 };

@@ -1,78 +1,79 @@
 import { describe, expect, it } from "vitest";
-import { type GroupCompanyInput, buildGroupStructure } from "./group-structure";
+import { buildGroupStructure } from "./group-structure";
 
-const company = (
+const related = (
   id: string,
   name: string,
-  extra: Partial<GroupCompanyInput> = {},
-): GroupCompanyInput => ({
+  extra: { ownershipPct?: string | null; jurisdictionCode?: string } = {},
+) => ({
   id,
   name,
   publicId: `pub-${id}`,
-  ownershipPct: null,
-  jurisdictionCode: null,
+  memberId: `member-${id}`,
+  jurisdictionCode: extra.jurisdictionCode ?? null,
   functionalCurrency: null,
-  ...extra,
+  ownershipPct: extra.ownershipPct ?? null,
 });
 
 describe("buildGroupStructure", () => {
   it("returns null for standalone companies", () => {
     expect(
       buildGroupStructure({
-        company: { ownershipPct: null },
+        company: { parentCompanyId: null, ownershipPct: null },
         parent: null,
         subsidiaries: [],
-        viewerCompanyIds: new Set(),
       }),
     ).toBeNull();
   });
 
-  it("lists subsidiaries with the stake held, sorted by name", () => {
+  it("lists visible subsidiaries with the stake held, sorted by name", () => {
     const group = buildGroupStructure({
-      company: { ownershipPct: null },
+      company: { parentCompanyId: null, ownershipPct: null },
       parent: null,
       subsidiaries: [
-        company("b", "Zeta Ltda.", {
-          ownershipPct: "0.6",
-          jurisdictionCode: "BR",
-        }),
-        company("a", "Alpha Ltda.", {
-          ownershipPct: "1",
-          jurisdictionCode: "BR",
-          functionalCurrency: "BRL",
-        }),
+        related("b", "Zeta Ltda.", { ownershipPct: "0.6" }),
+        related("a", "Alpha Ltda.", { ownershipPct: "1" }),
       ],
-      viewerCompanyIds: new Set(["a"]),
     });
     expect(group?.parent).toBeNull();
-    expect(group?.subsidiaries.map((s) => [s.name, s.ownershipPct])).toEqual([
-      ["Alpha Ltda.", "1"],
-      ["Zeta Ltda.", "0.6"],
+    expect(
+      group?.subsidiaries.map((s) => [s.name, s.ownershipPct, s.memberId]),
+    ).toEqual([
+      ["Alpha Ltda.", "1", "member-a"],
+      ["Zeta Ltda.", "0.6", "member-b"],
     ]);
   });
 
-  it("uses the current company's ownershipPct for the parent's stake", () => {
+  it("shows a parent the viewer belongs to, with the stake from this company's row", () => {
     const group = buildGroupStructure({
-      company: { ownershipPct: "1" },
-      parent: company("p", "Parent, Inc.", { jurisdictionCode: "US-DE" }),
+      company: { parentCompanyId: "p", ownershipPct: "1" },
+      parent: related("p", "Parent, Inc.", { jurisdictionCode: "US-DE" }),
       subsidiaries: [],
-      viewerCompanyIds: new Set(),
     });
     expect(group?.parent).toMatchObject({
+      access: "member",
       name: "Parent, Inc.",
+      memberId: "member-p",
       ownershipPct: "1",
       jurisdictionCode: "US-DE",
     });
   });
 
-  it("only exposes links to companies the viewer belongs to", () => {
+  it("hides every detail of a parent the viewer cannot access", () => {
     const group = buildGroupStructure({
-      company: { ownershipPct: "1" },
-      parent: company("p", "Parent, Inc."),
-      subsidiaries: [company("s", "Sub Ltda.")],
-      viewerCompanyIds: new Set(["s"]),
+      company: { parentCompanyId: "p", ownershipPct: "1" },
+      parent: null,
+      subsidiaries: [],
     });
-    expect(group?.parent?.publicId).toBeNull();
-    expect(group?.subsidiaries[0]?.publicId).toBe("pub-s");
+    expect(group?.parent).toEqual({ access: "restricted", ownershipPct: "1" });
+  });
+
+  it("ignores a parent record that does not match this company's link", () => {
+    const group = buildGroupStructure({
+      company: { parentCompanyId: "p", ownershipPct: null },
+      parent: related("other", "Someone Else, Inc."),
+      subsidiaries: [],
+    });
+    expect(group?.parent).toEqual({ access: "restricted", ownershipPct: null });
   });
 });

@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Money } from "@/lib/captable-view/types";
-import type { OverviewShareClassRow } from "@/lib/overview/build-overview";
+import type { OverviewSummaryRow } from "@/lib/overview/build-overview";
 import {
   formatFraction,
   formatMoney,
@@ -17,7 +17,7 @@ import {
 } from "@/lib/overview/format";
 
 type SummaryTableProps = {
-  rows: OverviewShareClassRow[];
+  rows: OverviewSummaryRow[];
   totalRaised: Money;
   locale: string;
 };
@@ -38,11 +38,17 @@ const SummaryTable = ({ rows, totalRaised, locale }: SummaryTableProps) => (
         {rows.map((row) => (
           <TableRow key={row.id} className="border-none">
             <TableCell className="font-medium">{row.name}</TableCell>
-            <TableCell>{formatShares(row.authorized, locale)}</TableCell>
+            <TableCell>
+              {row.authorized === null
+                ? "—"
+                : formatShares(row.authorized, locale)}
+            </TableCell>
             <TableCell>{formatShares(row.diluted, locale)}</TableCell>
             <TableCell>{formatFraction(row.ownership, locale)}</TableCell>
             <TableCell className="text-right">
-              {formatMoney(row.raised.amount, row.raised.currency, locale)}
+              {row.raised === null
+                ? "—"
+                : formatMoney(row.raised.amount, row.raised.currency, locale)}
             </TableCell>
           </TableRow>
         ))}
