@@ -45,7 +45,12 @@ export function TransactionDetailSheet({
   onOpenDocument,
   onSelectTransaction,
 }: TransactionDetailSheetProps) {
-  const reversible = Boolean(row && !row.reversedById && !row.reversalOfId);
+  // Reversals, already-reversed entries and derived entries (e.g. the share
+  // issuance of an exercise, which is reversed with its parent) can't be
+  // reversed directly; the server rejects them too.
+  const reversible = Boolean(
+    row && !row.reversedById && !row.reversalOfId && !row.parentTransactionId,
+  );
 
   return (
     <Sheet open={row !== null} onOpenChange={onOpenChange}>
@@ -117,6 +122,23 @@ export function TransactionDetailSheet({
                   {formatLedgerDate(row.createdAt)}
                 </span>
               </Field>
+              {row.parentTransactionId && (
+                <Field label="Derived from">
+                  <Button
+                    variant="link"
+                    className="h-auto p-0"
+                    onClick={() =>
+                      row.parentTransactionId &&
+                      onSelectTransaction(row.parentTransactionId)
+                    }
+                  >
+                    View parent entry
+                  </Button>
+                  <span className="block text-xs text-muted-foreground">
+                    Reverse the parent entry to undo this one.
+                  </span>
+                </Field>
+              )}
               {row.reversalOfId && (
                 <Field label="Reverses">
                   <Button

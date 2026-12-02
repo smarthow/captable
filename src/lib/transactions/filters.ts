@@ -38,8 +38,11 @@ export function toLedgerFilter(state: LedgerFilterState): LedgerFilter {
     filter.equityPlanId = state.security.slice("plan:".length);
   }
   if (state.stakeholderId) filter.stakeholderId = state.stakeholderId;
-  const from = parseDay(state.from);
-  const to = parseDay(state.to);
+  let from = parseDay(state.from);
+  let to = parseDay(state.to);
+  // A typed range can be inverted despite the pickers' min/max; swap it
+  // rather than letting the server reject the whole query.
+  if (from && to && from > to) [from, to] = [to, from];
   if (from) filter.from = from;
   if (to) filter.to = to;
   return filter;

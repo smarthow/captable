@@ -38,7 +38,7 @@ const PAGE_SIZE = 25;
 
 interface LedgerViewProps {
   reference: LedgerReferenceDataDto;
-  /** yyyy-mm-dd in the company's timezone, computed on the server. */
+  /** Today as yyyy-mm-dd (UTC), computed on the server. Ledger dates are UTC days. */
   today: string;
 }
 

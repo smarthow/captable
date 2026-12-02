@@ -101,7 +101,19 @@ export function TransactionFlowForm({
 
   const submit = async (values: FlowFormValues) => {
     setFormError(null);
-    const result = await onSubmit(toFlowApiInput(values, reference.holdings));
+    let result: TransactionMutationResult;
+    try {
+      result = await onSubmit(toFlowApiInput(values, reference.holdings));
+    } catch (error) {
+      // Thrown errors (permission revoked, timeout, invalid input) instead of
+      // a structured result: show them rather than failing silently.
+      setFormError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not record the transaction. Please try again.",
+      );
+      return;
+    }
     if (result.success) {
       onDone(result);
       return;

@@ -29,6 +29,19 @@ describe("toLedgerFilter", () => {
     expect(countActiveFilters(state)).toBe(4);
   });
 
+  it("swaps an inverted date range", () => {
+    expect(
+      toLedgerFilter({
+        ...EMPTY_LEDGER_FILTER,
+        from: "2026-03-31",
+        to: "2026-01-01",
+      }),
+    ).toEqual({
+      from: new Date("2026-01-01T00:00:00.000Z"),
+      to: new Date("2026-03-31T00:00:00.000Z"),
+    });
+  });
+
   it("maps equity plans and ignores malformed dates", () => {
     expect(
       toLedgerFilter({

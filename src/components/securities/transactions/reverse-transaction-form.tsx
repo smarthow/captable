@@ -74,13 +74,23 @@ export function ReverseTransactionForm({
 
   const submit = async (values: ReverseFormValues) => {
     setFormError(null);
-    const result = await onSubmit({
-      transactionId: row.id,
-      effectiveDate: day(values.effectiveDate),
-      approvalDate: day(values.approvalDate),
-      documentId: values.documentId || undefined,
-      reason: values.reason,
-    });
+    let result: TransactionMutationResult;
+    try {
+      result = await onSubmit({
+        transactionId: row.id,
+        effectiveDate: day(values.effectiveDate),
+        approvalDate: day(values.approvalDate),
+        documentId: values.documentId || undefined,
+        reason: values.reason,
+      });
+    } catch (error) {
+      setFormError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not reverse the transaction. Please try again.",
+      );
+      return;
+    }
     if (result.success) {
       onDone(result);
       return;
