@@ -1,0 +1,253 @@
+---
+title: Tools reference
+description: Every MCP tool, its required scope, side effects, input and output schema.
+---
+
+{/* GENERATED FILE — do not edit. Run `pnpm docs:generate`. Source: src/server/mcp/tools, src/lib/oauth/scopes.ts */}
+
+
+# Tools reference
+
+Each tool requires **one OAuth scope** on the token *and* the matching permission in the user's **current role** in the connected company. See [Security & permission model](../explanation/security-model.mdx).
+
+| Tool | Scope | Role permission | Read-only | Destructive | Idempotent |
+| --- | --- | --- | --- | --- | --- |
+| [`get_company_settings`](#get_company_settings) | `captable:read` | `captable:read` | yes | no | yes |
+| [`list_stakeholders`](#list_stakeholders) | `stakeholders:read` | `stakeholder:read` | yes | no | yes |
+| [`get_stakeholder`](#get_stakeholder) | `stakeholders:read` | `stakeholder:read` | yes | no | yes |
+| [`list_securities`](#list_securities) | `securities:read` | `securities:read` | yes | no | yes |
+
+## get_company_settings
+
+**Get company settings.** Get the connected company's profile (incorporation, address), its share classes (authorized shares, par value, preferences) and equity plans (reserved pool). Use this first to understand the company the token is bound to.
+
+- **Required scope:** `captable:read`
+- **Role permission:** `captable:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+_No parameters._
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `company` | object | yes |  |
+| `company.id` | string | yes |  |
+| `company.publicId` | string | yes |  |
+| `company.name` | string | yes |  |
+| `company.website` | string \| null | yes |  |
+| `company.incorporation` | object | yes |  |
+| `company.incorporation.type` | string | yes |  |
+| `company.incorporation.date` | string (ISO 8601 date-time) | yes |  |
+| `company.incorporation.country` | string | yes |  |
+| `company.incorporation.state` | string | yes |  |
+| `company.address` | object | yes |  |
+| `company.address.streetAddress` | string | yes |  |
+| `company.address.city` | string | yes |  |
+| `company.address.state` | string | yes |  |
+| `company.address.zipcode` | string | yes |  |
+| `company.address.country` | string | yes |  |
+| `shareClasses` | array of object | yes |  |
+| `shareClasses[].id` | string | yes |  |
+| `shareClasses[].name` | string | yes |  |
+| `shareClasses[].classType` | `"COMMON"` \| `"PREFERRED"` | yes |  |
+| `shareClasses[].authorizedShares` | string | yes | Integer string. |
+| `shareClasses[].parValue` | string | yes | Decimal string. |
+| `shareClasses[].pricePerShare` | string | yes | Decimal string. |
+| `shareClasses[].votesPerShare` | integer | yes |  |
+| `shareClasses[].seniority` | integer | yes |  |
+| `shareClasses[].liquidationPreferenceMultiple` | string | yes |  |
+| `shareClasses[].participationCapMultiple` | string | yes |  |
+| `equityPlans` | array of object | yes |  |
+| `equityPlans[].id` | string | yes |  |
+| `equityPlans[].name` | string | yes |  |
+| `equityPlans[].sharesReserved` | string | yes | Integer string. |
+| `equityPlans[].shareClassId` | string | yes |  |
+
+### Examples
+
+**Read the company profile**
+
+```json
+{
+  "name": "get_company_settings",
+  "arguments": {}
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `captable:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `captable:read`. |
+| `isError` `not_found: …` | The id does not exist **in the connected company**. |
+
+## list_stakeholders
+
+**List stakeholders.** List the stakeholders (founders, employees, investors, advisors…) of the connected company, oldest first. Supports a case-insensitive search on name or email and cursor pagination.
+
+- **Required scope:** `stakeholders:read`
+- **Role permission:** `stakeholder:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `query` | string | no | Filter by name or email (case-insensitive substring). |
+| `cursor` | string | no | Opaque cursor from a previous response's nextCursor. |
+| `limit` | integer | no | Maximum number of items to return (1-100, default 25). Default: `25`. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].id` | string | yes |  |
+| `items[].name` | string | yes |  |
+| `items[].email` | string | yes |  |
+| `items[].institutionName` | string \| null | yes |  |
+| `items[].stakeholderType` | `"INDIVIDUAL"` \| `"INSTITUTION"` | yes |  |
+| `items[].currentRelationship` | string | yes | e.g. FOUNDER, EMPLOYEE, INVESTOR, ADVISOR |
+| `items[].createdAt` | string (ISO 8601 date-time) | yes |  |
+| `nextCursor` | string \| null | yes | Pass as `cursor` to fetch the next page; null when there are no more items. |
+
+### Examples
+
+**First page of stakeholders**
+
+```json
+{
+  "name": "list_stakeholders",
+  "arguments": {
+    "limit": 2
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `stakeholders:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `stakeholder:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+| `isError` `invalid_argument: Invalid cursor` | The cursor was not produced by this tool. |
+
+## get_stakeholder
+
+**Get stakeholder.** Get one stakeholder of the connected company with contact details and a count of the securities they hold.
+
+- **Required scope:** `stakeholders:read`
+- **Role permission:** `stakeholder:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `stakeholderId` | string | yes | Stakeholder id from list_stakeholders. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `stakeholder` | object | yes |  |
+| `stakeholder.id` | string | yes |  |
+| `stakeholder.name` | string | yes |  |
+| `stakeholder.email` | string | yes |  |
+| `stakeholder.institutionName` | string \| null | yes |  |
+| `stakeholder.stakeholderType` | `"INDIVIDUAL"` \| `"INSTITUTION"` | yes |  |
+| `stakeholder.currentRelationship` | string | yes | e.g. FOUNDER, EMPLOYEE, INVESTOR, ADVISOR |
+| `stakeholder.createdAt` | string (ISO 8601 date-time) | yes |  |
+| `stakeholder.address` | object | yes |  |
+| `stakeholder.address.streetAddress` | string \| null | yes |  |
+| `stakeholder.address.city` | string \| null | yes |  |
+| `stakeholder.address.state` | string \| null | yes |  |
+| `stakeholder.address.zipcode` | string \| null | yes |  |
+| `stakeholder.address.country` | string | yes |  |
+| `holdings` | object | yes |  |
+| `holdings.shares` | integer | yes |  |
+| `holdings.options` | integer | yes |  |
+| `holdings.safes` | integer | yes |  |
+| `holdings.convertibleNotes` | integer | yes |  |
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `stakeholders:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `stakeholder:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+| `isError` `not_found: …` | The id does not exist **in the connected company**. |
+
+## list_securities
+
+**List securities.** List issued securities of one type (shares, options, SAFEs or convertible notes) in the connected company, optionally for a single stakeholder. Amounts are decimal strings, never floats.
+
+- **Required scope:** `securities:read`
+- **Role permission:** `securities:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `"share"` \| `"option"` \| `"safe"` \| `"convertible_note"` | yes | Which kind of security to list. |
+| `stakeholderId` | string | no | Only securities held by this stakeholder. |
+| `cursor` | string | no | Opaque cursor from a previous response's nextCursor. |
+| `limit` | integer | no | Maximum number of items to return (1-100, default 25). Default: `25`. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].id` | string | yes |  |
+| `items[].type` | `"share"` \| `"option"` \| `"safe"` \| `"convertible_note"` | yes |  |
+| `items[].identifier` | string | yes | Certificate id (shares), grant id (options) or public id (SAFEs, notes). |
+| `items[].status` | string | yes |  |
+| `items[].stakeholder` | object | yes |  |
+| `items[].stakeholder.id` | string | yes |  |
+| `items[].stakeholder.name` | string | yes |  |
+| `items[].issueDate` | string (ISO 8601 date-time) | yes |  |
+| `items[].quantity` | string \| null | yes | Number of shares/options as an integer string; null for SAFEs and notes. |
+| `items[].amount` | string \| null | yes | Invested capital for SAFEs and notes, as a decimal string. |
+| `items[].currency` | string \| null | yes | ISO 4217 currency of `amount` (null until per-company currency is configured). |
+| `items[].pricePerShare` | string \| null | yes | Price per share (shares) or exercise price (options), decimal string. |
+| `items[].instrument` | string \| null | yes | Share class name (shares), equity plan name (options), or SAFE/note type. |
+| `nextCursor` | string \| null | yes | Pass as `cursor` to fetch the next page; null when there are no more items. |
+
+### Examples
+
+**First 10 share certificates**
+
+```json
+{
+  "name": "list_securities",
+  "arguments": {
+    "type": "share",
+    "limit": 10
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `securities:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `securities:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+| `isError` `invalid_argument: Invalid cursor` | The cursor was not produced by this tool. |

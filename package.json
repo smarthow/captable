@@ -33,9 +33,9 @@
     "e2e:ui": "playwright test --ui",
     "e2e:seed": "tsx e2e/seed/run.ts",
     "mcp:conformance": "tsx scripts/mcp-conformance.ts",
-    "test:integration": "prisma migrate deploy && TEST_DATABASE_URL=$DATABASE_URL vitest run .int.test.",
     "docs:generate": "tsx scripts/docs/generate-mcp-reference.ts",
-    "docs:check": "tsx scripts/docs/generate-mcp-reference.ts --check && tsx scripts/docs/check-links.ts"
+    "docs:check": "tsx scripts/docs/generate-mcp-reference.ts --check && tsx scripts/docs/check-links.ts",
+    "docs:drift": "pnpm docs:check"
   },
   "dependencies": {
     "@ark-ui/react": "^2.2.3",

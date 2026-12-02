@@ -19,8 +19,8 @@ const HEADER =
 
 export function renderTools(): string {
   const out: string[] = [
-    HEADER,
     "---\ntitle: Tools reference\ndescription: Every MCP tool, its required scope, side effects, input and output schema.\n---\n",
+    HEADER,
     "# Tools reference\n",
     "Each tool requires **one OAuth scope** on the token *and* the matching permission in the user's **current role** in the connected company. See [Security & permission model](../explanation/security-model.mdx).\n",
     "| Tool | Scope | Role permission | Read-only | Destructive | Idempotent |",
@@ -89,8 +89,8 @@ export function renderTools(): string {
 
 export function renderScopes(): string {
   const out = [
-    HEADER,
     "---\ntitle: Scopes reference\ndescription: OAuth scopes accepted by the authorization server and the tools each one unlocks.\n---\n",
+    HEADER,
     "# Scopes reference\n",
     "Scopes are an **upper bound**. The effective permission of a token is always *token scopes ∩ the user's current role in the connected company*, evaluated on every call.\n",
     "| Scope | Access | Grants | Tools |",
