@@ -17,16 +17,12 @@ import {
 import { buildCompanyPresetFor, getPack } from "@/lib/jurisdictions";
 import { Audit } from "@/server/audit";
 import type { TPrismaOrTransaction } from "@/server/db";
-import type { Prisma } from "@prisma/client";
 
-/** Settings in Prisma's JSON input shape (templates are plain JSON data). */
-const toDb = (settings: TCompanySettings) => ({
-  ...settings,
-  vestingTemplates:
-    settings.vestingTemplates as unknown as Prisma.InputJsonValue,
-  instrumentTemplates:
-    settings.instrumentTemplates as unknown as Prisma.InputJsonValue,
-});
+/**
+ * Settings as stored. Template columns are typed JSON (`PrismaJson` in
+ * src/server/db.ts), so validated settings are written as-is.
+ */
+const toDb = (settings: TCompanySettings) => settings;
 
 export interface AuditActor {
   userId: string;
@@ -234,8 +230,10 @@ export async function applyOnboardingPreset(
     approvalDate: opts.incorporationDate,
   });
 
+  // Validates the preset and narrows it to the settings contract.
+  const settings = companySettingsSchema.parse(preset.settings);
   await tx.companySettings.create({
-    data: { companyId, ...toDb(preset.settings) },
+    data: { companyId, ...toDb(settings) },
   });
   await tx.shareClass.createMany({
     data: seeds.map((s) => ({ ...s, companyId })),
