@@ -1,3 +1,4 @@
+import { assertApiAccess } from "@/server/api/authz";
 import { z } from "@hono/zod-openapi";
 import {
   PaginationQuerySchema,
@@ -51,6 +52,9 @@ export const getMany = withAuthApiV1
     const { membership } = c.get("session");
     const { db } = c.get("services");
     const query = c.req.valid("query");
+    await assertApiAccess(membership, "stakeholder", "read", db, {
+      pathCompanyId: c.req.param("companyId"),
+    });
 
     const [data, meta] = await db.stakeholder
       .paginate({ where: { companyId: membership.companyId } })

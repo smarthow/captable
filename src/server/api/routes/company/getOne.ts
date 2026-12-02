@@ -1,4 +1,4 @@
-import { ApiError } from "@/server/api/error";
+import { assertApiAccess } from "@/server/api/authz";
 import { CompanySchema } from "@/server/api/schema/company";
 import { z } from "@hono/zod-openapi";
 
@@ -45,21 +45,13 @@ export const getOne = withAuthApiV1
     const { membership } = c.get("session");
     const { id: companyId } = c.req.valid("param");
 
-    const member = await db.member.findFirst({
-      where: { companyId, id: membership.memberId },
-      select: { companyId: true },
-    });
-
-    if (!member) {
-      throw new ApiError({
-        code: "UNAUTHORIZED",
-        message: `user is not a member of the company id:${companyId}`,
-      });
-    }
+    // This route skips the middleware's membership check, so authorize the
+    // token's user against the requested company explicitly (403 otherwise).
+    await assertApiAccess(membership, "company", "read", db, { companyId });
 
     const company = await db.company.findFirstOrThrow({
       where: {
-        id: member.companyId,
+        id: companyId,
       },
     });
     return c.json({ data: company }, 200);

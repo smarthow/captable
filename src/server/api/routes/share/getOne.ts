@@ -1,3 +1,4 @@
+import { assertApiAccess } from "@/server/api/authz";
 import { z } from "@hono/zod-openapi";
 import { ApiError } from "../../error";
 import { ShareSchema, toShareResponse } from "../../schema/shares";
@@ -55,6 +56,9 @@ export const getOne = withAuthApiV1
     const { db } = c.get("services");
     const { membership } = c.get("session");
     const { id } = c.req.valid("param");
+    await assertApiAccess(membership, "securities", "read", db, {
+      pathCompanyId: c.req.param("companyId"),
+    });
 
     const share = await db.share.findUnique({
       where: {

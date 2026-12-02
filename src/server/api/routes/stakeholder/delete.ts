@@ -1,3 +1,4 @@
+import { assertApiAccess } from "@/server/api/authz";
 import { z } from "@hono/zod-openapi";
 import { ApiError } from "../../error";
 
@@ -55,6 +56,9 @@ export const _delete = withAuthApiV1
     const { id } = c.req.valid("param");
 
     await db.$transaction(async (tx) => {
+      await assertApiAccess(membership, "stakeholder", "delete", tx, {
+        pathCompanyId: c.req.param("companyId"),
+      });
       const stakeholder = await tx.stakeholder.findUnique({
         where: {
           id,
