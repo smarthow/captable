@@ -1,44 +1,80 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { TReportType } from "@/server/reports";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  type ReportFormState,
+  filenameFromDisposition,
+  initialFormState,
+  missingRequired,
+  reportDownloadUrl,
+} from "@/lib/reports/client";
+import type { ReportSummary } from "@/lib/reports/registry";
+import type { ReportFormat } from "@/lib/reports/types";
 import { RiFileDownloadLine } from "@remixicon/react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
-type ReportCardProps = {
-  title: string;
-  description: string;
-  format: "PDF" | "CSV";
-  type: TReportType;
+const FORMAT_LABEL: Record<ReportFormat, string> = {
+  pdf: "PDF",
+  csv: "CSV",
+  xlsx: "Excel (XLSX)",
 };
 
-const ReportCard = ({ title, description, format, type }: ReportCardProps) => {
+type ReportCardProps = {
+  publicId: string;
+  report: ReportSummary;
+};
+
+const ReportCard = ({ publicId, report }: ReportCardProps) => {
+  const id = useId();
+  const [state, setState] = useState<ReportFormState>(() =>
+    initialFormState(report),
+  );
   const [loading, setLoading] = useState(false);
 
+  const setValue = (name: string, value: string) =>
+    setState((s) => ({ ...s, values: { ...s.values, [name]: value } }));
+
   const onDownload = async () => {
+    const missing = missingRequired(report, state);
+    if (missing.length) {
+      toast.error(`Please fill in: ${missing.join(", ")}`);
+      return;
+    }
     setLoading(true);
-
     try {
-      const response = await fetch(`/api/reports/${type}`);
-
+      const response = await fetch(reportDownloadUrl(publicId, report, state));
       if (!response.ok) {
-        toast.error("Failed to generate the report, please try again.");
+        const body = (await response.json().catch(() => null)) as {
+          message?: string;
+        } | null;
+        toast.error(
+          body?.message ?? "Failed to generate the report, please try again.",
+        );
         return;
       }
-
-      const header = response.headers.get("Content-Disposition") ?? "";
-      const filename =
-        /filename="([^"]+)"/.exec(header)?.[1] ??
-        `${type}.${format.toLowerCase()}`;
-
+      const filename = filenameFromDisposition(
+        response.headers.get("Content-Disposition"),
+        `${report.id}.${state.format}`,
+      );
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -55,17 +91,105 @@ const ReportCard = ({ title, description, format, type }: ReportCardProps) => {
   };
 
   return (
-    <Card>
+    <Card className="flex flex-col">
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base font-medium">{title}</CardTitle>
-          <span className="inline-flex items-center rounded-md bg-gray-50 px-2 py-1 text-center text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-600/20">
-            {format}
-          </span>
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle className="text-base font-medium">
+            {report.title}
+          </CardTitle>
+          {report.source !== "core" ? (
+            <Badge variant="info" title="Jurisdiction-specific report">
+              {report.source}
+            </Badge>
+          ) : null}
         </div>
-        <CardDescription className="text-sm">{description}</CardDescription>
+        <CardDescription className="text-sm">
+          {report.description}
+        </CardDescription>
       </CardHeader>
-      <CardContent>
+
+      <CardContent className="flex flex-1 flex-col gap-3">
+        {report.fields.map((field) => (
+          <div key={field.name} className="grid gap-1.5">
+            <Label htmlFor={`${id}-${field.name}`}>
+              {field.label}
+              {field.kind !== "select" && field.currency
+                ? ` (${field.currency})`
+                : ""}
+            </Label>
+            {field.kind === "select" ? (
+              <Select
+                value={state.values[field.name] ?? ""}
+                onValueChange={(value) => setValue(field.name, value)}
+              >
+                <SelectTrigger id={`${id}-${field.name}`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {field.options.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                id={`${id}-${field.name}`}
+                type={field.kind === "date" ? "date" : "text"}
+                inputMode={field.kind === "decimal" ? "decimal" : undefined}
+                pattern={
+                  field.kind === "decimal" ? "\\d+(\\.\\d+)?" : undefined
+                }
+                required={field.required}
+                value={state.values[field.name] ?? ""}
+                onChange={(e) => setValue(field.name, e.target.value)}
+              />
+            )}
+            {field.help ? (
+              <p className="text-xs text-muted-foreground">{field.help}</p>
+            ) : null}
+          </div>
+        ))}
+
+        <div className="grid grid-cols-2 gap-3">
+          {report.supportsAsOf ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-asOf`}>As of</Label>
+              <Input
+                id={`${id}-asOf`}
+                type="date"
+                value={state.asOf}
+                onChange={(e) =>
+                  setState((s) => ({ ...s, asOf: e.target.value }))
+                }
+              />
+            </div>
+          ) : null}
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-format`}>Format</Label>
+            <Select
+              value={state.format}
+              onValueChange={(value) =>
+                setState((s) => ({ ...s, format: value as ReportFormat }))
+              }
+            >
+              <SelectTrigger id={`${id}-format`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {report.formats.map((format) => (
+                  <SelectItem key={format} value={format}>
+                    {FORMAT_LABEL[format]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </CardContent>
+
+      <CardFooter>
         <Button
           variant="outline"
           size="sm"
@@ -76,7 +200,7 @@ const ReportCard = ({ title, description, format, type }: ReportCardProps) => {
           <RiFileDownloadLine className="mr-2 h-4 w-4" />
           Download
         </Button>
-      </CardContent>
+      </CardFooter>
     </Card>
   );
 };
