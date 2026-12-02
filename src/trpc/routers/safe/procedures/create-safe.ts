@@ -8,10 +8,10 @@ import { TAG } from "@/lib/tags";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
 import {
-  safeIssuanceInput,
-  securityMutationErrorMessage,
-} from "@/server/security-mutation";
-import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
+  ledgerErrorResponse,
+  safeIssuance,
+  syncSecurityIssuance,
+} from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
 import type { Prisma } from "@prisma/client";
 import { createBucketHandler } from "../../bucket-router/procedures/create-bucket";
@@ -138,12 +138,9 @@ export const createSafeProcedure = withAuth
         });
         await syncSecurityIssuance(
           tx,
-          safeIssuanceInput(safe, {
-            companyId,
-            actorUserId: user.id,
-            requestIp,
-            userAgent,
-          }),
+          { companyId, actorUserId: user.id, requestIp, userAgent },
+          { safeId: safe.id },
+          safeIssuance(safe),
         );
 
         await Audit.create(
@@ -167,8 +164,10 @@ export const createSafeProcedure = withAuth
         template,
       };
     } catch (error) {
-      const message = securityMutationErrorMessage(error);
-      if (message) return { success: false as const, message };
+      const ledgerError = ledgerErrorResponse(error);
+      if (ledgerError) {
+        return { success: false as const, message: ledgerError.message };
+      }
       console.error("Error creating safe:", error);
       return {
         success: false as const,

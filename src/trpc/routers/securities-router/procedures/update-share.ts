@@ -3,10 +3,10 @@ import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
 import {
-  securityMutationErrorMessage,
-  shareIssuanceInput,
-} from "@/server/security-mutation";
-import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
+  ledgerErrorResponse,
+  shareIssuance,
+  syncSecurityIssuance,
+} from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodUpdateShareMutationSchema } from "../schema";
 
@@ -83,12 +83,9 @@ export const updateShareProcedure = withAuth
         // Mirrors draft issuances; rejects edits to posted ones.
         await syncSecurityIssuance(
           tx,
-          shareIssuanceInput(share, {
-            companyId,
-            actorUserId: user.id,
-            requestIp,
-            userAgent,
-          }),
+          { companyId, actorUserId: user.id, requestIp, userAgent },
+          { shareId: share.id },
+          shareIssuance(share),
         );
 
         // Only attach newly uploaded documents; existing ones are left untouched.
@@ -132,8 +129,10 @@ export const updateShareProcedure = withAuth
       if (error instanceof ShareUpdateError) {
         return { success: false, message: error.message };
       }
-      const message = securityMutationErrorMessage(error);
-      if (message) return { success: false, message };
+      const ledgerError = ledgerErrorResponse(error);
+      if (ledgerError) {
+        return { success: false, message: ledgerError.message };
+      }
       console.error("Error updating share: ", error);
       return {
         success: false,

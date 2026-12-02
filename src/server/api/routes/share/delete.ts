@@ -1,4 +1,4 @@
-import { removeSecurityIssuance } from "@/server/transactions/ledger-writer";
+import { removeSecurityLedger } from "@/server/transactions/issuance-sync";
 import { z } from "@hono/zod-openapi";
 import { ApiError } from "../../error";
 import {
@@ -88,15 +88,7 @@ export const _delete = withAuthApiV1
 
       // Only non-posted ledger rows can go; posted history must be cancelled (409).
       await withLedgerApiErrors(() =>
-        removeSecurityIssuance(tx, {
-          companyId: membership.companyId,
-          actorUserId: membership.userId,
-          requestIp,
-          userAgent,
-          via: "api",
-          kind: "SHARE",
-          sourceId: share.id,
-        }),
+        removeSecurityLedger(tx, membership.companyId, { shareId: share.id }),
       );
 
       await tx.share.delete({

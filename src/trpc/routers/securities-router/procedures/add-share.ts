@@ -3,10 +3,10 @@ import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
 import {
-  securityMutationErrorMessage,
-  shareIssuanceInput,
-} from "@/server/security-mutation";
-import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
+  ledgerErrorResponse,
+  shareIssuance,
+  syncSecurityIssuance,
+} from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddShareMutationSchema } from "../schema";
 
@@ -55,12 +55,9 @@ export const addShareProcedure = withAuth
         const share = await tx.share.create({ data });
         await syncSecurityIssuance(
           tx,
-          shareIssuanceInput(share, {
-            companyId,
-            actorUserId: user.id,
-            requestIp,
-            userAgent,
-          }),
+          { companyId, actorUserId: user.id, requestIp, userAgent },
+          { shareId: share.id },
+          shareIssuance(share),
         );
 
         const bulkDocuments = documents.map((doc) => ({
@@ -98,8 +95,10 @@ export const addShareProcedure = withAuth
         message: "🎉 Successfully added a share",
       };
     } catch (error) {
-      const message = securityMutationErrorMessage(error);
-      if (message) return { success: false, message };
+      const ledgerError = ledgerErrorResponse(error);
+      if (ledgerError) {
+        return { success: false, message: ledgerError.message };
+      }
       console.error("Error adding shares: ", error);
       return {
         success: false,

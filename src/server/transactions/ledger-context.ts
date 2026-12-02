@@ -7,6 +7,7 @@ import {
   type PositionsSnapshot,
   checkAuthorizedShares,
   positionsAsOf,
+  shareClassStatesAsOf,
   toDecimal,
   toDecimalOrNull,
 } from "@/lib/captable";
@@ -165,27 +166,21 @@ export function draftsToLedgerEntries(
   }));
 }
 
+/** Per-class usage from the engine (issued, reserved for plans, authorized). */
 function shareClassStates(
   ctx: LedgerContext,
   snapshot: PositionsSnapshot,
 ): ShareClassState[] {
-  return ctx.shareClasses.map((c) => {
-    const issued = snapshot.positions
-      .filter((p) => p.kind === "SHARE" && p.shareClassId === c.id)
-      .reduce((sum, p) => sum + p.quantity, 0n);
-    const reserved = snapshot.pools
-      .filter((p) => p.shareClassId === c.id)
-      .reduce((sum, p) => sum + p.granted + p.available, 0n);
-    return {
+  return shareClassStatesAsOf(
+    snapshot,
+    ctx.shareClasses.map((c) => ({
       id: c.id,
       name: c.name,
       kind: c.classType,
       authorizedShares: c.authorized,
-      issued,
-      reserved,
       parValue: toDecimal(c.parValue),
-    };
-  });
+    })),
+  );
 }
 
 export function packContext(

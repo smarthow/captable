@@ -3,10 +3,10 @@ import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
 import {
-  safeIssuanceInput,
-  securityMutationErrorMessage,
-} from "@/server/security-mutation";
-import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
+  ledgerErrorResponse,
+  safeIssuance,
+  syncSecurityIssuance,
+} from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddExistingSafeMutationSchema } from "../schema";
 
@@ -39,12 +39,9 @@ export const addExistingSafeProcedure = withAuth
         });
         await syncSecurityIssuance(
           tx,
-          safeIssuanceInput(safe, {
-            companyId,
-            actorUserId: user.id,
-            requestIp,
-            userAgent,
-          }),
+          { companyId, actorUserId: user.id, requestIp, userAgent },
+          { safeId: safe.id },
+          safeIssuance(safe),
         );
 
         const bulkDocuments = documents.map((doc) => ({
@@ -82,8 +79,10 @@ export const addExistingSafeProcedure = withAuth
         message: "SAFEs imported for the stakeholder.",
       };
     } catch (error) {
-      const message = securityMutationErrorMessage(error);
-      if (message) return { success: false, message };
+      const ledgerError = ledgerErrorResponse(error);
+      if (ledgerError) {
+        return { success: false, message: ledgerError.message };
+      }
       console.error("Error adding existing SAFEs:", error);
       return {
         success: false,

@@ -1,8 +1,10 @@
 import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
-import { securityMutationErrorMessage } from "@/server/security-mutation";
-import { removeSecurityIssuance } from "@/server/transactions/ledger-writer";
+import {
+  ledgerErrorResponse,
+  removeSecurityLedger,
+} from "@/server/transactions/issuance-sync";
 import { withAuth, type withAuthTrpcContextType } from "@/trpc/api/trpc";
 import {
   type TypeZodDeleteOptionMutationSchema,
@@ -38,14 +40,7 @@ export async function deleteOptionHandler({
         { tx },
       );
       // Only non-posted ledger rows can go; posted history must be cancelled.
-      await removeSecurityIssuance(tx, {
-        companyId,
-        actorUserId: session.user.id,
-        requestIp,
-        userAgent,
-        kind: "OPTION",
-        sourceId: optionId,
-      });
+      await removeSecurityLedger(tx, companyId, { optionId: optionId });
 
       const option = await tx.option.delete({
         where: {
@@ -86,8 +81,10 @@ export async function deleteOptionHandler({
 
     return { success: true };
   } catch (err) {
-    const message = securityMutationErrorMessage(err);
-    if (message) return { success: false, message };
+    const ledgerError = ledgerErrorResponse(err);
+    if (ledgerError) {
+      return { success: false, message: ledgerError.message };
+    }
     console.error(err);
     return {
       success: false,

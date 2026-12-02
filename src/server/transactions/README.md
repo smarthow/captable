@@ -61,27 +61,32 @@ convertConvertible(tx, ConvertibleRef & {
 
 `Decimal`/`DecimalLike` come from `@/lib/captable/decimal`.
 
-### Existing security records (W3)
+## Security records ↔ issuance — `@/server/transactions/issuance-sync`
 
-The UI/REST flows create Share / Option / SAFE / ConvertibleNote records
-themselves; each keeps exactly one ISSUANCE entry in sync:
+For the existing Share / Option / SAFE / convertible-note create, update and
+delete flows (tRPC and REST). Each record has exactly one ISSUANCE entry.
 
 ```ts
-syncSecurityIssuance(tx, WriterActor & {
-  kind: "SHARE" | "OPTION" | "SAFE" | "CONVERTIBLE_NOTE"; sourceId: string;
-  status: "DRAFT" | "PENDING_APPROVAL" | "POSTED";   // ledgerStatusFor(record.status)
-  stakeholderId: string; shareClassId?; equityPlanId?; quantity: bigint;
-  pricePerShare?; amount?; currency: string; effectiveDate: Date; boardApprovalDate?;
-}): Promise<{ transactionId: string }>
-removeSecurityIssuance(tx, WriterActor & { kind; sourceId }): Promise<void>
-```
+type SecuritySource = { shareId } | { optionId } | { safeId } | { convertibleNoteId };
 
-- POSTED goes through `appendLedgerEntries` (lock, engine replay, pack,
-  authorized shares, Audit); DRAFT / PENDING_APPROVAL rows are stored and
-  mirrored as-is (the engine ignores them).
-- Once posted, material edits (holder, class/plan, quantity, price, amount,
-  currency, date), un-posting and deleting throw `LedgerWriteError` with
-  `transactions.posted_immutable` (REST maps it to 409).
+// Record → spec mappers (status: DRAFT → DRAFT, PENDING → PENDING_APPROVAL, else POSTED)
+shareIssuance(share) / optionIssuance(option) / safeIssuance(safe) / convertibleNoteIssuance(note): IssuanceSpec
+
+syncSecurityIssuance(tx, actor: WriterActor, source, spec)
+  : Promise<{ transactionId: string; status: "DRAFT" | "PENDING_APPROVAL" | "POSTED" }>
+//  - non-posted: creates/updates a mirror row (outside the projection)
+//  - becoming POSTED: replaces the mirror with an entry posted via
+//    appendLedgerEntries (lock, engine replay, pack, authorized shares, Audit);
+//    Share.certificateId is kept as the entry's certificate number
+//  - already POSTED: no-op if nothing material changed, else LedgerImmutableError
+
+removeSecurityLedger(tx, companyId, source): Promise<void>
+//  deletes non-posted rows; LedgerImmutableError if anything is posted
+
+ledgerErrorResponse(error): { status: 403 | 409 | 422; code; message; issues? } | null
+//  LedgerImmutableError → 409, LedgerWriteError → 422, ForbiddenError → 403;
+//  null = not a ledger/permission error (rethrow). Use `message` for tRPC.
+```
 
 ## Lower level — `@/server/transactions/service`
 

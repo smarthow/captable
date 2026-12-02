@@ -3,10 +3,10 @@ import { assertAuthorized } from "@/lib/rbac/authorize";
 import { Audit } from "@/server/audit";
 import { checkMembership } from "@/server/auth";
 import {
-  optionIssuanceInput,
-  securityMutationErrorMessage,
-} from "@/server/security-mutation";
-import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
+  ledgerErrorResponse,
+  optionIssuance,
+  syncSecurityIssuance,
+} from "@/server/transactions/issuance-sync";
 import { withAuth } from "@/trpc/api/trpc";
 import { ZodAddOptionMutationSchema } from "../schema";
 
@@ -53,12 +53,9 @@ export const addOptionProcedure = withAuth
         const option = await tx.option.create({ data });
         await syncSecurityIssuance(
           tx,
-          optionIssuanceInput(option, {
-            companyId,
-            actorUserId: user.id,
-            requestIp,
-            userAgent,
-          }),
+          { companyId, actorUserId: user.id, requestIp, userAgent },
+          { optionId: option.id },
+          optionIssuance(option),
         );
 
         const bulkDocuments = documents.map((doc) => ({
@@ -93,8 +90,10 @@ export const addOptionProcedure = withAuth
 
       return { success: true, message: "🎉 Successfully added an option" };
     } catch (error) {
-      const message = securityMutationErrorMessage(error);
-      if (message) return { success: false, message };
+      const ledgerError = ledgerErrorResponse(error);
+      if (ledgerError) {
+        return { success: false, message: ledgerError.message };
+      }
       console.error("Error adding options:", error);
       return {
         success: false,

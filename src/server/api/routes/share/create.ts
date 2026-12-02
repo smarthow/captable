@@ -1,5 +1,7 @@
-import { shareIssuanceInput } from "@/server/security-mutation";
-import { syncSecurityIssuance } from "@/server/transactions/ledger-writer";
+import {
+  shareIssuance,
+  syncSecurityIssuance,
+} from "@/server/transactions/issuance-sync";
 import { z } from "@hono/zod-openapi";
 import { CreateShareSchema, toShareResponse } from "../../schema/shares";
 import {
@@ -70,13 +72,15 @@ export const create = withAuthApiV1
       await withLedgerApiErrors(() =>
         syncSecurityIssuance(
           tx,
-          shareIssuanceInput(share, {
+          {
             companyId: membership.companyId,
             actorUserId: membership.userId,
             requestIp,
             userAgent,
             via: "api",
-          }),
+          },
+          { shareId: share.id },
+          shareIssuance(share),
         ),
       );
 
