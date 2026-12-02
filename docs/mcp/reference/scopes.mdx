@@ -12,12 +12,13 @@ Scopes are an **upper bound**. The effective permission of a token is always *to
 
 | Scope | Access | Grants | Tools |
 | --- | --- | --- | --- |
-| `captable:read` | read | View ownership, share classes and company settings as of any date. | [`get_company_settings`](./tools.mdx#get_company_settings) |
+| `captable:read` | read | View ownership, share classes and company settings as of any date. | [`get_company_settings`](./tools.mdx#get_company_settings), [`get_cap_table`](./tools.mdx#get_cap_table) |
 | `stakeholders:read` | read | View stakeholders and their contact details. | [`list_stakeholders`](./tools.mdx#list_stakeholders), [`get_stakeholder`](./tools.mdx#get_stakeholder) |
 | `stakeholders:write` | write | Create and update stakeholders. | _none yet_ |
 | `securities:read` | read | View shares, options, SAFEs and convertible notes. | [`list_securities`](./tools.mdx#list_securities) |
 | `securities:write` | write | Create draft issuances, SAFEs and convertible notes. Drafts never change the cap table until confirmed. | _none yet_ |
+| `transactions:read` | read | View ledger transactions (issuances, transfers, cancellations, exercises, conversions). | [`list_transactions`](./tools.mdx#list_transactions), [`get_transaction`](./tools.mdx#get_transaction) |
 | `transactions:write` | write | Record ledger transactions (transfers, cancellations, exercises). Committing requires your explicit confirmation. | _none yet_ |
 | `fundraise:read` | read | View funding rounds, investments and saved scenarios. | _none yet_ |
 | `fundraise:write` | write | Save round scenarios and draft round documents. | _none yet_ |
-| `reports:read` | read | Generate and download company reports. | _none yet_ |
+| `reports:read` | read | Generate and download company reports. | [`list_reports`](./tools.mdx#list_reports), [`get_report`](./tools.mdx#get_report) |

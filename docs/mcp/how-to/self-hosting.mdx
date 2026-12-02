@@ -15,4 +15,6 @@ The authorization server is built into the Captable app; there is nothing extra 
 5. **Outbound HTTPS.** Clients that use Client ID Metadata Documents require the server to fetch their metadata URL (public addresses only; private and loopback addresses are refused).
 6. **Verify.** `MCP_BASE_URL=https://captable.example.com pnpm mcp:conformance` checks discovery, registration and the token endpoint without touching any account. To also check the tools, connect a client yourself and pass its access token: `MCP_CONFORMANCE_TOKEN=<token> MCP_BASE_URL=… pnpm mcp:conformance`, then disconnect it in **Settings › Connected apps**. Never set `MCP_CONFORMANCE_SIMULATE_CONSENT` against a real deployment: it is for CI's throwaway database.
 
+**Proxy requirement:** the proxy must **append** the client address to `X-Forwarded-For` (nginx `$proxy_add_x_forwarded_for`, Caddy and Traefik do this by default). Per-IP rate limits use the *last* hop only; `X-Real-IP` and earlier hops are ignored because clients can set them. Without a proxy, all requests share one rate-limit bucket.
+
 **Scaling note:** per-token rate limits are kept in process memory. With several app instances the effective limit is multiplied by the instance count.

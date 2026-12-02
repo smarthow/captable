@@ -12,6 +12,11 @@ description: Versions of the MCP tool surface and how tools are deprecated.
 - **Breaking changes** (renaming or removing a tool, a required input, or an output field; narrowing a type) are announced here and the old form keeps working for at least **90 days**. During that period the tool description starts with `DEPRECATED:` and names its replacement.
 - Scopes are never repurposed. A scope may gain tools of the same nature (for example a new read tool under `securities:read`).
 
+## Unreleased
+
+- New read tools over the shared services: `get_cap_table` (as-of date, outstanding / fully diluted, convertibles pro forma), `list_transactions` and `get_transaction` (append-only ledger), `list_reports` and `get_report` (file returned as an embedded resource).
+- New scope `transactions:read`.
+
 ## 0.1.0
 
 - OAuth 2.1 authorization server: PKCE S256, RFC 8414 and RFC 9728 metadata, dynamic registration and Client ID Metadata Documents, resource indicators, rotating refresh tokens, revocation.

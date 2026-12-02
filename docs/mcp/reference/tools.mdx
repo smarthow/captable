@@ -13,9 +13,14 @@ Each tool requires **one OAuth scope** on the token *and* the matching permissio
 | Tool | Scope | Role permission | Read-only | Destructive | Idempotent |
 | --- | --- | --- | --- | --- | --- |
 | [`get_company_settings`](#get_company_settings) | `captable:read` | `captable:read` | yes | no | yes |
+| [`get_cap_table`](#get_cap_table) | `captable:read` | `captable:read` | yes | no | yes |
 | [`list_stakeholders`](#list_stakeholders) | `stakeholders:read` | `stakeholder:read` | yes | no | yes |
 | [`get_stakeholder`](#get_stakeholder) | `stakeholders:read` | `stakeholder:read` | yes | no | yes |
 | [`list_securities`](#list_securities) | `securities:read` | `securities:read` | yes | no | yes |
+| [`list_transactions`](#list_transactions) | `transactions:read` | `transactions:read` | yes | no | yes |
+| [`get_transaction`](#get_transaction) | `transactions:read` | `transactions:read` | yes | no | yes |
+| [`list_reports`](#list_reports) | `reports:read` | `reports:read` | yes | no | yes |
+| [`get_report`](#get_report) | `reports:read` | `reports:read` | yes | no | yes |
 
 ## get_company_settings
 
@@ -86,6 +91,145 @@ _No parameters._
 | HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
 | HTTP 403 `insufficient_scope` | The token lacks `captable:read`; reconnect and grant it. |
 | `isError` `forbidden: …` | The user's role does not grant `captable:read`. |
+| `isError` `not_found: …` | The id does not exist **in the connected company**. |
+
+## get_cap_table
+
+**Get cap table.** Get the connected company's cap table as of a date: holders × share classes, options, warrants, convertibles as-converted (pro forma, with their assumptions), ownership fractions, authorized/issued/reserved/available per class and jurisdiction warnings. Computed by the same engine and view model as the app's Cap table page. Use view=outstanding for issued shares only or fully-diluted (default) to include options, the unallocated pool and convertibles.
+
+- **Required scope:** `captable:read`
+- **Role permission:** `captable:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `asOf` | string | no | ISO date (YYYY-MM-DD). Defaults to today (UTC). |
+| `view` | `"outstanding"` \| `"fully-diluted"` | no | outstanding or fully-diluted. Default: `"fully-diluted"`. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `companyId` | string | yes |  |
+| `asOf` | string | yes | ISO date (YYYY-MM-DD) of the positions. |
+| `mode` | `"outstanding"` \| `"fully-diluted"` | yes |  |
+| `currency` | string | yes | Company functional currency (ISO 4217). |
+| `locale` | string | yes |  |
+| `shareClasses` | array of object | yes |  |
+| `shareClasses[].id` | string | yes |  |
+| `shareClasses[].name` | string | yes |  |
+| `shareClasses[].classType` | string | yes |  |
+| `shareClasses[].authorized` | string | yes | Integer string (BigInt). |
+| `shareClasses[].issued` | string | yes | Integer string (BigInt). |
+| `shareClasses[].reserved` | string | yes | Integer string (BigInt). |
+| `shareClasses[].available` | string | yes | Integer string (BigInt). |
+| `shareClasses[].usage` | `"ok"` \| `"near-limit"` \| `"over-limit"` | yes |  |
+| `rows` | array of object | yes |  |
+| `rows[].stakeholderId` | string | yes |  |
+| `rows[].name` | string | yes |  |
+| `rows[].relationship` | string | yes |  |
+| `rows[].sharesByClass` | map of string → string | yes |  |
+| `rows[].options` | string | yes | Integer string (BigInt). |
+| `rows[].warrants` | string | yes | Integer string (BigInt). |
+| `rows[].convertibles` | string | yes | Integer string (BigInt). |
+| `rows[].total` | string | yes | Integer string (BigInt). |
+| `rows[].ownership` | string | yes | Fraction of a whole as a decimal string ("0.125" = 12.5 %). |
+| `rows[].invested` | object \| null | yes |  |
+| `rows[].invested.amount` | string | yes | Exact decimal string. |
+| `rows[].invested.currency` | string | yes | ISO 4217 currency code. |
+| `pool` | object \| null | yes |  |
+| `pool.available` | string | yes | Integer string (BigInt). |
+| `pool.ownership` | string | yes | Fraction of a whole as a decimal string ("0.125" = 12.5 %). |
+| `totals` | object | yes |  |
+| `totals.sharesByClass` | map of string → string | yes |  |
+| `totals.options` | string | yes | Integer string (BigInt). |
+| `totals.warrants` | string | yes | Integer string (BigInt). |
+| `totals.convertibles` | string | yes | Integer string (BigInt). |
+| `totals.total` | string | yes | Integer string (BigInt). |
+| `totals.ownership` | string | yes | Fraction of a whole as a decimal string ("0.125" = 12.5 %). |
+| `totals.invested` | object \| null | yes |  |
+| `totals.invested.amount` | string | yes | Exact decimal string. |
+| `totals.invested.currency` | string | yes | ISO 4217 currency code. |
+| `convertibles` | object | yes |  |
+| `convertibles.rows` | array of object | yes |  |
+| `convertibles.rows[].id` | string | yes |  |
+| `convertibles.rows[].publicId` | string | yes |  |
+| `convertibles.rows[].instrument` | string | yes |  |
+| `convertibles.rows[].instrumentLabel` | string | yes |  |
+| `convertibles.rows[].holderName` | string | yes |  |
+| `convertibles.rows[].principal` | object | yes |  |
+| `convertibles.rows[].principal.amount` | string | yes | Exact decimal string. |
+| `convertibles.rows[].principal.currency` | string | yes | ISO 4217 currency code. |
+| `convertibles.rows[].accruedInterest` | object \| null | yes |  |
+| `convertibles.rows[].accruedInterest.amount` | string | yes | Exact decimal string. |
+| `convertibles.rows[].accruedInterest.currency` | string | yes | ISO 4217 currency code. |
+| `convertibles.rows[].conversionAmount` | object | yes |  |
+| `convertibles.rows[].conversionAmount.amount` | string | yes | Exact decimal string. |
+| `convertibles.rows[].conversionAmount.currency` | string | yes | ISO 4217 currency code. |
+| `convertibles.rows[].conversionPrice` | object \| null | yes |  |
+| `convertibles.rows[].conversionPrice.amount` | string | yes | Exact decimal string. |
+| `convertibles.rows[].conversionPrice.currency` | string | yes | ISO 4217 currency code. |
+| `convertibles.rows[].conversionMethod` | string | yes |  |
+| `convertibles.rows[].targetShareClassName` | string \| null | yes |  |
+| `convertibles.rows[].asConvertedShares` | string \| null | yes | Integer string (BigInt). |
+| `convertibles.rows[].ownership` | string \| null | yes | Fraction of a whole as a decimal string ("0.125" = 12.5 %). |
+| `convertibles.rows[].assumptions` | array of object | yes |  |
+| `convertibles.rows[].assumptions[].key` | string | yes |  |
+| `convertibles.rows[].assumptions[].label` | string | yes |  |
+| `convertibles.rows[].assumptions[].type` | `"money"` \| `"percent"` \| `"shares"` \| `"date"` \| `"text"` | yes |  |
+| `convertibles.rows[].assumptions[].value` | object \| string | yes | Money for type=money; otherwise a string (fraction, share count, ISO date or text). |
+| `convertibles.assumptions` | array of object | yes |  |
+| `convertibles.assumptions[].key` | string | yes |  |
+| `convertibles.assumptions[].label` | string | yes |  |
+| `convertibles.assumptions[].type` | `"money"` \| `"percent"` \| `"shares"` \| `"date"` \| `"text"` | yes |  |
+| `convertibles.assumptions[].value` | object \| string | yes | Money for type=money; otherwise a string (fraction, share count, ISO date or text). |
+| `convertibles.includedInFullyDiluted` | boolean | yes |  |
+| `convertibles.totals` | object | yes |  |
+| `convertibles.totals.principal` | object | yes |  |
+| `convertibles.totals.principal.amount` | string | yes | Exact decimal string. |
+| `convertibles.totals.principal.currency` | string | yes | ISO 4217 currency code. |
+| `convertibles.totals.asConvertedShares` | string | yes | Integer string (BigInt). |
+| `warnings` | array of object | yes |  |
+| `warnings[].code` | string | yes |  |
+| `warnings[].severity` | `"info"` \| `"warning"` \| `"error"` | yes |  |
+| `warnings[].message` | string | yes |  |
+| `warnings[].shareClassId` | string | no |  |
+| `isEmpty` | boolean | yes |  |
+
+### Examples
+
+**Fully diluted, today**
+
+```json
+{
+  "name": "get_cap_table",
+  "arguments": {}
+}
+```
+
+**Outstanding shares at year end**
+
+```json
+{
+  "name": "get_cap_table",
+  "arguments": {
+    "asOf": "2026-12-31",
+    "view": "outstanding"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `captable:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `captable:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
 | `isError` `not_found: …` | The id does not exist **in the connected company**. |
 
 ## list_stakeholders
@@ -252,3 +396,272 @@ _No parameters._
 | `isError` `forbidden: …` | The user's role does not grant `securities:read`. |
 | JSON-RPC `-32602` | Arguments do not match the input schema. |
 | `isError` `invalid_argument: Invalid cursor` | The cursor was not produced by this tool. |
+
+## list_transactions
+
+**List ledger transactions.** List posted entries of the connected company's append-only securities ledger (issuances, transfers, cancellations, repurchases, exercises, conversions, splits, returns to pool), newest first. Filter by type, stakeholder, share class or date range. Corrections appear as reversal entries, never edits.
+
+- **Required scope:** `transactions:read`
+- **Role permission:** `transactions:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `types` | array of `"ISSUANCE"` \| `"TRANSFER"` \| `"CANCELLATION"` \| `"REPURCHASE"` \| `"EXERCISE"` \| `"CONVERSION"` \| `"SPLIT"` \| `"RETURN_TO_POOL"` | no | Only these transaction types. |
+| `stakeholderId` | string | no | Entries where this stakeholder is sender or receiver. |
+| `shareClassId` | string | no |  |
+| `from` | string | no | Effective on or after (YYYY-MM-DD). |
+| `to` | string | no | Effective on or before (YYYY-MM-DD). |
+| `cursor` | string | no | Opaque cursor from a previous response's nextCursor. |
+| `limit` | integer | no | Page size (1-100, default 25). Default: `25`. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].id` | string | yes |  |
+| `items[].type` | `"ISSUANCE"` \| `"TRANSFER"` \| `"CANCELLATION"` \| `"REPURCHASE"` \| `"EXERCISE"` \| `"CONVERSION"` \| `"SPLIT"` \| `"RETURN_TO_POOL"` | yes |  |
+| `items[].effectiveDate` | string (ISO 8601 date-time) | yes |  |
+| `items[].approvalDate` | string (ISO 8601 date-time) \| null | yes |  |
+| `items[].createdAt` | string (ISO 8601 date-time) | yes |  |
+| `items[].quantity` | string | yes | Units moved, integer string. |
+| `items[].pricePerShare` | string \| null | yes | Decimal string. |
+| `items[].totalAmount` | string \| null | yes | quantity × pricePerShare (exact decimal string). |
+| `items[].currency` | string | yes | ISO 4217. |
+| `items[].certificateNumber` | string \| null | yes |  |
+| `items[].cancelledCertificateNumber` | string \| null | yes |  |
+| `items[].reversalOfId` | string \| null | yes | Set on a reversal entry: the entry it reverses. |
+| `items[].reversedById` | string \| null | yes | Set on a reversed entry: the entry that reversed it. |
+| `items[].security` | object \| null | yes |  |
+| `items[].security.kind` | string | yes |  |
+| `items[].security.id` | string | yes |  |
+| `items[].security.label` | string | yes |  |
+| `items[].shareClass` | object \| null | yes |  |
+| `items[].shareClass.id` | string | yes |  |
+| `items[].shareClass.name` | string | yes |  |
+| `items[].equityPlan` | object \| null | yes |  |
+| `items[].equityPlan.id` | string | yes |  |
+| `items[].equityPlan.name` | string | yes |  |
+| `items[].from` | object \| null | yes | null = the company (e.g. an issuance). |
+| `items[].from.id` | string | yes |  |
+| `items[].from.name` | string | yes |  |
+| `items[].to` | object \| null | yes | null = the company (e.g. a cancellation). |
+| `items[].to.id` | string | yes |  |
+| `items[].to.name` | string | yes |  |
+| `items[].parentTransactionId` | string \| null | yes |  |
+| `items[].document` | object \| null | yes |  |
+| `items[].document.id` | string | yes |  |
+| `items[].document.name` | string | yes |  |
+| `items[].createdBy` | object \| null | yes |  |
+| `items[].createdBy.id` | string | yes |  |
+| `items[].createdBy.name` | string | yes |  |
+| `items[].notes` | string \| null | yes |  |
+| `nextCursor` | string \| null | yes | Pass as `cursor` to fetch the next page; null when there are no more items. |
+
+### Examples
+
+**Transfers and cancellations this year**
+
+```json
+{
+  "name": "list_transactions",
+  "arguments": {
+    "types": [
+      "TRANSFER",
+      "CANCELLATION"
+    ],
+    "from": "2026-01-01"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `transactions:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `transactions:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+| `isError` `invalid_argument: Invalid cursor` | The cursor was not produced by this tool. |
+
+## get_transaction
+
+**Get ledger transaction.** Get one posted ledger entry of the connected company by id, including parties, security, certificate numbers, amounts and reversal links.
+
+- **Required scope:** `transactions:read`
+- **Role permission:** `transactions:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `transactionId` | string | yes | Entry id from list_transactions. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `transaction` | object | yes |  |
+| `transaction.id` | string | yes |  |
+| `transaction.type` | `"ISSUANCE"` \| `"TRANSFER"` \| `"CANCELLATION"` \| `"REPURCHASE"` \| `"EXERCISE"` \| `"CONVERSION"` \| `"SPLIT"` \| `"RETURN_TO_POOL"` | yes |  |
+| `transaction.effectiveDate` | string (ISO 8601 date-time) | yes |  |
+| `transaction.approvalDate` | string (ISO 8601 date-time) \| null | yes |  |
+| `transaction.createdAt` | string (ISO 8601 date-time) | yes |  |
+| `transaction.quantity` | string | yes | Units moved, integer string. |
+| `transaction.pricePerShare` | string \| null | yes | Decimal string. |
+| `transaction.totalAmount` | string \| null | yes | quantity × pricePerShare (exact decimal string). |
+| `transaction.currency` | string | yes | ISO 4217. |
+| `transaction.certificateNumber` | string \| null | yes |  |
+| `transaction.cancelledCertificateNumber` | string \| null | yes |  |
+| `transaction.reversalOfId` | string \| null | yes | Set on a reversal entry: the entry it reverses. |
+| `transaction.reversedById` | string \| null | yes | Set on a reversed entry: the entry that reversed it. |
+| `transaction.security` | object \| null | yes |  |
+| `transaction.security.kind` | string | yes |  |
+| `transaction.security.id` | string | yes |  |
+| `transaction.security.label` | string | yes |  |
+| `transaction.shareClass` | object \| null | yes |  |
+| `transaction.shareClass.id` | string | yes |  |
+| `transaction.shareClass.name` | string | yes |  |
+| `transaction.equityPlan` | object \| null | yes |  |
+| `transaction.equityPlan.id` | string | yes |  |
+| `transaction.equityPlan.name` | string | yes |  |
+| `transaction.from` | object \| null | yes | null = the company (e.g. an issuance). |
+| `transaction.from.id` | string | yes |  |
+| `transaction.from.name` | string | yes |  |
+| `transaction.to` | object \| null | yes | null = the company (e.g. a cancellation). |
+| `transaction.to.id` | string | yes |  |
+| `transaction.to.name` | string | yes |  |
+| `transaction.parentTransactionId` | string \| null | yes |  |
+| `transaction.document` | object \| null | yes |  |
+| `transaction.document.id` | string | yes |  |
+| `transaction.document.name` | string | yes |  |
+| `transaction.createdBy` | object \| null | yes |  |
+| `transaction.createdBy.id` | string | yes |  |
+| `transaction.createdBy.name` | string | yes |  |
+| `transaction.notes` | string \| null | yes |  |
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `transactions:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `transactions:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+| `isError` `not_found: …` | The id does not exist **in the connected company**. |
+
+## list_reports
+
+**List reports.** List the reports available to the connected company: core reports (cap table summary/detail, ledger, stakeholder list, vesting schedule) plus those contributed by the company's jurisdiction pack, with their formats and parameters.
+
+- **Required scope:** `reports:read`
+- **Role permission:** `reports:read`
+- **Side effects:** None.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+_No parameters._
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `reports` | array of object | yes |  |
+| `reports[].id` | string | yes | Pass as reportId to get_report. |
+| `reports[].title` | string | yes |  |
+| `reports[].description` | string | yes |  |
+| `reports[].category` | string | yes |  |
+| `reports[].formats` | array of `"pdf"` \| `"csv"` \| `"xlsx"` | yes |  |
+| `reports[].supportsAsOf` | boolean | yes |  |
+| `reports[].source` | string | yes | "core", or the jurisdiction pack code that provides it. |
+| `reports[].fields` | array of object | yes | Extra parameters the report takes. |
+| `reports[].fields[].name` | string | yes |  |
+| `reports[].fields[].label` | string | yes |  |
+| `reports[].fields[].kind` | `"select"` \| `"decimal"` \| `"date"` \| `"text"` | yes |  |
+| `reports[].fields[].required` | boolean | yes |  |
+| `reports[].fields[].options` | array of object | yes | Allowed values for kind=select; empty otherwise. |
+| `reports[].fields[].options[].value` | string | yes |  |
+| `reports[].fields[].options[].label` | string | yes |  |
+| `reports[].fields[].defaultValue` | string \| null | yes |  |
+| `reports[].fields[].currency` | string \| null | yes | ISO 4217 for decimal money. |
+| `reports[].fields[].help` | string \| null | yes |  |
+
+### Examples
+
+**What reports can I generate?**
+
+```json
+{
+  "name": "list_reports",
+  "arguments": {}
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `reports:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `reports:read`. |
+
+## get_report
+
+**Generate report.** Generate one report (from list_reports) for the connected company and return the file as an embedded resource: text for CSV, base64 for PDF and XLSX. The structured result describes the file. Generation is recorded in the company audit log.
+
+- **Required scope:** `reports:read`
+- **Role permission:** `reports:read`
+- **Side effects:** Writes a `report.generated` audit entry. No data changes.
+- **Annotations:** `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `reportId` | string | yes | Report id from list_reports. |
+| `format` | `"pdf"` \| `"csv"` \| `"xlsx"` | no | Output format; defaults to the report's first format. |
+| `asOf` | string | no | As-of date, for reports with supportsAsOf. |
+| `params` | map of string → string | no | Report-specific parameters (see fields in list_reports). |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `reportId` | string | yes |  |
+| `filename` | string | yes |  |
+| `contentType` | string | yes |  |
+| `byteLength` | integer | yes |  |
+| `encoding` | `"text"` \| `"base64"` | yes | How the attached resource carries the file. |
+| `resourceUri` | string | yes | URI of the embedded resource content. |
+
+### Examples
+
+**Cap table summary as CSV**
+
+```json
+{
+  "name": "get_report",
+  "arguments": {
+    "reportId": "captable-summary",
+    "format": "csv"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `reports:read`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `reports:read`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+| `isError` `not_found: …` | The id does not exist **in the connected company**. |
