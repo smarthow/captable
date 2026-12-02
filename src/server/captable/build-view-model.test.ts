@@ -1,6 +1,7 @@
 import {
   type BuildCapTableOptions,
   type CapTable,
+  type CapTableRow,
   type PositionsSnapshot,
   type ProFormaRoundInput,
   type ProFormaRoundResult,
@@ -137,9 +138,9 @@ const row = (
   shares: bigint,
   convertibles: bigint,
   ownership: string,
-) => ({
+): CapTableRow => ({
   stakeholderId,
-  sharesByClass: shares > 0n ? { cs: shares } : {},
+  sharesByClass: shares > 0n ? { cs: shares } : ({} as Record<string, bigint>),
   options: 0n,
   warrants: 0n,
   convertiblesAsConverted: convertibles,
