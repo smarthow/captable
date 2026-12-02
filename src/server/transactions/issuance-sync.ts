@@ -20,7 +20,7 @@ import {
   type WriterActor,
   resolveActor,
 } from "./ledger-writer";
-import { appendLedgerEntries } from "./service";
+import { appendLedgerEntries, lockCompanyLedger } from "./service";
 
 /**
  * Keeps the single ISSUANCE entry of a security record (Share, Option, SAFE,
@@ -172,6 +172,9 @@ export async function syncSecurityIssuance(
   spec: IssuanceSpec,
 ): Promise<{ transactionId: string; status: LedgerStatus }> {
   const companyId = actorInput.companyId;
+  // Serialize with every other ledger write of the company (mirror/delete
+  // paths included), so the posted check below can't race a concurrent post.
+  await lockCompanyLedger(tx, companyId);
   const existing = await tx.securityTransaction.findFirst({
     where: {
       ...source,
@@ -289,6 +292,7 @@ export async function removeSecurityLedger(
   companyId: string,
   source: SecuritySource,
 ): Promise<void> {
+  await lockCompanyLedger(tx, companyId);
   const posted = await tx.securityTransaction.count({
     where: { ...source, companyId, status: "POSTED" },
   });
