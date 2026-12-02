@@ -38,6 +38,9 @@ export const getCompanySettings = defineTool({
         name: z.string(),
         classType: z.enum(["COMMON", "PREFERRED"]),
         authorizedShares: z.string().describe("Integer string."),
+        currency: z
+          .string()
+          .describe("ISO 4217 currency of parValue and pricePerShare."),
         parValue: z.string().describe("Decimal string."),
         pricePerShare: z.string().describe("Decimal string."),
         votesPerShare: z.number().int(),
@@ -90,6 +93,7 @@ export const getCompanySettings = defineTool({
         name: s.name,
         classType: s.classType,
         authorizedShares: s.initialSharesAuthorized.toString(),
+        currency: s.currency,
         parValue: String(num(s.parValue)),
         pricePerShare: String(num(s.pricePerShare)),
         votesPerShare: s.votesPerShare,

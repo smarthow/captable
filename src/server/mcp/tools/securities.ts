@@ -33,9 +33,8 @@ const Security = z.object({
     .describe("Invested capital for SAFEs and notes, as a decimal string."),
   currency: z
     .string()
-    .nullable()
     .describe(
-      "ISO 4217 currency of `amount` (null until per-company currency is configured).",
+      "ISO 4217 currency of `amount` and `pricePerShare`, as stored on the record. Never add amounts across currencies.",
     ),
   pricePerShare: z
     .string()
@@ -109,7 +108,7 @@ export const listSecurities = defineTool({
           issueDate: s.issueDate.toISOString(),
           quantity: num(s.quantity),
           amount: num(s.capitalContribution),
-          currency: null,
+          currency: s.currency,
           pricePerShare: num(s.pricePerShare),
           instrument: s.shareClass.name,
         }));
@@ -134,7 +133,7 @@ export const listSecurities = defineTool({
           issueDate: o.issueDate.toISOString(),
           quantity: num(o.quantity),
           amount: null,
-          currency: null,
+          currency: o.currency,
           pricePerShare: num(o.exercisePrice),
           instrument: o.equityPlan.name,
         }));
@@ -156,7 +155,7 @@ export const listSecurities = defineTool({
           issueDate: s.issueDate.toISOString(),
           quantity: null,
           amount: num(s.capital),
-          currency: null,
+          currency: s.currency,
           pricePerShare: null,
           instrument: `${s.type} SAFE`,
         }));
@@ -178,7 +177,7 @@ export const listSecurities = defineTool({
           issueDate: n.issueDate.toISOString(),
           quantity: null,
           amount: num(n.capital),
-          currency: null,
+          currency: n.currency,
           pricePerShare: null,
           instrument: n.type,
         }));

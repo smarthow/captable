@@ -446,4 +446,68 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       );
     });
   });
+
+  describe("currency", () => {
+    it("returns each record's ISO 4217 currency (never null, never assumed)", async () => {
+      const holder = await db.stakeholder.create({
+        data: {
+          companyId: companyA,
+          name: "Euro Investor",
+          email: `eur.${Math.random().toString(36).slice(2)}@example.test`,
+        },
+      });
+      await db.safe.create({
+        data: {
+          companyId: companyA,
+          stakeholderId: holder.id,
+          publicId: `SAFE-EUR-${Math.random().toString(36).slice(2, 6)}`,
+          capital: "250000",
+          currency: "EUR",
+          issueDate: new Date("2025-06-01"),
+          boardApprovalDate: new Date("2025-06-01"),
+        },
+      });
+      await db.shareClass.create({
+        data: {
+          companyId: companyA,
+          idx: 900,
+          name: "GBP Preferred",
+          classType: "PREFERRED",
+          currency: "GBP",
+          initialSharesAuthorized: 1000n,
+          boardApprovalDate: new Date("2025-01-01"),
+          stockholderApprovalDate: new Date("2025-01-01"),
+          votesPerShare: 1,
+          parValue: "0.0001",
+          pricePerShare: "1.25",
+          seniority: 2,
+          liquidationPreferenceMultiple: "1",
+          participationCapMultiple: "0",
+        },
+      });
+
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:read",
+        "captable:read",
+      ]);
+      const safes = (
+        await callTool(token, "list_securities", {
+          type: "safe",
+          stakeholderId: holder.id,
+        })
+      ).body.result.structuredContent;
+      expect(safes.items).toHaveLength(1);
+      expect(safes.items[0]).toMatchObject({
+        amount: "250000",
+        currency: "EUR",
+      });
+
+      const settings = (await callTool(token, "get_company_settings", {})).body
+        .result.structuredContent;
+      const gbp = settings.shareClasses.find(
+        (c: { name: string }) => c.name === "GBP Preferred",
+      );
+      expect(gbp).toMatchObject({ currency: "GBP", pricePerShare: "1.25" });
+    });
+  });
 });
