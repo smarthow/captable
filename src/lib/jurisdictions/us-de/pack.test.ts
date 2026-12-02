@@ -180,6 +180,31 @@ describe("US-DE pack", () => {
         ctx({ type: "transaction", transaction: option }, { valuations: [] }),
       ),
     ).toContain("warning:us-de.409a_missing");
+    // Expired valuation: warning; the price check against it still errors.
+    const expired = codes(
+      ctx(
+        {
+          type: "transaction",
+          transaction: { ...option, effectiveDate: day("2026-09-01") },
+        },
+        { valuations },
+      ),
+    );
+    expect(expired).toContain("warning:us-de.409a_expired");
+    expect(expired).not.toContain("error:us-de.409a_expired");
+    expect(expired).toContain("error:us-de.exercise_price_below_fmv");
+    // At or above FMV with a current valuation: nothing.
+    expect(
+      codes(
+        ctx(
+          {
+            type: "transaction",
+            transaction: { ...option, pricePerShare: new Decimal("0.25") },
+          },
+          { valuations },
+        ),
+      ).filter((c) => c.includes("409a") || c.includes("fmv")),
+    ).toEqual([]);
   });
 
   test("as-converted check: only the subject's class; rounds don't double-count", () => {
