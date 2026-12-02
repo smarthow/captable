@@ -84,7 +84,12 @@ function validateBr(ctx: PackValidationContext): ValidationIssue[] {
     issues.push(amendmentIssue(ctx), ...capitalIssues(ctx));
   }
 
-  if (subject.type === "transaction" && subject.transaction.kind === "OPTION") {
+  // Only grants: exercises and cancellations do not create a new option.
+  if (
+    subject.type === "transaction" &&
+    subject.transaction.kind === "OPTION" &&
+    subject.transaction.type === "ISSUANCE"
+  ) {
     if (!isSa(ctx)) {
       issues.push({
         code: "br.ltda_option_plan",

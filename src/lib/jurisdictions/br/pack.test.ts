@@ -1,3 +1,4 @@
+import type { ReportLedgerEntry } from "@/lib/reports/data-source";
 import { fixedDecimal } from "@/lib/reports/fixed-decimal";
 import {
   assertReportContract,
@@ -14,7 +15,7 @@ import {
 } from "../pack-contract";
 import type { PackCompanyContext, PackValidationContext } from "../types";
 import { brPack } from "./pack";
-import { yearEndPositionReport } from "./reports";
+import { holdersWithCashOnlyHistory, yearEndPositionReport } from "./reports";
 
 runPackContract(brPack);
 
@@ -139,7 +140,29 @@ describe("BR pack", () => {
 });
 
 describe("BR year-end position report", () => {
-  const brContext = (fx: string | null) =>
+  const entry = (e: Partial<ReportLedgerEntry>): ReportLedgerEntry => ({
+    id: "tx",
+    type: "ISSUANCE",
+    effectiveDate: day("2025-01-10"),
+    securityKind: "SHARE",
+    securityRef: null,
+    shareClassName: "Common",
+    fromStakeholderName: null,
+    toStakeholderName: "Residente Um",
+    quantity: 6_000_000n,
+    pricePerShare: fixedDecimal("0.0001"),
+    amount: fixedDecimal("600"),
+    currency: "USD",
+    reversalOfId: null,
+    createdAt: day("2025-01-10"),
+    ...e,
+  });
+  const cashIssuance = [entry({})];
+
+  const brContext = (
+    fx: string | null,
+    ledger: ReportLedgerEntry[] = cashIssuance,
+  ) =>
     createFixtureContext({
       asOf: day("2027-01-10"),
       data: createFixtureDataSource({
@@ -209,6 +232,7 @@ describe("BR year-end position report", () => {
           totalCapitalInvested: fixedDecimal("1000600"),
           assumptions: [],
         }),
+        ledger: async () => ledger,
         fxRate: async () =>
           fx
             ? {
@@ -278,5 +302,85 @@ describe("BR year-end position report", () => {
     expect(row?.cost).toBeNull();
     expect(row?.costBrl).toBeNull();
     expect(doc.notes?.join(" ")).toContain("acquisition cost is unknown");
+  });
+
+  test("partial sale: capital invested is not the cost → blank + warning", async () => {
+    const ctx = brContext(null, [
+      ...cashIssuance,
+      entry({
+        id: "tx2",
+        type: "TRANSFER",
+        fromStakeholderName: "Residente Um",
+        toStakeholderName: "Foreign Fund",
+        quantity: 1_000_000n,
+        amount: fixedDecimal("300"),
+      }),
+    ]);
+    const doc = await yearEndPositionReport.build(
+      { ...ctx, company: { ...ctx.company, functionalCurrency: "BRL" } },
+      {},
+    );
+    expect(doc.tables[1]?.rows[0]?.cost).toBeNull();
+    expect(doc.notes?.join(" ")).toContain("acquisition cost is unknown");
+  });
+
+  test("transfer-in plus cash issuance: cost unknown", () => {
+    const ledger = [
+      ...cashIssuance,
+      entry({
+        id: "tx3",
+        type: "TRANSFER",
+        fromStakeholderName: "Foreign Fund",
+        toStakeholderName: "Residente Um",
+        amount: null,
+      }),
+    ];
+    expect(
+      holdersWithCashOnlyHistory(ledger, ["Residente Um", "Foreign Fund"]),
+    ).toEqual(new Set());
+    expect(holdersWithCashOnlyHistory(cashIssuance, ["Residente Um"])).toEqual(
+      new Set(["Residente Um"]),
+    );
+    // Ambiguous names are never trusted.
+    expect(
+      holdersWithCashOnlyHistory(cashIssuance, [
+        "Residente Um",
+        "Residente Um",
+      ]),
+    ).toEqual(new Set());
+  });
+
+  test("validates params: real dates, year ≥ 1900, PTAX > 0, decimal comma", () => {
+    const parse = (v: unknown) => yearEndPositionReport.params?.safeParse(v);
+    expect(parse({ ptaxRate: "5,4321" })?.data).toMatchObject({
+      ptaxRate: "5.4321",
+    });
+    expect(parse({ ptaxRate: "1.234,56" })?.data).toMatchObject({
+      ptaxRate: "1234.56",
+    });
+    expect(parse({ ptaxRate: "0" })?.success).toBe(false);
+    expect(parse({ ptaxDate: "2026-02-30" })?.success).toBe(false);
+    expect(parse({ ptaxDate: "2026-12-31" })?.success).toBe(true);
+    expect(parse({ year: "1899" })?.success).toBe(false);
+  });
+
+  test("positions are read as of the end of 31/12", async () => {
+    const base = brContext(null);
+    let seen: Date | undefined;
+    const capTable = base.data.capTable;
+    await yearEndPositionReport.build(
+      {
+        ...base,
+        data: {
+          ...base.data,
+          capTable: async (opts) => {
+            seen = opts.asOf;
+            return await capTable(opts);
+          },
+        },
+      },
+      { year: "2026" },
+    );
+    expect(seen?.toISOString()).toBe("2026-12-31T23:59:59.999Z");
   });
 });
