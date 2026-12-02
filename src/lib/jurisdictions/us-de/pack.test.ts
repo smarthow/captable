@@ -203,6 +203,12 @@ describe("US-DE pack", () => {
       ["us-de.83b_election", ["g1"]],
       ["us-de.annual_report_franchise_tax", ["company_test"]],
     ]);
+    // Rows stay distinguishable when translated ({name} param).
+    expect(events.map((e) => e.params)).toEqual([
+      { name: "Regulation D offering, 2026-11-30" },
+      { name: "1000 sh, 2026-11-20" },
+      undefined,
+    ]);
   });
 });
 

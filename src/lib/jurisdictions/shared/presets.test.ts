@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { companySettingsSchema } from "../../company-settings";
 import { BR_PRESET } from "../br/catalog";
 import { US_DE_PRESET } from "../us-de/catalog";
-import { UnknownEntityTypeError, buildCompanyPreset } from "./presets";
+import {
+  InvalidCurrencyError,
+  UnknownEntityTypeError,
+  buildCompanyPreset,
+} from "./presets";
 
 describe("buildCompanyPreset", () => {
   test("US-DE C-corp: USD, common stock, SAFEs and notes, 48/12 vesting", () => {
@@ -56,13 +61,71 @@ describe("buildCompanyPreset", () => {
     expect(p.settings.locale).toBe("en-US");
   });
 
-  test("returns fresh copies", () => {
+  test("returns deep copies; editing a preset never mutates the defaults", () => {
     const a = buildCompanyPreset(BR_PRESET, "LTDA");
-    const first = a.shareClasses[0];
-    if (first) first.name = "changed";
-    expect(buildCompanyPreset(BR_PRESET, "LTDA").shareClasses[0]?.name).toBe(
-      "Quotas",
-    );
+    const fresh = () => buildCompanyPreset(BR_PRESET, "LTDA");
+    const before = fresh();
+
+    const cls = a.shareClasses[0];
+    if (cls) cls.name = "changed";
+    const vesting = a.settings.vestingTemplates[0];
+    if (vesting) {
+      vesting.name = "changed";
+      vesting.cliffMonths = 0;
+    }
+    const tpl = a.settings.instrumentTemplates[0];
+    if (tpl) {
+      tpl.name = "changed";
+      if (tpl.defaults) tpl.defaults.termMonths = 1;
+    }
+    a.settings.enabledModules.pop();
+
+    expect(fresh()).toEqual(before);
+    expect(BR_PRESET.instrumentTemplates[0]?.defaults?.termMonths).toBe(24);
+  });
+
+  test("validates the currency override and normalizes the locale", () => {
+    expect(() =>
+      buildCompanyPreset(US_DE_PRESET, "C_CORP", { functionalCurrency: "US$" }),
+    ).toThrow(InvalidCurrencyError);
+    expect(
+      buildCompanyPreset(US_DE_PRESET, "C_CORP", {
+        functionalCurrency: " eur ",
+      }).settings.functionalCurrency,
+    ).toBe("EUR");
+    expect(
+      buildCompanyPreset(US_DE_PRESET, "C_CORP", { locale: "pt" }).settings
+        .locale,
+    ).toBe("pt-BR");
+    expect(
+      buildCompanyPreset(US_DE_PRESET, "C_CORP", { locale: "fr-FR" }).settings
+        .locale,
+    ).toBe("en-US");
+  });
+
+  test("every preset produces valid company settings", () => {
+    for (const preset of [US_DE_PRESET, BR_PRESET]) {
+      for (const entity of preset.entityTypes) {
+        const settings = buildCompanyPreset(preset, entity.code).settings;
+        const parsed = companySettingsSchema.safeParse(settings);
+        expect(
+          parsed.error?.issues ?? [],
+          `${preset.code}/${entity.code}`,
+        ).toEqual([]);
+      }
+    }
+  });
+
+  test("BR vesting templates are named in Portuguese", () => {
+    const names = buildCompanyPreset(
+      BR_PRESET,
+      "LTDA",
+    ).settings.vestingTemplates.map((v) => v.name);
+    expect(names[0]).toBe("4 anos, cliff de 1 ano, mensal");
+    expect(
+      buildCompanyPreset(US_DE_PRESET, "C_CORP").settings.vestingTemplates[0]
+        ?.name,
+    ).toBe("4 years, 1-year cliff, monthly");
   });
 
   test("rejects unknown entity types", () => {

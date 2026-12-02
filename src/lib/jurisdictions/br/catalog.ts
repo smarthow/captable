@@ -2,6 +2,7 @@ import type {
   EntityTypePreset,
   InstrumentTemplate,
   InstrumentTypeDef,
+  VestingTemplate,
 } from "../shared/catalog";
 
 /**
@@ -88,6 +89,34 @@ export const BR_ENTITY_TYPES: EntityTypePreset[] = [
   },
 ];
 
+/** Same terms as the market defaults, named in Portuguese (stored as data). */
+export const BR_VESTING_TEMPLATES: VestingTemplate[] = [
+  {
+    id: "standard-48-12",
+    name: "4 anos, cliff de 1 ano, mensal",
+    vestingMonths: 48,
+    cliffMonths: 12,
+    frequencyMonths: 1,
+    acceleration: "NONE",
+  },
+  {
+    id: "standard-48-12-double-trigger",
+    name: "4 anos, cliff de 1 ano, mensal, aceleração double trigger",
+    vestingMonths: 48,
+    cliffMonths: 12,
+    frequencyMonths: 1,
+    acceleration: "DOUBLE_TRIGGER",
+  },
+  {
+    id: "monthly-48-no-cliff",
+    name: "4 anos, sem cliff, mensal",
+    vestingMonths: 48,
+    cliffMonths: 0,
+    frequencyMonths: 1,
+    acceleration: "NONE",
+  },
+];
+
 export const BR_PRESET = {
   code: "BR",
   label: "Brasil",
@@ -95,4 +124,5 @@ export const BR_PRESET = {
   locale: "pt-BR",
   entityTypes: BR_ENTITY_TYPES,
   instrumentTemplates: BR_INSTRUMENT_TEMPLATES,
+  vestingTemplates: BR_VESTING_TEMPLATES,
 } as const;

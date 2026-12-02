@@ -1,3 +1,5 @@
+import type { TModule } from "../../company-settings";
+import { type SupportedLocale, resolveLocale } from "../../i18n";
 import {
   type DefaultShareClass,
   type EntityTypePreset,
@@ -18,27 +20,34 @@ export interface JurisdictionPreset {
   vestingTemplates?: readonly VestingTemplate[];
 }
 
-export const DEFAULT_ENABLED_MODULES = [
+export const DEFAULT_ENABLED_MODULES: readonly TModule[] = [
   "captable",
   "securities",
   "fundraise",
   "transactions",
   "reports",
-] as const;
+];
 
 export interface CompanyPreset {
   settings: {
     jurisdictionCode: string;
     entityType: string;
     functionalCurrency: string;
-    locale: string;
-    enabledModules: string[];
+    locale: SupportedLocale;
+    enabledModules: TModule[];
     vestingTemplates: VestingTemplate[];
     instrumentTemplates: InstrumentTemplate[];
   };
   shareClasses: DefaultShareClass[];
   equityUnit: EntityTypePreset["equityUnit"];
   supportsOptionPool: boolean;
+}
+
+export class InvalidCurrencyError extends Error {
+  constructor(currency: string) {
+    super(`"${currency}" is not an ISO-4217 currency code.`);
+    this.name = "InvalidCurrencyError";
+  }
 }
 
 export class UnknownEntityTypeError extends Error {
@@ -62,26 +71,28 @@ export function buildCompanyPreset(
   const entity = preset.entityTypes.find((e) => e.code === entityType);
   if (!entity) throw new UnknownEntityTypeError(preset.code, entityType);
 
-  // Units/quotas without an option pool do not use the option-plan module
-  // templates, but vesting templates still apply to restricted grants.
-  const vesting = [...(preset.vestingTemplates ?? STANDARD_VESTING_TEMPLATES)];
+  const currency = (overrides.functionalCurrency ?? preset.functionalCurrency)
+    .trim()
+    .toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new InvalidCurrencyError(currency);
 
+  // Deep copies: callers may edit the result (e.g. onboarding) and must never
+  // mutate the module-level defaults shared by every tenant.
   return {
     settings: {
       jurisdictionCode: preset.code,
       entityType: entity.code,
-      functionalCurrency: (
-        overrides.functionalCurrency ?? preset.functionalCurrency
-      ).toUpperCase(),
-      locale: overrides.locale ?? preset.locale,
+      functionalCurrency: currency,
+      locale: resolveLocale(overrides.locale ?? preset.locale),
       enabledModules: [...DEFAULT_ENABLED_MODULES],
-      vestingTemplates: vesting,
-      instrumentTemplates: templatesForEntity(
-        preset.instrumentTemplates,
-        entity,
+      vestingTemplates: structuredClone([
+        ...(preset.vestingTemplates ?? STANDARD_VESTING_TEMPLATES),
+      ]),
+      instrumentTemplates: structuredClone(
+        templatesForEntity(preset.instrumentTemplates, entity),
       ),
     },
-    shareClasses: entity.defaultShareClasses.map((c) => ({ ...c })),
+    shareClasses: structuredClone(entity.defaultShareClasses),
     equityUnit: entity.equityUnit,
     supportsOptionPool: entity.supportsOptionPool,
   };
