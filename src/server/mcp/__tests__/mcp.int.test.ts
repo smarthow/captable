@@ -907,4 +907,84 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       ).not.toBeNull();
     });
   });
+
+  describe("idempotency keys", () => {
+    const model = { preMoneyValuation: "8000000", newMoney: "2000000" };
+
+    it("replays the first result for a retried key; rejects a different payload", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "fundraise:write",
+      ]);
+      const key = `retry-${Math.random().toString(36).slice(2)}`;
+      const before = await db.fundingRound.count({
+        where: { companyId: companyA },
+      });
+
+      const first = await callTool(token, "save_round_scenario", {
+        name: "Idempotent seed",
+        model,
+        idempotencyKey: key,
+      });
+      const second = await callTool(token, "save_round_scenario", {
+        name: "Idempotent seed",
+        model,
+        idempotencyKey: key,
+      });
+      expect(second.body.result.structuredContent.roundId).toBe(
+        first.body.result.structuredContent.roundId,
+      );
+      expect(
+        second.body.result.content
+          .map((c: { text: string }) => c.text)
+          .join(" "),
+      ).toMatch(/Replayed/);
+      expect(
+        await db.fundingRound.count({ where: { companyId: companyA } }),
+      ).toBe(before + 1);
+
+      const conflict = await callTool(token, "save_round_scenario", {
+        name: "A different scenario",
+        model,
+        idempotencyKey: key,
+      });
+      expect(conflict.body.result.isError).toBe(true);
+      expect(conflict.body.result.content[0].text).toMatch(/^conflict:/);
+    });
+
+    it("expired keys are cleaned up and can be reused; keys are per grant", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "fundraise:write",
+      ]);
+      const key = `expire-${Math.random().toString(36).slice(2)}`;
+      const first = await callTool(token, "save_round_scenario", {
+        name: "Expiring",
+        model,
+        idempotencyKey: key,
+      });
+      await db.mcpIdempotencyKey.updateMany({
+        where: { key },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      const again = await callTool(token, "save_round_scenario", {
+        name: "Expiring",
+        model,
+        idempotencyKey: key,
+      });
+      expect(again.body.result.structuredContent.roundId).not.toBe(
+        first.body.result.structuredContent.roundId,
+      );
+      expect(await db.mcpIdempotencyKey.count({ where: { key } })).toBe(1);
+
+      // Same key, different grant (another user): independent.
+      const { user } = await createMember(db, companyA);
+      const other = await tokenFor(user.id, companyA, ["fundraise:write"]);
+      const otherRes = await callTool(other, "save_round_scenario", {
+        name: "Different grant",
+        model,
+        idempotencyKey: key,
+      });
+      expect(otherRes.body.result.isError ?? false).toBe(false);
+      expect(await db.mcpIdempotencyKey.count({ where: { key } })).toBe(2);
+    });
+  });
 });

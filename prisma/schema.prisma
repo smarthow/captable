@@ -1617,6 +1617,26 @@ model OAuthRefreshToken {
   @@index([familyId])
 }
 
+/// Idempotency keys for MCP write tools: a client retrying a write with the
+/// same key gets the stored result instead of a second side effect. Scoped to
+/// the OAuth grant (one user, one company, one client); expires after 24 h.
+model McpIdempotencyKey {
+  id          String   @id @default(cuid())
+  grantId     String
+  key         String
+  toolName    String
+  /// SHA-256 of the canonical tool arguments; a reused key with a different
+  /// payload is rejected.
+  requestHash String
+  /// The tool's structuredContent, replayed on a matching retry.
+  response    Json
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@unique([grantId, key])
+  @@index([expiresAt])
+}
+
 // =============================================================================
 // END OAUTH 2.1 / MCP AUTHORIZATION SERVER
 // =============================================================================

@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { withIdempotency } from "./idempotency";
 import { TOOLS } from "./tools";
 import {
   ATTACHMENTS,
@@ -46,6 +47,32 @@ export async function callTool(
   }
   try {
     const input = tool.input.parse(args ?? {});
+    const key = tool.idempotent
+      ? (input as { idempotencyKey?: string }).idempotencyKey
+      : undefined;
+    if (key) {
+      // Idempotent writes: the validated output is stored and replayed on a
+      // retry with the same key (attachments are not used by write tools).
+      const { output, replayed } = await withIdempotency(
+        ctx.db,
+        { grantId: ctx.auth.grantId, key, toolName: tool.name, input },
+        async () => tool.output.parse(await tool.handler(ctx, input)),
+      );
+      return {
+        content: [
+          { type: "text", text: JSON.stringify(output) },
+          ...(replayed
+            ? [
+                {
+                  type: "text" as const,
+                  text: "Replayed: this idempotencyKey was already used for the same request; nothing was written again.",
+                },
+              ]
+            : []),
+        ],
+        structuredContent: output,
+      };
+    }
     const raw = await tool.handler(ctx, input);
     const attachments =
       (raw as { [ATTACHMENTS]?: AttachmentBlock[] })[ATTACHMENTS] ?? [];

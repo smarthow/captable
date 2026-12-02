@@ -951,6 +951,7 @@ _No parameters._
 | `model.investors[].stakeholderId` | string | no | Existing stakeholder; omit for a new investor. |
 | `model.investors[].label` | string | yes |  |
 | `model.investors[].amount` | string | yes |  |
+| `idempotencyKey` | string | no | Optional. Retrying with the same key within 24 h returns the first result instead of writing again; reusing a key with different arguments is rejected (conflict). Use a fresh random key per intended write. |
 
 ### Output (`structuredContent`)
 

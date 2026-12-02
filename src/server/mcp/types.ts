@@ -57,6 +57,11 @@ export interface ToolDefinition<
   input: I;
   output: O;
   examples: ToolExample<z.input<I>, Partial<z.infer<O>>>[];
+  /**
+   * Honors an optional `idempotencyKey` argument (the input schema must
+   * declare it): a retry with the same key replays the stored result.
+   */
+  idempotent?: boolean;
   handler: (ctx: McpContext, input: z.infer<I>) => Promise<z.infer<O>>;
 }
 
