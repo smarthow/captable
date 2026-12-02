@@ -52,6 +52,13 @@ describe("i18n", () => {
       "Ana não tem residência fiscal informada e ficou fora do relatório.",
     );
     expect(translateCode(t, "zz.unknown", "fallback")).toBe("fallback");
+    // Identifier params are localized through param.<name>.<value> keys.
+    expect(
+      translateCode(t, "br.anjo_invalid_months", "x", {
+        field: "contractMonths",
+        value: "NaN",
+      }),
+    ).toBe("Prazo do contrato deve ser um número inteiro de meses (NaN).");
   });
 
   test("every issue/event code emitted by the engine and packs has a message", () => {
