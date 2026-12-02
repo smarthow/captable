@@ -195,11 +195,52 @@ async function mintToken(
   const { OAUTH_SCOPE_NAMES } = await import("../src/lib/oauth/scopes");
   const db = new PrismaClient().$extends(pagination());
   try {
-    const member = await db.member.findFirst({
+    // Use any active admin member (e.g. from the seed); otherwise create a
+    // fictional one so the check is self-contained (CI has an empty DB).
+    let member = await db.member.findFirst({
       where: { status: "ACTIVE", isOnboarded: true, role: "ADMIN" },
     });
-    check("seed has an active admin member", !!member);
-    if (!member) return null;
+    if (!member) {
+      const suffix = randomBytes(4).toString("hex");
+      const company = await db.company.create({
+        data: {
+          name: `Conformance Test Co ${suffix}`,
+          publicId: `conformance-${suffix}`,
+          incorporationType: "c-corp",
+          incorporationDate: new Date("2024-01-01"),
+          incorporationCountry: "US",
+          incorporationState: "DE",
+          streetAddress: "1 Example Street",
+          city: "Exampleville",
+          state: "DE",
+          zipcode: "00000",
+          country: "US",
+        },
+      });
+      const user = await db.user.create({
+        data: {
+          email: `conformance-${suffix}@example.test`,
+          name: "Conformance Admin",
+          emailVerified: new Date(),
+        },
+      });
+      member = await db.member.create({
+        data: {
+          userId: user.id,
+          companyId: company.id,
+          status: "ACTIVE",
+          isOnboarded: true,
+          role: "ADMIN",
+        },
+      });
+      await db.stakeholder.create({
+        data: {
+          companyId: company.id,
+          name: "Ada Example",
+          email: `ada-${suffix}@example.test`,
+        },
+      });
+    }
     const { userId, companyId } = member;
     const config = createOAuthConfig(BASE);
     const verifier = randomBytes(32).toString("base64url");
