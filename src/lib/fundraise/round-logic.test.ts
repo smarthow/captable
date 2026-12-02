@@ -18,6 +18,7 @@ import {
   buildRoundDraft,
   collectRoundIssues,
   hasBlockingIssues,
+  issuancePlanIssues,
 } from "./round-validation";
 import { ZodModelRoundSchema } from "./schema";
 
@@ -144,6 +145,71 @@ describe("collectRoundIssues", () => {
   });
 });
 
+describe("issuancePlanIssues", () => {
+  it("blocks an investor whose amount buys no whole share", () => {
+    const p = buildIssuancePlan(
+      {
+        pricePerShare: "1.00",
+        investors: [
+          {
+            stakeholderId: "a",
+            originalAmount: "0.50",
+            originalCurrency: "USD",
+          },
+          { stakeholderId: "b", originalAmount: "10", originalCurrency: "USD" },
+        ],
+      },
+      "USD",
+    );
+    const issues = issuancePlanIssues(p);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        code: "fundraise.zero_shares",
+        severity: "error",
+        field: "investors.0.originalAmount",
+        params: expect.objectContaining({ stakeholderId: "a", amount: "0.5" }),
+      }),
+    ]);
+
+    // Merged with pack issues, it blocks the round even when the pack is clean.
+    const all = collectRoundIssues({
+      pack: { code: "TEST", validate: () => [] },
+      context,
+      round: buildRoundDraft(p, "pref"),
+      extraIssues: issues,
+    });
+    expect(all.map((i) => i.code)).toEqual(["fundraise.zero_shares"]);
+    expect(all[0]?.jurisdictionCode).toBeUndefined();
+    expect(hasBlockingIssues(all)).toBe(true);
+  });
+
+  it("warns when a share override is worth more than the amount paid", () => {
+    const p = buildIssuancePlan(
+      {
+        pricePerShare: "2",
+        investors: [
+          {
+            stakeholderId: "a",
+            originalAmount: "100",
+            originalCurrency: "USD",
+            shares: "60",
+          },
+        ],
+      },
+      "USD",
+    );
+    const issues = issuancePlanIssues(p);
+    expect(issues.map((i) => [i.code, i.severity])).toEqual([
+      ["fundraise.shares_exceed_amount", "warning"],
+    ]);
+    expect(hasBlockingIssues(issues)).toBe(false);
+  });
+
+  it("has no issues for a normal plan", () => {
+    expect(issuancePlanIssues(plan)).toEqual([]);
+  });
+});
+
 /** Proportional split with largest remainder (engine stand-in for tests). */
 function ownershipFractions(holdings: ReadonlyMap<string, bigint>, scale = 4) {
   const total = [...holdings.values()].reduce((a, b) => a + b, 0n);
@@ -221,6 +287,43 @@ describe("toProFormaInput", () => {
     const input = toProFormaInput(model, cap);
     expect(input.targetPoolPct).toBeNull();
     expect(input.convertibles).toEqual([]);
+  });
+
+  it("rejects the same investor twice (schema and mapper)", () => {
+    const input = {
+      preMoneyValuation: "8000000",
+      newMoney: "2000000",
+      investors: [
+        { stakeholderId: "lead", label: "Lead Fund", amount: "1000000" },
+        { stakeholderId: "lead", label: "Lead Fund", amount: "500000" },
+      ],
+    };
+    const parsed = ZodModelRoundSchema.safeParse(input);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues[0]?.path).toEqual([
+        "investors",
+        1,
+        "stakeholderId",
+      ]);
+    }
+    // Callers that bypass the schema still get a typed error.
+    expect(() =>
+      toProFormaInput(
+        { ...input, targetPostPoolPct: "0", convertOutstanding: true },
+        cap,
+      ),
+    ).toThrow(ProFormaInputError);
+    // New investors without an id are distinct even with the same label.
+    expect(
+      ZodModelRoundSchema.safeParse({
+        ...input,
+        investors: [
+          { label: "Angel", amount: "1" },
+          { label: "Angel", amount: "1" },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it("rejects allocations above the new money", () => {

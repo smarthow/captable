@@ -136,6 +136,22 @@ export const ZodModelRoundSchema = z.object({
         amount: positiveDecimal,
       }),
     )
+    .superRefine((investors, ctx) => {
+      // The engine returns one share line per investment; a holder listed
+      // twice would collide in the pro-forma table.
+      const seen = new Set<string>();
+      investors.forEach((inv, i) => {
+        if (!inv.stakeholderId) return;
+        if (seen.has(inv.stakeholderId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [i, "stakeholderId"],
+            message: "Investor listed twice; combine the amounts instead",
+          });
+        }
+        seen.add(inv.stakeholderId);
+      });
+    })
     .default([]),
 });
 

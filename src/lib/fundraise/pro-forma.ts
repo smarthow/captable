@@ -51,6 +51,14 @@ export function toProFormaInput(
     amount: parseDecimalInput(inv.amount),
   }));
 
+  if (
+    new Set(investments.map((i) => i.stakeholderId)).size !== investments.length
+  ) {
+    throw new ProFormaInputError(
+      "An investor is listed twice; combine the amounts instead",
+    );
+  }
+
   const allocated = investments.reduce(
     (sum, i) => sum.add(i.amount),
     new Decimal(0),

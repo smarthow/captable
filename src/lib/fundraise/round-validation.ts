@@ -3,6 +3,7 @@ import type {
   PackCompanyContext,
   ProposedTransaction,
   RoundDraft,
+  ValidationIssue,
 } from "@/lib/jurisdictions/types";
 import type { IssuancePlan } from "./issuance-plan";
 import type { PackWarningView } from "./types";
@@ -46,6 +47,43 @@ export function buildRoundDraft(
   };
 }
 
+/**
+ * Per-investor checks the pack cannot see (it only gets per-class totals):
+ *  - error `fundraise.zero_shares`: the amount buys less than one share at
+ *    the round price (and no override), so the ISSUANCE would be empty;
+ *  - warning `fundraise.shares_exceed_amount`: a manual share override is
+ *    worth more than the amount paid (negative residual).
+ */
+export function issuancePlanIssues(plan: IssuancePlan): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  plan.issuances.forEach((i, idx) => {
+    const params = {
+      stakeholderId: i.stakeholderId,
+      amount: i.money.amount.toFixed(),
+      pricePerShare: plan.pricePerShare.toFixed(),
+      currency: plan.currency,
+    };
+    if (i.shares === 0n) {
+      issues.push({
+        code: "fundraise.zero_shares",
+        severity: "error",
+        message: `An investment of ${params.amount} ${plan.currency} buys no whole share at ${params.pricePerShare} ${plan.currency} per share.`,
+        params,
+        field: `investors.${idx}.originalAmount`,
+      });
+    } else if (i.residual.isNegative()) {
+      issues.push({
+        code: "fundraise.shares_exceed_amount",
+        severity: "warning",
+        message: `${i.shares} shares at ${params.pricePerShare} ${plan.currency} are worth more than the ${params.amount} ${plan.currency} paid.`,
+        params: { ...params, shares: i.shares.toString() },
+        field: `investors.${idx}.shares`,
+      });
+    }
+  });
+  return issues;
+}
+
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 } as const;
 
 /**
@@ -59,23 +97,30 @@ export function collectRoundIssues({
   pack,
   context,
   round,
+  extraIssues = [],
 }: {
   pack: Pick<JurisdictionPack, "code" | "validate">;
   context: PackCompanyContext;
   round: RoundDraft;
+  /** Issues raised outside the pack, e.g. `issuancePlanIssues(plan)`. */
+  extraIssues?: readonly ValidationIssue[];
 }): PackWarningView[] {
-  const issues = pack.validate({
-    ...context,
-    subject: { type: "round", round },
-  });
+  const issues: PackWarningView[] = [
+    ...extraIssues,
+    ...pack
+      .validate({ ...context, subject: { type: "round", round } })
+      .map((i) => ({ ...i, jurisdictionCode: pack.code })),
+  ];
 
   const seen = new Set<string>();
   const unique: PackWarningView[] = [];
   for (const issue of issues) {
-    const key = `${issue.code}|${issue.shareClassId ?? ""}|${issue.message}`;
+    const key = `${issue.code}|${issue.shareClassId ?? ""}|${
+      issue.field ?? ""
+    }|${issue.message}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    unique.push({ ...issue, jurisdictionCode: pack.code });
+    unique.push(issue);
   }
 
   return unique.sort(
