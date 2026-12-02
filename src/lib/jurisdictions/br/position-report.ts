@@ -54,8 +54,8 @@ export interface PositionReportInput {
   year: number;
   functionalCurrency: string;
   /**
-   * Year-end PTAX, required when the functional currency is not BRL. Used
-   * only for fair values, never for the cost basis.
+   * Year-end PTAX. Used only for fair values, never for the cost basis;
+   * required when fair values are requested and the currency is not BRL.
    */
   ptax?: PtaxRate | null;
   stakeholders: PositionStakeholder[];
@@ -85,7 +85,8 @@ export interface PositionReportRow {
 export interface PositionReport {
   asOf: string;
   functionalCurrency: string;
-  exchangeRate: string;
+  /** Year-end PTAX applied to fair values; null when not provided. */
+  exchangeRate: string | null;
   exchangeRateDate: string | null;
   rows: PositionReportRow[];
   warnings: RuleIssue[];
@@ -105,10 +106,16 @@ export function brYearEndPositionReport(
   input: PositionReportInput,
 ): PositionReport {
   const isBrl = input.functionalCurrency.toUpperCase() === "BRL";
-  if (!isBrl && (!input.ptax || !input.ptax.rate.greaterThan(0))) {
+  const hasPtax = !!input.ptax && input.ptax.rate.greaterThan(0);
+  // The year-end PTAX only converts fair values; cost basis is historical.
+  if (!isBrl && input.fairValuePerUnit && !hasPtax) {
     throw new PtaxRequiredError(input.functionalCurrency);
   }
-  const rate = isBrl ? new Decimal(1) : (input.ptax as PtaxRate).rate;
+  const rate = isBrl
+    ? new Decimal(1)
+    : hasPtax
+      ? (input.ptax as PtaxRate).rate
+      : null;
   const asOf = new Date(Date.UTC(input.year, 11, 31));
   const warnings: RuleIssue[] = [];
 
@@ -166,7 +173,7 @@ export function brYearEndPositionReport(
         costBasis: cost ? money(cost) : null,
         costBasisBrl: costBrl ? money(costBrl) : null,
         fairValue: fv ? money(fv) : null,
-        fairValueBrl: fv ? money(fv.times(rate)) : null,
+        fairValueBrl: fv && rate ? money(fv.times(rate)) : null,
       });
     }
 
@@ -199,7 +206,7 @@ export function brYearEndPositionReport(
   return {
     asOf: isoDate(asOf),
     functionalCurrency: input.functionalCurrency.toUpperCase(),
-    exchangeRate: rate.toString(),
+    exchangeRate: rate ? rate.toString() : null,
     exchangeRateDate: isBrl || !input.ptax ? null : isoDate(input.ptax.date),
     rows,
     warnings,
