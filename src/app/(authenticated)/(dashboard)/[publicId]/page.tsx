@@ -61,19 +61,7 @@ const OverviewPage = async ({
     );
   }
 
-  const { raisedBreakdown } = overview;
-  const raisedDetail = [
-    `Equity ${formatMoney(
-      raisedBreakdown.equity.amount,
-      raisedBreakdown.equity.currency,
-      locale,
-    )}`,
-    `Convertibles ${formatMoney(
-      raisedBreakdown.convertibles.amount,
-      raisedBreakdown.convertibles.currency,
-      locale,
-    )}${raisedBreakdown.convertiblesIncluded ? "" : " (not included)"}`,
-  ].join(" · ");
+  const raisedDetail = formatRaisedBreakdown(overview.raisedBreakdown, locale);
 
   return (
     <>

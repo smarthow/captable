@@ -4,6 +4,7 @@ import { api } from "@/trpc/react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { toast } from "sonner";
 
 type Props = {
   memberId: string;
@@ -28,9 +29,13 @@ const GroupCompanyLink = ({ memberId, publicId, name }: Props) => {
       className="font-medium hover:underline disabled:opacity-60"
       disabled={pending || switchCompany.isLoading}
       onClick={async () => {
-        await switchCompany.mutateAsync({ id: memberId });
-        await update();
-        startTransition(() => router.push(`/${publicId}`));
+        try {
+          await switchCompany.mutateAsync({ id: memberId });
+          await update();
+          startTransition(() => router.push(`/${publicId}`));
+        } catch {
+          toast.error(`Could not open ${name}. Please try again.`);
+        }
       }}
     >
       {name}

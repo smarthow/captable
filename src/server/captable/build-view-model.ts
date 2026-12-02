@@ -422,10 +422,23 @@ export const buildCapTableViewModel = (
           ...textAssumptions("captable", capTable.assumptions),
         ];
 
-  const principalTotal = instruments.reduce(
-    (sum, instrument) => sum.plus(toDecimal(instrument.principal)),
-    toDecimal(0),
-  );
+  // Principal per currency: amounts in different currencies are never summed.
+  const principalByCurrency = new Map<string, Decimal>([
+    [currency, toDecimal(0)],
+  ]);
+  for (const instrument of instruments) {
+    principalByCurrency.set(
+      instrument.currency,
+      (principalByCurrency.get(instrument.currency) ?? toDecimal(0)).plus(
+        toDecimal(instrument.principal),
+      ),
+    );
+  }
+  const principalTotals = [...principalByCurrency]
+    .sort(([a], [b]) =>
+      a === currency ? -1 : b === currency ? 1 : a.localeCompare(b),
+    )
+    .map(([ccy, amount]) => money(amount, ccy));
 
   return {
     companyId: inputs.companyId,
@@ -472,7 +485,11 @@ export const buildCapTableViewModel = (
       rows: convertibleRows,
       assumptions: globalAssumptions,
       totals: {
-        principal: money(principalTotal, currency),
+        principal: money(
+          principalByCurrency.get(currency) ?? toDecimal(0),
+          currency,
+        ),
+        principalByCurrency: principalTotals,
         asConvertedShares: (proForma?.conversions ?? [])
           .reduce((sum, c) => sum + c.shares, 0n)
           .toString(),

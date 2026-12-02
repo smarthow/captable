@@ -81,3 +81,36 @@ export const toDonutData = (
     value: Number(slice.percent),
     display: formatPercent(slice.percent, locale),
   }));
+
+/**
+ * "Equity $1,000.00 · Convertibles $500.00", plus amounts raised in other
+ * currencies, which are never added to the functional-currency total.
+ */
+export const formatRaisedBreakdown = (
+  breakdown: {
+    equity: { amount: string; currency: string };
+    convertibles: { amount: string; currency: string };
+    otherCurrencies: ReadonlyArray<{ amount: string; currency: string }>;
+  },
+  locale: string,
+): string => {
+  const parts = [
+    `Equity ${formatMoney(
+      breakdown.equity.amount,
+      breakdown.equity.currency,
+      locale,
+    )}`,
+    `Convertibles ${formatMoney(
+      breakdown.convertibles.amount,
+      breakdown.convertibles.currency,
+      locale,
+    )}`,
+  ];
+  if (breakdown.otherCurrencies.length > 0) {
+    const others = breakdown.otherCurrencies
+      .map((m) => formatMoney(m.amount, m.currency, locale))
+      .join(", ");
+    parts.push(`Not included (other currencies): ${others}`);
+  }
+  return parts.join(" · ");
+};

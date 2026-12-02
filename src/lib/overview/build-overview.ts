@@ -49,17 +49,18 @@ export type OverviewModel = {
   currency: string;
   locale: string;
   /**
-   * Equity cash invested plus outstanding convertible principal, when both
-   * are in the functional currency (otherwise equity only; see breakdown).
+   * Equity cash invested plus outstanding convertible principal, both in
+   * the functional currency. Amounts in other currencies are never added;
+   * they are listed in `raisedBreakdown.otherCurrencies`.
    */
   amountRaised: Money;
   raisedBreakdown: {
     /** Engine `totalInvested`: cash paid for share issuances. */
     equity: Money;
-    /** Principal of SAFEs / notes still outstanding (not yet converted). */
+    /** Functional-currency principal of SAFEs / notes not yet converted. */
     convertibles: Money;
-    /** False when convertibles are in another currency and not summed. */
-    convertiblesIncluded: boolean;
+    /** Amounts raised in other currencies (not included in the total). */
+    otherCurrencies: Money[];
   };
   fullyDilutedShares: ShareCount;
   stakeholderCount: number;
@@ -97,19 +98,31 @@ export const fractionToPercent = (fraction: string): string =>
 /**
  * Cash raised per share class as of `asOf`: the `amount` of effective SHARE
  * ISSUANCE rows, the same rule the engine uses for `invested`. Rows without
- * a share class are reported under `UNCLASSIFIED_KEY`.
+ * a share class are reported under `UNCLASSIFIED_KEY`. Only rows in
+ * `currency` are counted per class; amounts in other currencies are summed
+ * per currency in `otherCurrencies` and never mixed in.
  */
 export const raisedByShareClass = (
   ledger: readonly LedgerEntry[],
   asOf: Date,
-): Map<string, Decimal> => {
-  const totals = new Map<string, Decimal>();
+  currency: string,
+): { byClass: Map<string, Decimal>; otherCurrencies: Map<string, Decimal> } => {
+  const byClass = new Map<string, Decimal>();
+  const otherCurrencies = new Map<string, Decimal>();
   for (const e of effectiveEntries(ledger, asOf)) {
     if (e.type !== "ISSUANCE" || e.kind !== "SHARE" || !e.amount) continue;
+    const amount = toDecimal(e.amount);
+    if (e.currency !== currency) {
+      otherCurrencies.set(
+        e.currency,
+        (otherCurrencies.get(e.currency) ?? ZERO).plus(amount),
+      );
+      continue;
+    }
     const key = e.shareClassId ?? UNCLASSIFIED_KEY;
-    totals.set(key, (totals.get(key) ?? ZERO).plus(toDecimal(e.amount)));
+    byClass.set(key, (byClass.get(key) ?? ZERO).plus(amount));
   }
-  return totals;
+  return { byClass, otherCurrencies };
 };
 
 const endOfDayUtc = (isoDate: string) => new Date(`${isoDate}T23:59:59.999Z`);
@@ -120,7 +133,6 @@ type RowDraft = {
   authorized: bigint | null;
   diluted: bigint;
   raised: Decimal | null;
-  raisedCurrency?: string;
   /** Rows that always show (even with zero shares), e.g. share classes. */
   keep: boolean;
 };
@@ -138,7 +150,11 @@ export const buildOverview = ({
     currency: ccy,
   });
   const total = BigInt(view.totals.total);
-  const raised = raisedByShareClass(ledger, endOfDayUtc(view.asOf));
+  const { byClass: raised, otherCurrencies: otherEquity } = raisedByShareClass(
+    ledger,
+    endOfDayUtc(view.asOf),
+    currency,
+  );
 
   // --- Summary rows: share classes, stock plan, warrants, convertibles, unclassified.
   const knownClassIds = new Set(view.shareClasses.map((c) => c.id));
@@ -177,8 +193,11 @@ export const buildOverview = ({
   }
 
   const convertibleShares = BigInt(view.totals.convertibles);
-  const convertiblePrincipal = view.convertibles.totals.principal;
-  const principal = toDecimal(convertiblePrincipal.amount);
+  // Functional-currency principal only; other currencies are listed apart.
+  const principal =
+    view.convertibles.totals.principal.currency === currency
+      ? toDecimal(view.convertibles.totals.principal.amount)
+      : ZERO;
   if (convertibleShares > 0n || principal.gt(0)) {
     drafts.push({
       id: CONVERTIBLES_KEY,
@@ -186,7 +205,6 @@ export const buildOverview = ({
       authorized: null,
       diluted: convertibleShares,
       raised: principal,
-      raisedCurrency: convertiblePrincipal.currency,
       keep: true,
     });
   }
@@ -232,8 +250,7 @@ export const buildOverview = ({
       authorized: row.authorized === null ? null : row.authorized.toString(),
       diluted: row.diluted.toString(),
       ownership: fractionOf(row.id),
-      raised:
-        row.raised === null ? null : money(row.raised, row.raisedCurrency),
+      raised: row.raised === null ? null : money(row.raised),
     }));
 
   const ownershipByShareClass: OverviewSlice[] = summary
@@ -275,13 +292,22 @@ export const buildOverview = ({
     });
   }
 
-  // --- Amount raised: equity cash + outstanding convertible principal.
+  // --- Amount raised: equity cash + functional-currency convertible principal.
   const equity = view.totals.invested ?? money(ZERO);
-  const convertiblesIncluded =
-    convertiblePrincipal.currency === equity.currency;
-  const amountRaised = convertiblesIncluded
-    ? money(toDecimal(equity.amount).plus(principal), equity.currency)
-    : equity;
+  const amountRaised = money(toDecimal(equity.amount).plus(principal));
+
+  const others = new Map(otherEquity);
+  for (const total of view.convertibles.totals.principalByCurrency) {
+    if (total.currency === currency) continue;
+    others.set(
+      total.currency,
+      (others.get(total.currency) ?? ZERO).plus(toDecimal(total.amount)),
+    );
+  }
+  const otherCurrencies = [...others]
+    .filter(([, amount]) => amount.gt(0))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([ccy, amount]) => money(amount, ccy));
 
   return {
     asOf: view.asOf,
@@ -290,8 +316,8 @@ export const buildOverview = ({
     amountRaised,
     raisedBreakdown: {
       equity,
-      convertibles: convertiblePrincipal,
-      convertiblesIncluded,
+      convertibles: money(principal),
+      otherCurrencies,
     },
     fullyDilutedShares: total.toString(),
     stakeholderCount,

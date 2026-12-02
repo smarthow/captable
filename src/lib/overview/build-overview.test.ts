@@ -5,6 +5,10 @@ import {
 } from "@/lib/captable-view/__fixtures__/captable-view";
 import type { CapTableViewModel } from "@/lib/captable-view/types";
 import { d, date, entry } from "@/lib/captable/test-utils";
+import {
+  type CapTableInputs,
+  buildCapTableViewModel,
+} from "@/server/captable/build-view-model";
 import { describe, expect, it } from "vitest";
 import {
   CONVERTIBLES_KEY,
@@ -76,9 +80,14 @@ describe("fractionToPercent", () => {
 
 describe("raisedByShareClass", () => {
   it("sums effective SHARE issuance amounts per class", () => {
-    const raised = raisedByShareClass(ledger, date("2026-01-01"));
-    expect(raised.get("class_seed")?.toString()).toBe("1500000");
-    expect(raised.get("class_common")?.toString()).toBe("40");
+    const { byClass, otherCurrencies } = raisedByShareClass(
+      ledger,
+      date("2026-01-01"),
+      "USD",
+    );
+    expect(byClass.get("class_seed")?.toString()).toBe("1500000");
+    expect(byClass.get("class_common")?.toString()).toBe("40");
+    expect(otherCurrencies.size).toBe(0);
   });
 
   it("ignores future, draft, reversed and non-share entries", () => {
@@ -125,7 +134,39 @@ describe("raisedByShareClass", () => {
         amount: d("100000"),
       }),
     ];
-    expect(raisedByShareClass(rows, date("2026-01-01")).size).toBe(0);
+    expect(
+      raisedByShareClass(rows, date("2026-01-01"), "USD").byClass.size,
+    ).toBe(0);
+  });
+});
+
+describe("raisedByShareClass currencies", () => {
+  it("keeps share cash in other currencies out of the per-class totals", () => {
+    const { byClass, otherCurrencies } = raisedByShareClass(
+      [
+        entry({
+          type: "ISSUANCE",
+          kind: "SHARE",
+          shareClassId: "cs",
+          toStakeholderId: "a",
+          quantity: 1n,
+          amount: d("100"),
+        }),
+        entry({
+          type: "ISSUANCE",
+          kind: "SHARE",
+          shareClassId: "cs",
+          toStakeholderId: "b",
+          quantity: 1n,
+          amount: d("70"),
+          currency: "EUR",
+        }),
+      ],
+      date("2026-01-01"),
+      "USD",
+    );
+    expect(byClass.get("cs")?.toString()).toBe("100");
+    expect(otherCurrencies.get("EUR")?.toString()).toBe("70");
   });
 });
 
@@ -135,11 +176,14 @@ describe("buildOverview", () => {
     // 1,500,100.00 equity cash (engine totalInvested) + 750,000.00 principal.
     expect(toDecimal(overview.amountRaised.amount).eq("2250100")).toBe(true);
     expect(overview.amountRaised.currency).toBe("USD");
-    expect(overview.raisedBreakdown).toEqual({
-      equity: { amount: "1500100.00", currency: "USD" },
-      convertibles: { amount: "750000.00", currency: "USD" },
-      convertiblesIncluded: true,
+    expect(overview.raisedBreakdown.equity).toEqual({
+      amount: "1500100.00",
+      currency: "USD",
     });
+    expect(
+      toDecimal(overview.raisedBreakdown.convertibles.amount).eq("750000"),
+    ).toBe(true);
+    expect(overview.raisedBreakdown.otherCurrencies).toEqual([]);
     expect(overview.fullyDilutedShares).toBe("10250000");
     expect(overview.stakeholderCount).toBe(6);
     expect(overview.isEmpty).toBe(false);
@@ -154,6 +198,7 @@ describe("buildOverview", () => {
           ...fullyDilutedFixture.convertibles,
           totals: {
             principal: { amount: "1000000.00", currency: "USD" },
+            principalByCurrency: [{ amount: "1000000.00", currency: "USD" }],
             asConvertedShares: "750000",
           },
         },
@@ -163,24 +208,109 @@ describe("buildOverview", () => {
     expect(toDecimal(overview.amountRaised.amount).eq("1000100")).toBe(true);
   });
 
-  it("does not add convertibles held in another currency", () => {
-    const overview = build({
-      view: {
-        ...fullyDilutedFixture,
-        convertibles: {
-          ...fullyDilutedFixture.convertibles,
-          totals: {
-            principal: { amount: "300000.00", currency: "BRL" },
-            asConvertedShares: "750000",
-          },
-        },
-      },
+  it("never adds convertibles in other currencies (real engine rows)", () => {
+    const issued = date("2026-01-15");
+    const safeTerms = (id: string, holder: string, currency: string) => ({
+      id,
+      publicId: id.toUpperCase(),
+      method: "POST_MONEY_SAFE" as const,
+      templateCode: null,
+      label: "Post-money SAFE",
+      stakeholderId: holder,
+      holderName: holder,
+      currency,
+      issueDate: issued,
+      valuationCap: null,
+      discountRate: null,
+      interestRate: null,
+      maturityDate: null,
     });
-    expect(overview.amountRaised).toEqual({
-      amount: "1500100.00",
+    const inputs: CapTableInputs = {
+      companyId: "company_fx",
+      asOf: "2026-11-30",
+      mode: "fully-diluted",
+      settings: {
+        jurisdictionCode: "GENERIC",
+        functionalCurrency: "USD",
+        locale: "en-US",
+      },
+      ledger: [
+        entry({
+          type: "ISSUANCE",
+          kind: "SHARE",
+          shareClassId: "cs",
+          toStakeholderId: "sh_founder",
+          quantity: 8_000_000n,
+          amount: d("1000000"),
+          effectiveDate: issued,
+        }),
+        entry({
+          type: "ISSUANCE",
+          kind: "SAFE",
+          toStakeholderId: "sh_usd",
+          safeId: "safe_usd",
+          amount: d("200000"),
+          effectiveDate: issued,
+        }),
+        entry({
+          type: "ISSUANCE",
+          kind: "SAFE",
+          toStakeholderId: "sh_eur",
+          safeId: "safe_eur",
+          amount: d("500000"),
+          currency: "EUR",
+          effectiveDate: issued,
+        }),
+      ],
+      equityPlans: [],
+      shareClasses: [
+        {
+          id: "cs",
+          name: "Common",
+          kind: "COMMON",
+          authorizedShares: 10_000_000n,
+          parValue: d("0.0001"),
+        },
+      ],
+      stakeholders: [
+        { id: "sh_founder", name: "Founder", relationship: "FOUNDER" },
+        { id: "sh_usd", name: "USD Angel", relationship: "INVESTOR" },
+        { id: "sh_eur", name: "EUR Angel", relationship: "INVESTOR" },
+      ],
+      instruments: [
+        safeTerms("safe_usd", "sh_usd", "USD"),
+        safeTerms("safe_eur", "sh_eur", "EUR"),
+      ],
+      scenario: null,
+    };
+
+    const view = buildCapTableViewModel(inputs);
+    expect(view.convertibles.totals.principal).toEqual({
+      amount: "200000",
       currency: "USD",
     });
-    expect(overview.raisedBreakdown.convertiblesIncluded).toBe(false);
+    expect(view.convertibles.totals.principalByCurrency).toEqual([
+      { amount: "200000", currency: "USD" },
+      { amount: "500000", currency: "EUR" },
+    ]);
+
+    const overview = buildOverview({
+      view,
+      ledger: inputs.ledger,
+      planReserved: 0n,
+      stakeholderCount: 3,
+    });
+    // $1,000,000 equity + $200,000 USD SAFE; the EUR 500,000 SAFE is not added.
+    expect(overview.amountRaised).toEqual({
+      amount: "1200000",
+      currency: "USD",
+    });
+    expect(overview.raisedBreakdown.otherCurrencies).toEqual([
+      { amount: "500000", currency: "EUR" },
+    ]);
+    expect(
+      overview.summary.find((row) => row.id === CONVERTIBLES_KEY)?.raised,
+    ).toEqual({ amount: "200000", currency: "USD" });
   });
 
   it("slices ownership by stakeholder, largest first, plus the pool", () => {

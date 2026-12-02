@@ -3,6 +3,7 @@ import {
   formatFraction,
   formatMoney,
   formatPercent,
+  formatRaisedBreakdown,
   formatShares,
 } from "./format";
 
@@ -34,5 +35,31 @@ describe("overview formatting", () => {
     expect(formatPercent("12.5", "en-US")).toBe("12.50%");
     expect(formatPercent("12.5", "pt-BR")).toBe("12,50%");
     expect(formatFraction("0.25", "en-US")).toBe("25.00%");
+  });
+
+  it("describes the raised breakdown, listing other currencies apart", () => {
+    const usd = (amount: string) => ({ amount, currency: "USD" });
+    expect(
+      formatRaisedBreakdown(
+        {
+          equity: usd("1000000"),
+          convertibles: usd("200000"),
+          otherCurrencies: [],
+        },
+        "en-US",
+      ),
+    ).toBe("Equity $1,000,000.00 · Convertibles $200,000.00");
+    expect(
+      formatRaisedBreakdown(
+        {
+          equity: usd("1000000"),
+          convertibles: usd("0"),
+          otherCurrencies: [{ amount: "500000", currency: "EUR" }],
+        },
+        "en-US",
+      ),
+    ).toBe(
+      "Equity $1,000,000.00 · Convertibles $0.00 · Not included (other currencies): €500,000.00",
+    );
   });
 });

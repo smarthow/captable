@@ -141,7 +141,9 @@ const ConvertiblesProFormaSection = ({ view }: ConvertiblesProFormaProps) => {
             <TableRow>
               <TableCell colSpan={2}>Total</TableCell>
               <TableCell className="whitespace-nowrap text-right tabular-nums">
-                {formatMoney(convertibles.totals.principal, locale)}
+                {convertibles.totals.principalByCurrency
+                  .map((total) => formatMoney(total, locale))
+                  .join(" + ")}
               </TableCell>
               <TableCell colSpan={2} />
               <TableCell className="whitespace-nowrap text-right tabular-nums">

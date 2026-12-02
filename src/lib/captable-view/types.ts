@@ -114,7 +114,17 @@ export type ConvertiblesProForma = {
   /** Whether the as-converted shares are part of the fully-diluted total. */
   includedInFullyDiluted: boolean;
   totals: {
+    /**
+     * Principal of instruments denominated in the company's functional
+     * currency only. Amounts in other currencies are never mixed in; see
+     * `principalByCurrency`.
+     */
     principal: Money;
+    /**
+     * Principal per ISO-4217 currency, functional currency first (always
+     * present, possibly "0"), then the others alphabetically.
+     */
+    principalByCurrency: Money[];
     asConvertedShares: ShareCount;
   };
 };
