@@ -3,7 +3,7 @@ import {
   STANDARD_VESTING_TEMPLATES,
   templatesForEntity,
 } from "../shared/catalog";
-import type { RuleIssue } from "../shared/rules";
+import { type RuleIssue, isoDate } from "../shared/rules";
 import type {
   ComplianceEvent,
   JurisdictionPack,
@@ -187,23 +187,21 @@ function complianceUsDe(ctx: PackCompanyContext): ComplianceEvent[] {
       .filter((g) => g.hasVesting)
       .map((g) => ({
         grantId: g.id,
-        stakeholderName: g.stakeholderId,
+        // The context has no stakeholder names; quantity and grant date tell
+        // grants apart (refs carry the grant id for the UI to resolve).
+        stakeholderName: `${g.quantity} sh, ${isoDate(g.grantDate)}`,
         transferDate: g.grantDate,
       })),
     offerings: (ctx.offerings ?? []).map((o) => ({
       offeringId: o.id,
-      name: o.kind ?? "Regulation D offering",
+      name: `${o.kind ?? "Regulation D offering"}, ${isoDate(o.firstSaleDate)}`,
       firstSaleDate: o.firstSaleDate,
     })),
-  })
-    .filter(
-      (e) =>
-        e.code !== "us-de.83b_election" ||
-        e.dueDate.getTime() >= ctx.asOf.getTime() - 86_400_000,
-    )
-    .map((e) =>
-      e.code === "us-de.83b_election" ? { ...e, title: "83(b) election" } : e,
-    );
+  }).filter(
+    (e) =>
+      e.code !== "us-de.83b_election" ||
+      e.dueDate.getTime() >= ctx.asOf.getTime() - 86_400_000,
+  );
   return [...genericPack.complianceEvents(ctx), ...events].sort(
     (a, b) => a.dueDate.getTime() - b.dueDate.getTime(),
   );
