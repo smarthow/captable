@@ -9,7 +9,7 @@
  *   convertibles-pro-forma, conversion-assumptions, captable-warnings.
  */
 import { readFile } from "node:fs/promises";
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 import { scenarios } from "../fixtures/scenarios";
 import { nameOf, openCompanyPage } from "../support/pages";
 import { authFile, companyPath } from "../support/scenario";
@@ -24,6 +24,18 @@ const dayBefore = (isoDate: string) => {
   return date.toISOString().slice(0, 10);
 };
 
+const escapeRegExp = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Column header by its exact text. Uses `thead th` rather than the
+ * `columnheader` role, which Playwright does not assign to these headers.
+ */
+const header = (scope: Locator, name: string) =>
+  scope
+    .locator("thead th")
+    .filter({ hasText: new RegExp(`^\\s*${escapeRegExp(name)}\\s*$`) });
+
 const openCapTable = (page: Page) =>
   openCompanyPage(page, scenario, "captable", "Cap table");
 
@@ -35,9 +47,7 @@ test.describe("Cap table page", () => {
     const matrix = page.getByTestId("captable-matrix");
 
     for (const shareClass of scenario.shareClasses) {
-      await expect(
-        matrix.getByRole("columnheader", { name: shareClass.name }),
-      ).toBeVisible();
+      await expect(header(matrix, shareClass.name)).toBeVisible();
     }
     for (const column of [
       "Options",
@@ -47,9 +57,7 @@ test.describe("Cap table page", () => {
       "Ownership",
       "Invested",
     ]) {
-      await expect(
-        matrix.getByRole("columnheader", { name: column, exact: true }),
-      ).toBeVisible();
+      await expect(header(matrix, column)).toBeVisible();
     }
     for (const key of ["ada", "ben", "granite"]) {
       await expect(matrix.getByText(nameOf(scenario, key))).toBeVisible();
@@ -73,19 +81,13 @@ test.describe("Cap table page", () => {
     await expect(
       controls.getByRole("button", { name: "Outstanding" }),
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      matrix.getByRole("columnheader", { name: "Outstanding", exact: true }),
-    ).toBeVisible();
-    await expect(
-      matrix.getByRole("columnheader", { name: "Options", exact: true }),
-    ).toHaveCount(0);
+    await expect(header(matrix, "Outstanding")).toBeVisible();
+    await expect(header(matrix, "Options")).toHaveCount(0);
     await expect(matrix.getByText("Unallocated pool")).toHaveCount(0);
 
     await controls.getByRole("button", { name: "Fully diluted" }).click();
     await expect(page).toHaveURL(/[?&]mode=fully-diluted\b/);
-    await expect(
-      matrix.getByRole("columnheader", { name: "Options", exact: true }),
-    ).toBeVisible();
+    await expect(header(matrix, "Options")).toBeVisible();
   });
 
   test("as-of date drives the view; before incorporation it is empty", async ({
@@ -134,14 +136,12 @@ test.describe("Cap table page", () => {
       "Available",
       "Status",
     ]) {
-      await expect(
-        capacity.getByRole("columnheader", { name: column, exact: true }),
-      ).toBeVisible();
+      await expect(header(capacity, column)).toBeVisible();
     }
     for (const shareClass of scenario.shareClasses) {
-      const row = capacity.getByRole("row", {
-        name: new RegExp(shareClass.name),
-      });
+      const row = capacity
+        .locator("tbody tr")
+        .filter({ hasText: shareClass.name });
       await expect(row).toBeVisible();
       await expect(
         row.getByText(/Within limit|Near limit|Over limit/),
