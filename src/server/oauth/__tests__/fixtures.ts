@@ -1,7 +1,5 @@
 import { randomBytes } from "node:crypto";
 import type { TPrisma } from "@/server/db";
-import { PrismaClient } from "@prisma/client";
-import { pagination } from "prisma-extension-pagination";
 import { createOAuthConfig } from "../config";
 import { s256 } from "../crypto";
 import type { OAuthHandlerDeps } from "../handlers";
@@ -13,7 +11,14 @@ import type { OAuthHandlerDeps } from "../handlers";
  */
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
-export function createTestDb(): TPrisma {
+/**
+ * Prisma is imported lazily: a statically imported client loads the native
+ * query engine into the vitest worker even when the DB suites are skipped,
+ * which can keep the worker from exiting (CI `vitest run` hang).
+ */
+export async function createTestDb(): Promise<TPrisma> {
+  const { PrismaClient } = await import("@prisma/client");
+  const { pagination } = await import("prisma-extension-pagination");
   return new PrismaClient({ datasourceUrl: TEST_DATABASE_URL }).$extends(
     pagination(),
   ) as unknown as TPrisma;

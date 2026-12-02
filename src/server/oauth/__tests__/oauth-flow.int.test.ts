@@ -30,7 +30,7 @@ describe.skipIf(!TEST_DATABASE_URL)("OAuth 2.1 flow (integration)", () => {
   let clientId: string;
 
   beforeAll(async () => {
-    db = createTestDb();
+    db = await createTestDb();
     deps = testDeps(db);
     const company = await createCompany(db);
     companyId = company.id;
