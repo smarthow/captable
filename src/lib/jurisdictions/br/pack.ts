@@ -1,9 +1,6 @@
 import { genericPack } from "../generic";
-import {
-  STANDARD_VESTING_TEMPLATES,
-  templatesForEntity,
-} from "../shared/catalog";
-import type { RuleIssue } from "../shared/rules";
+import { templatesForEntity } from "../shared/catalog";
+import { type RuleIssue, isoDate } from "../shared/rules";
 import type {
   ComplianceEvent,
   JurisdictionPack,
@@ -16,6 +13,7 @@ import {
   BR_INSTRUMENT_TEMPLATES,
   BR_INSTRUMENT_TYPES,
   BR_PRESET,
+  BR_VESTING_TEMPLATES,
 } from "./catalog";
 import { brComplianceEvents } from "./compliance";
 import { brReports } from "./reports";
@@ -109,13 +107,19 @@ function complianceBr(ctx: PackCompanyContext): ComplianceEvent[] {
     // Comercial; `undefined` means the act needs no registration.
     corporateActs: (ctx.corporateActs ?? [])
       .filter((a) => a.registeredAt === null)
-      .map((a) => ({ actId: a.id, title: a.kind, signedAt: a.date })),
+      .map((a) => ({
+        actId: a.id,
+        title: `${a.kind}, ${isoDate(a.date)}`,
+        signedAt: a.date,
+      })),
     convertibles: (ctx.convertibles ?? []).flatMap((c) =>
       c.maturityDate
         ? [
             {
               instrumentId: c.id,
-              title: c.templateCode ?? c.kind,
+              title: `${c.templateCode ?? c.kind} ${
+                c.currency
+              } ${c.principal.toFixed(2)}`,
               maturityDate: c.maturityDate,
             },
           ]
@@ -142,7 +146,7 @@ export const brPack: JurisdictionPack = {
     functionalCurrency: BR_PRESET.functionalCurrency,
     locale: BR_PRESET.locale,
     entityType: LTDA.code,
-    vestingTemplates: STANDARD_VESTING_TEMPLATES,
+    vestingTemplates: BR_VESTING_TEMPLATES,
     instrumentTemplates: templatesForEntity(BR_INSTRUMENT_TEMPLATES, LTDA),
   },
   validate: validateBr,

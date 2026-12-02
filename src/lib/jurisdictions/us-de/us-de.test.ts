@@ -439,6 +439,11 @@ describe("compliance deadlines", () => {
       "info",
     ]);
     expect(events[0]?.refs).toEqual(["r1"]);
+    expect(events.map((e) => e.params)).toEqual([
+      { name: "Seed" },
+      { name: "Founder A" },
+      undefined,
+    ]);
   });
 
   test("LLCs get the annual tax instead of the annual report", () => {

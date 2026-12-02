@@ -130,6 +130,12 @@ export const en = {
     "Angel investors may be remunerated for at most 84 months (7 years).",
   "br.anjo_redemption_lock":
     "Redemption is only allowed at least 24 months after the contribution.",
+  "br.capital_increase_approval_required":
+    "Capital increase: requires a shareholders' meeting, or a board resolution within the authorized capital, filed at the Junta Comercial.",
+  "br.contract_amendment_required":
+    "Issuing quotas changes the capital social: sign an alteração contratual and file it at the Junta Comercial within 30 days.",
+  "br.ltda_option_plan":
+    "Ltda quotas have no statutory option plan; options are contractual and exercising them requires a contract amendment.",
   "br.ptax_date_outside_year_end":
     "PTAX date {date} is not in December {year}.",
   "br.tax_residence_unknown":
@@ -137,15 +143,40 @@ export const en = {
   "br.historical_brl_cost_missing":
     "{name}: historical acquisition cost in BRL is unknown (each contribution at the PTAX of its payment date).",
 
-  // Compliance events
-  "us-de.83b_election": "83(b) election",
+  // Compliance events ({name} / {title} come from the event params)
+  "us-de.83b_election": "83(b) election – {name}",
   "us-de.annual_report_franchise_tax":
     "Delaware annual report and franchise tax",
   "us-de.llc_annual_tax": "Delaware LLC annual tax",
-  "us-de.form_d": "Form D filing",
-  "br.annual_meeting": "Annual meeting (approval of accounts)",
-  "br.junta_registration": "Junta Comercial registration",
-  "br.convertible_maturity": "Convertible maturity",
+  "us-de.form_d": "Form D filing – {name}",
+  "br.annual_meeting": "Annual quotaholders' meeting (approval of accounts)",
+  "br.annual_shareholders_meeting":
+    "Annual general shareholders' meeting (AGO)",
+  "br.junta_registration": "Junta Comercial filing – {title}",
+  "br.convertible_maturity": "Convertible maturity – {title}",
+
+  // Core (engine) validation and events
+  "core.negative_quantity": "Quantity cannot be negative.",
+  "core.zero_quantity": "Quantity must be greater than zero.",
+  "core.invalid_currency": "Currency must be an ISO-4217 code.",
+  "core.negative_amount": "Amount cannot be negative.",
+  "core.negative_price": "Price per share cannot be negative.",
+  "core.invalid_price": "Price per share must be positive.",
+  "core.missing_to_stakeholder": "A receiving stakeholder is required.",
+  "core.missing_from_stakeholder":
+    "The stakeholder giving up the securities is required.",
+  "core.self_transfer": "Cannot transfer to the same stakeholder.",
+  "core.missing_share_class": "A share class is required.",
+  "core.missing_share_class_name": "The new share class needs a name.",
+  "core.unknown_share_class": "Unknown share class.",
+  "core.invalid_split_ratio": "Split ratio must be positive.",
+  "core.missing_equity_plan": "An equity plan is required.",
+  "core.missing_source_instrument":
+    "Conversions must reference the SAFE or note being converted.",
+  "core.missing_principal": "Convertible issuances require a positive amount.",
+  "core.authorized_exceeded":
+    "{shareClassName}: issued {issued} + reserved {reserved} + proposed {proposed} exceeds the {authorized} authorized by {excess}.",
+  "core.valuation_expiry": "Fair-market valuation expiring or expired",
 } as const;
 
 export type MessageKey = keyof typeof en;
