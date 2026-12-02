@@ -2,6 +2,9 @@
 
 import { createPushModal } from "pushmodal";
 import { BankAccountModal } from "./bank-account-modal";
+import { ConversionPreviewModal } from "./conversion-preview-modal";
+import { ConvertNoteModal } from "./convert-note-modal";
+import { ConvertibleNoteModal } from "./convertible-note-modal";
 import { DocumentUploadModal } from "./document-upload-modal";
 import { EquityPlanModal } from "./equity-pan/equity-plan-modal";
 import { ExistingSafeModal } from "./existing-safe-modal";
@@ -47,5 +50,9 @@ export const { pushModal, popModal, ModalProvider } = createPushModal({
 
     // Fundraise modals
     RecordRoundModal,
+    // Convertible notes
+    ConvertibleNoteModal,
+    ConversionPreviewModal,
+    ConvertNoteModal,
   },
 });

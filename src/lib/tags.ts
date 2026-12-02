@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export enum TAG {
   SAFE = "safe",
+  CONVERTIBLE_NOTE = "convertible-note",
   ESIGN = "esign",
   EQUITY = "equity",
   DATA_ROOM = "data-room",
