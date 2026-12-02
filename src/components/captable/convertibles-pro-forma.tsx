@@ -78,14 +78,24 @@ const ConvertiblesProFormaSection = ({ view }: ConvertiblesProFormaProps) => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Instrument</TableHead>
-              <TableHead>Holder</TableHead>
-              <TableHead className="text-right">Principal</TableHead>
-              <TableHead className="text-right">Accrued interest</TableHead>
-              <TableHead className="text-right">Conversion price</TableHead>
-              <TableHead className="text-right">As-converted shares</TableHead>
-              <TableHead className="text-right">Ownership</TableHead>
-              <TableHead>Terms</TableHead>
+              <TableHead scope="col">Instrument</TableHead>
+              <TableHead scope="col">Holder</TableHead>
+              <TableHead scope="col" className="text-right">
+                Principal
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Accrued interest
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Conversion price
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                As-converted shares
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Ownership
+              </TableHead>
+              <TableHead scope="col">Terms</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

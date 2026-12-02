@@ -46,12 +46,22 @@ const ShareClassCapacity = ({ view }: ShareClassCapacityProps) => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Share class</TableHead>
-              <TableHead className="text-right">Authorized</TableHead>
-              <TableHead className="text-right">Issued</TableHead>
-              <TableHead className="text-right">Reserved</TableHead>
-              <TableHead className="text-right">Available</TableHead>
-              <TableHead className="text-right">Status</TableHead>
+              <TableHead scope="col">Share class</TableHead>
+              <TableHead scope="col" className="text-right">
+                Authorized
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Issued
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Reserved
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Available
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Status
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

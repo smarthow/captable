@@ -29,7 +29,9 @@ const NumericCell = ({ children }: { children: React.ReactNode }) => (
 );
 
 const NumericHead = ({ children }: { children: React.ReactNode }) => (
-  <TableHead className="whitespace-nowrap text-right">{children}</TableHead>
+  <TableHead scope="col" className="whitespace-nowrap text-right">
+    {children}
+  </TableHead>
 );
 
 const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
@@ -47,8 +49,8 @@ const CapTableMatrix = ({ view }: CapTableMatrixProps) => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Stakeholder</TableHead>
-            <TableHead>Relationship</TableHead>
+            <TableHead scope="col">Stakeholder</TableHead>
+            <TableHead scope="col">Relationship</TableHead>
             {shareClasses.map((shareClass) => (
               <NumericHead key={shareClass.id}>{shareClass.name}</NumericHead>
             ))}
