@@ -14,7 +14,7 @@ export default defineConfig({
     jsx: "automatic",
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "e2e/**/*.test.ts"],
     env: { SKIP_ENV_VALIDATION: "1" },
   },
 });
