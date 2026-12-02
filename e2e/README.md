@@ -38,6 +38,6 @@ Scenario admins log in as `admin@<scenario-key>.example`. Seed manually with
 ## Layout
 
 - `fixtures/` – schema-agnostic scenario data (decimal strings + ISO-4217, share counts as integer strings)
-- `seed/` – validation (`plan.ts`, unit-tested by Vitest) and the Prisma writer
+- `seed/` – validation and pure helpers (`plan.ts`, unit-tested by Vitest) and the Prisma writer (`index.ts`). The writer follows `src/lib/captable/CONTRACT.md`: Decimal strings + currency, `CompanySettings`, the group link (`parentCompanyId`/`ownershipPct`), a CLOSED `FundingRound`, and a POSTED ledger ISSUANCE row for every share, option, SAFE, note and round investment
 - `auth.setup.ts` – logs in each scenario admin once and stores the session
 - `specs/*.e2e.ts` – the suites (named `.e2e.ts` so Vitest does not pick them up)

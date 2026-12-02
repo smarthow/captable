@@ -218,3 +218,56 @@ export const validateScenarios = (scenarios: Scenario[]) => {
     }
   }
 };
+
+/**
+ * Certificate numbering per share class, derived from the seeded
+ * certificates ("<prefix>-<n>"), so the app's next issuance continues the
+ * sequence (contract: ShareClass.certificatePrefix / nextCertificateNumber).
+ */
+export const certificateNumbering = (
+  scenario: Scenario,
+): Map<string, { prefix: string | null; next: number }> => {
+  const byClass = new Map<string, string[]>();
+  const push = (key: string, cert: string) =>
+    byClass.set(key, [...(byClass.get(key) ?? []), cert]);
+  for (const sh of scenario.shares) push(sh.shareClass, sh.certificateId);
+  for (const r of scenario.rounds) {
+    for (const inv of r.investments) push(r.shareClass, inv.certificateId);
+  }
+
+  const result = new Map<string, { prefix: string | null; next: number }>();
+  for (const c of scenario.shareClasses) {
+    const certs = byClass.get(c.key) ?? [];
+    let prefix: string | null = null;
+    let max = 0;
+    for (const cert of certs) {
+      const match = /^(.+)-(\d+)$/.exec(cert);
+      if (!match?.[1] || !match[2]) {
+        throw new Error(`${scenario.key}: certificate "${cert}" is not <prefix>-<n>`);
+      }
+      if (prefix !== null && prefix !== match[1]) {
+        throw new Error(`${scenario.key}/${c.key}: mixed certificate prefixes`);
+      }
+      prefix = match[1];
+      max = Math.max(max, Number(match[2]));
+    }
+    result.set(c.key, { prefix, next: max + 1 });
+  }
+  return result;
+};
+
+/**
+ * Exact sum of non-negative decimal strings (no floating point), scaled to
+ * the longest fraction among the inputs.
+ */
+export const sumDecimalStrings = (values: string[]): string => {
+  const scale = Math.max(0, ...values.map((v) => v.split(".")[1]?.length ?? 0));
+  const toUnits = (v: string) => {
+    const [int = "0", frac = ""] = v.split(".");
+    return BigInt(int + frac.padEnd(scale, "0"));
+  };
+  const total = values.reduce((sum, v) => sum + toUnits(v), 0n).toString();
+  if (scale === 0) return total;
+  const padded = total.padStart(scale + 1, "0");
+  return `${padded.slice(0, -scale)}.${padded.slice(-scale)}`;
+};

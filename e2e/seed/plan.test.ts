@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { type Scenario, allScenarios, scenarios } from "../fixtures/scenarios";
 import {
+  certificateNumbering,
   isFraction,
   issuedByClass,
   reservedByClass,
+  sumDecimalStrings,
   toDate,
   toShares,
   validateScenarios,
@@ -107,6 +109,29 @@ describe("plan helpers", () => {
     expect(() => validateScenarios([s])).toThrow(/fraction/);
     expect(isFraction("0.2")).toBe(true);
     expect(isFraction("0", { allowZero: false })).toBe(false);
+  });
+
+  it("derives certificate numbering per class", () => {
+    const numbering = certificateNumbering(scenarios.usStartup);
+    expect(numbering.get("common")).toEqual({ prefix: "CS", next: 3 });
+    expect(numbering.get("seed")).toEqual({ prefix: "PS", next: 2 });
+    expect(certificateNumbering(scenarios.brLtda).get("quotas")).toEqual({
+      prefix: "Q",
+      next: 3,
+    });
+  });
+
+  it("sums decimal strings exactly", () => {
+    expect(sumDecimalStrings(["0.1", "0.2"])).toBe("0.3");
+    expect(sumDecimalStrings(["2000000.00", "750000.5"])).toBe("2750000.50");
+    expect(sumDecimalStrings(["0.00001", "0.00001"])).toBe("0.00002");
+    expect(sumDecimalStrings(["7", "8"])).toBe("15");
+  });
+
+  it("rejects malformed certificate ids", () => {
+    const s = clone(scenarios.brLtda);
+    s.shares[0] = { ...s.shares[0]!, certificateId: "Q1" };
+    expect(() => certificateNumbering(s)).toThrow(/<prefix>-<n>/);
   });
 
   it("rejects invalid money", () => {

@@ -1,11 +1,19 @@
 /**
  * Dedicated E2E seed. Writes the fictional scenarios from
- * `e2e/fixtures/scenarios.ts` into the database pointed to by DATABASE_URL.
+ * `e2e/fixtures/scenarios.ts` into the database pointed to by DATABASE_URL,
+ * following the cap table contract (src/lib/captable/CONTRACT.md):
  *
- * It never deletes anything: the securities ledger is append-only and
- * stakeholders are delete-restricted, so a scenario is seeded only when its
- * company does not exist yet (each scenario in its own transaction). To start
- * from scratch, reset the dedicated E2E database:
+ * - money as exact decimal strings (Prisma Decimal) with an ISO-4217 currency;
+ * - `CompanySettings` per company (jurisdiction pack, entity type, currency,
+ *   locale) and the optional group link (`parentCompanyId`, `ownershipPct`);
+ * - every source record (share, option, SAFE, note, round investment) has a
+ *   POSTED `SecurityTransaction` ISSUANCE row, written in the same DB
+ *   transaction, so engine projections match the seeded registers.
+ *
+ * It never deletes anything: the ledger is append-only and stakeholders are
+ * delete-restricted, so a scenario is seeded only when its company does not
+ * exist yet (each scenario in its own transaction). To start from scratch,
+ * reset the dedicated E2E database:
  * `pnpm exec prisma migrate reset --force --skip-seed`.
  *
  * Run directly with `pnpm e2e:seed`, or implicitly via Playwright's global
@@ -15,21 +23,19 @@ import { type Prisma, PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import {
   E2E_DEFAULT_PASSWORD,
-  type Money,
   type Scenario,
   allScenarios,
 } from "../fixtures/scenarios";
-import { toDate, toShares, validateScenarios } from "./plan";
+import {
+  certificateNumbering,
+  sumDecimalStrings,
+  toDate,
+  toShares,
+  validateScenarios,
+} from "./plan";
 
 export const e2ePassword = () =>
   process.env.E2E_PASSWORD ?? E2E_DEFAULT_PASSWORD;
-
-/**
- * The current schema still stores money as Float. This is the single place
- * where fixture decimals are narrowed; it goes away once money columns are
- * Decimal.
- */
-const legacyFloat = (money: Money) => Number(money.amount);
 
 /**
  * Returns the scenarios that still need seeding. Fails loudly when the e-mail
@@ -66,12 +72,32 @@ const pendingScenarios = async (db: PrismaClient, scenarios: Scenario[]) => {
   return pending;
 };
 
+/** Resolves a subsidiary's parent company id (parents are seeded first). */
+const resolveParentId = async (
+  db: Prisma.TransactionClient,
+  scenario: Scenario,
+  scenarios: Scenario[],
+) => {
+  if (!scenario.parent) return null;
+  const parentKey = scenario.parent.scenario;
+  const parent = scenarios.find((s) => s.key === parentKey);
+  if (!parent) throw new Error(`${scenario.key}: unknown parent ${parentKey}`);
+  const row = await db.company.findUnique({
+    where: { publicId: parent.publicId },
+    select: { id: true },
+  });
+  if (!row) throw new Error(`${scenario.key}: parent ${parentKey} not seeded`);
+  return row.id;
+};
+
 const seedScenario = async (
   db: Prisma.TransactionClient,
   scenario: Scenario,
+  scenarios: Scenario[],
   passwordHash: string,
 ) => {
   const { company: c } = scenario;
+  const parentCompanyId = await resolveParentId(db, scenario, scenarios);
 
   const company = await db.company.create({
     data: {
@@ -86,6 +112,18 @@ const seedScenario = async (
       state: c.state,
       zipcode: c.zipcode,
       country: c.country,
+      parentCompanyId,
+      ownershipPct: scenario.parent?.ownershipPct ?? null,
+    },
+  });
+
+  await db.companySettings.create({
+    data: {
+      companyId: company.id,
+      jurisdictionCode: c.jurisdictionCode,
+      entityType: c.entityType,
+      functionalCurrency: c.functionalCurrency,
+      locale: c.locale,
     },
   });
 
@@ -98,7 +136,7 @@ const seedScenario = async (
     },
   });
 
-  await db.member.create({
+  const member = await db.member.create({
     data: {
       userId: user.id,
       companyId: company.id,
@@ -110,23 +148,48 @@ const seedScenario = async (
     },
   });
 
+  /** Common fields of every POSTED ledger row written by the seed. */
+  const ledger = (
+    data: Omit<
+      Prisma.SecurityTransactionUncheckedCreateInput,
+      "companyId" | "status" | "type" | "createdById"
+    >,
+  ) =>
+    db.securityTransaction.create({
+      data: {
+        ...data,
+        type: "ISSUANCE",
+        status: "POSTED",
+        companyId: company.id,
+        createdById: member.id,
+        approvedById: member.id,
+        approvalDate: data.effectiveDate,
+        notes: "E2E seed (fictional)",
+      },
+    });
+
+  const numbering = certificateNumbering(scenario);
   const classIds = new Map<string, string>();
   for (const [idx, sc] of scenario.shareClasses.entries()) {
+    const certs = numbering.get(sc.key);
     const created = await db.shareClass.create({
       data: {
         idx: idx + 1,
         name: sc.name,
         classType: sc.classType,
         prefix: sc.prefix,
+        certificatePrefix: certs?.prefix ?? null,
+        nextCertificateNumber: certs?.next ?? 1,
         initialSharesAuthorized: toShares(sc.authorized),
         boardApprovalDate: toDate(c.incorporationDate),
         stockholderApprovalDate: toDate(c.incorporationDate),
         votesPerShare: 1,
-        parValue: legacyFloat(sc.parValue),
-        pricePerShare: legacyFloat(sc.pricePerShare),
+        parValue: sc.parValue.amount,
+        pricePerShare: sc.pricePerShare.amount,
+        currency: sc.parValue.currency,
         seniority: sc.seniority,
-        liquidationPreferenceMultiple: sc.classType === "PREFERRED" ? 1 : 0,
-        participationCapMultiple: 0,
+        liquidationPreferenceMultiple: sc.classType === "PREFERRED" ? "1" : "0",
+        participationCapMultiple: "0",
         companyId: company.id,
       },
     });
@@ -156,23 +219,36 @@ const seedScenario = async (
   };
 
   for (const sh of scenario.shares) {
-    await db.share.create({
+    const quantity = toShares(sh.quantity);
+    const issueDate = toDate(sh.issueDate);
+    const share = await db.share.create({
       data: {
         status: "ACTIVE",
         certificateId: sh.certificateId,
-        quantity: Number(toShares(sh.quantity)),
-        pricePerShare: legacyFloat(sh.pricePerShare),
-        capitalContribution:
-          Number(sh.pricePerShare.amount) * Number(sh.quantity),
+        quantity,
+        pricePerShare: sh.pricePerShare.amount,
+        currency: sh.pricePerShare.currency,
         cliffMonths: sh.cliffMonths,
         vestingMonths: sh.vestingMonths,
-        issueDate: toDate(sh.issueDate),
-        vestingStartDate: toDate(sh.issueDate),
-        boardApprovalDate: toDate(sh.issueDate),
+        issueDate,
+        vestingStartDate: issueDate,
+        boardApprovalDate: issueDate,
         stakeholderId: id(holderIds, sh.stakeholder),
         shareClassId: id(classIds, sh.shareClass),
         companyId: company.id,
       },
+    });
+    await ledger({
+      kind: "SHARE",
+      effectiveDate: issueDate,
+      boardApprovalDate: issueDate,
+      quantity,
+      pricePerShare: sh.pricePerShare.amount,
+      currency: sh.pricePerShare.currency,
+      toStakeholderId: share.stakeholderId,
+      shareClassId: share.shareClassId,
+      shareId: share.id,
+      certificateNumber: sh.certificateId,
     });
   }
 
@@ -196,11 +272,13 @@ const seedScenario = async (
     const issueDate = toDate(o.issueDate);
     const expirationDate = new Date(issueDate);
     expirationDate.setUTCFullYear(expirationDate.getUTCFullYear() + 10);
-    await db.option.create({
+    const quantity = toShares(o.quantity);
+    const option = await db.option.create({
       data: {
         grantId: o.grantId,
-        quantity: Number(toShares(o.quantity)),
-        exercisePrice: legacyFloat(o.exercisePrice),
+        quantity,
+        exercisePrice: o.exercisePrice.amount,
+        currency: o.exercisePrice.currency,
         type: o.type,
         status: "ACTIVE",
         cliffMonths: o.cliffMonths,
@@ -215,75 +293,143 @@ const seedScenario = async (
         companyId: company.id,
       },
     });
+    await ledger({
+      kind: "OPTION",
+      effectiveDate: issueDate,
+      boardApprovalDate: issueDate,
+      quantity,
+      pricePerShare: o.exercisePrice.amount,
+      currency: o.exercisePrice.currency,
+      toStakeholderId: option.stakeholderId,
+      equityPlanId: option.equityPlanId,
+      optionId: option.id,
+    });
   }
 
   for (const safe of scenario.safes) {
-    await db.safe.create({
+    const issueDate = toDate(safe.issueDate);
+    const created = await db.safe.create({
       data: {
         publicId: safe.publicId,
         type: safe.type,
         status: "ACTIVE",
-        capital: legacyFloat(safe.capital),
-        valuationCap: safe.valuationCap
-          ? legacyFloat(safe.valuationCap)
-          : undefined,
-        discountRate: safe.discountRate ? Number(safe.discountRate) : undefined,
+        capital: safe.capital.amount,
+        currency: safe.capital.currency,
+        valuationCap: safe.valuationCap?.amount,
+        discountRate: safe.discountRate,
         safeTemplate: safe.discountRate ? "CUSTOM" : "POST_MONEY_CAP",
-        issueDate: toDate(safe.issueDate),
-        boardApprovalDate: toDate(safe.issueDate),
+        issueDate,
+        boardApprovalDate: issueDate,
         stakeholderId: id(holderIds, safe.stakeholder),
         companyId: company.id,
       },
     });
+    await ledger({
+      kind: "SAFE",
+      effectiveDate: issueDate,
+      boardApprovalDate: issueDate,
+      amount: safe.capital.amount,
+      currency: safe.capital.currency,
+      toStakeholderId: created.stakeholderId,
+      safeId: created.id,
+    });
   }
 
   for (const note of scenario.convertibles) {
-    await db.convertibleNote.create({
+    const issueDate = toDate(note.issueDate);
+    const created = await db.convertibleNote.create({
       data: {
         publicId: note.publicId,
         status: "ACTIVE",
         type: "NOTE",
-        capital: legacyFloat(note.capital),
-        conversionCap: note.conversionCap
-          ? legacyFloat(note.conversionCap)
-          : undefined,
-        discountRate: note.discountRate ? Number(note.discountRate) : undefined,
-        interestRate: note.interestRate ? Number(note.interestRate) : undefined,
+        capital: note.capital.amount,
+        currency: note.capital.currency,
+        conversionCap: note.conversionCap?.amount,
+        discountRate: note.discountRate,
+        interestRate: note.interestRate,
         additionalTerms: note.terms,
-        issueDate: toDate(note.issueDate),
-        boardApprovalDate: toDate(note.issueDate),
+        issueDate,
+        maturityDate: toDate(note.maturityDate),
+        boardApprovalDate: issueDate,
         stakeholderId: id(holderIds, note.stakeholder),
         companyId: company.id,
       },
     });
+    await ledger({
+      kind: "CONVERTIBLE_NOTE",
+      effectiveDate: issueDate,
+      boardApprovalDate: issueDate,
+      amount: note.capital.amount,
+      currency: note.capital.currency,
+      toStakeholderId: created.stakeholderId,
+      convertibleNoteId: created.id,
+      metadata: { instrumentKind: note.instrument },
+    });
   }
 
   for (const round of scenario.rounds) {
+    const closingDate = toDate(round.closingDate);
+    const fundingRound = await db.fundingRound.create({
+      data: {
+        name: round.name,
+        roundType: round.name.toUpperCase().replace(/\s+/g, "_"),
+        status: "CLOSED",
+        currency: round.pricePerShare.currency,
+        pricePerShare: round.pricePerShare.amount,
+        newMoney: sumDecimalStrings(round.investments.map((i) => i.amount.amount)),
+        closingDate,
+        boardApprovalDate: closingDate,
+        shareClassId: id(classIds, round.shareClass),
+        companyId: company.id,
+      },
+    });
+
     for (const inv of round.investments) {
-      await db.investment.create({
+      const shares = toShares(inv.shares);
+      const stakeholderId = id(holderIds, inv.stakeholder);
+      const shareClassId = id(classIds, round.shareClass);
+      const investment = await db.investment.create({
         data: {
-          amount: legacyFloat(inv.amount),
-          shares: toShares(inv.shares),
-          date: toDate(round.closingDate),
+          amount: inv.amount.amount,
+          currency: inv.amount.currency,
+          shares,
+          date: closingDate,
           comments: `${round.name} round`,
-          shareClassId: id(classIds, round.shareClass),
-          stakeholderId: id(holderIds, inv.stakeholder),
+          fundingRoundId: fundingRound.id,
+          shareClassId,
+          stakeholderId,
           companyId: company.id,
         },
       });
-      await db.share.create({
+      const share = await db.share.create({
         data: {
           status: "ACTIVE",
           certificateId: inv.certificateId,
-          quantity: Number(toShares(inv.shares)),
-          pricePerShare: legacyFloat(round.pricePerShare),
-          capitalContribution: legacyFloat(inv.amount),
-          issueDate: toDate(round.closingDate),
-          boardApprovalDate: toDate(round.closingDate),
-          stakeholderId: id(holderIds, inv.stakeholder),
-          shareClassId: id(classIds, round.shareClass),
+          quantity: shares,
+          pricePerShare: round.pricePerShare.amount,
+          capitalContribution: inv.amount.amount,
+          currency: inv.amount.currency,
+          issueDate: closingDate,
+          boardApprovalDate: closingDate,
+          stakeholderId,
+          shareClassId,
           companyId: company.id,
         },
+      });
+      await ledger({
+        kind: "SHARE",
+        effectiveDate: closingDate,
+        boardApprovalDate: closingDate,
+        quantity: shares,
+        pricePerShare: round.pricePerShare.amount,
+        amount: inv.amount.amount,
+        currency: inv.amount.currency,
+        toStakeholderId: stakeholderId,
+        shareClassId,
+        shareId: share.id,
+        investmentId: investment.id,
+        fundingRoundId: fundingRound.id,
+        certificateNumber: inv.certificateId,
       });
     }
   }
@@ -302,9 +448,10 @@ export const seedE2E = async (scenarios: Scenario[] = allScenarios) => {
     const pending = await pendingScenarios(db, scenarios);
     const passwordHash = await bcrypt.hash(e2ePassword(), 10);
     for (const scenario of pending) {
-      await db.$transaction((tx) => seedScenario(tx, scenario, passwordHash), {
-        timeout: 30_000,
-      });
+      await db.$transaction(
+        (tx) => seedScenario(tx, scenario, scenarios, passwordHash),
+        { timeout: 30_000 },
+      );
     }
     return pending.map((s) => s.key);
   } finally {
