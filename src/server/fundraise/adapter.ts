@@ -4,16 +4,12 @@ import {
   buildCapTable,
   modelPricedRound,
   ownershipFractions,
-  positionsAsOf,
-  shareClassStatesAsOf,
 } from "@/lib/captable";
 import { toDecimal } from "@/lib/captable/decimal";
-import { ledgerEntriesFromPrisma } from "@/lib/captable/from-prisma";
 import type {
   ConversionMethod,
   ConvertibleInstrument,
   InstrumentTemplate,
-  PositionsSnapshot,
 } from "@/lib/captable/types";
 import { instrumentTemplatesSchema } from "@/lib/company-settings";
 import type { PreRoundCapitalization } from "@/lib/fundraise/pro-forma";
@@ -27,6 +23,11 @@ import type {
   PrismaTransactionalClient,
   TPrismaOrTransaction,
 } from "@/server/db";
+import {
+  loadLedgerContext,
+  packContext,
+  snapshotAsOf,
+} from "@/server/transactions/ledger-context";
 import { postIssuance as postLedgerIssuance } from "@/server/transactions/ledger-writer";
 
 /**
@@ -37,10 +38,6 @@ import { postIssuance as postLedgerIssuance } from "@/server/transactions/ledger
 export const engine = { modelPricedRound, ownershipFractions };
 
 export type CompanyFundraiseSettings = {
-  /** False when the company has no CompanySettings row (pack defaults apply). */
-  configured: boolean;
-  charterAmendedAndRestated: boolean;
-  charterEffectiveDate: Date | null;
   jurisdictionCode: string;
   entityType: string;
   functionalCurrency: string;
@@ -61,8 +58,6 @@ export async function loadSettings(
       functionalCurrency: true,
       locale: true,
       instrumentTemplates: true,
-      charterAmendedAndRestated: true,
-      charterEffectiveDate: true,
     },
   });
   const pack = getPack(settings?.jurisdictionCode);
@@ -70,9 +65,6 @@ export async function loadSettings(
     settings?.instrumentTemplates ?? [],
   );
   return {
-    configured: settings !== null,
-    charterAmendedAndRestated: settings?.charterAmendedAndRestated ?? false,
-    charterEffectiveDate: settings?.charterEffectiveDate ?? null,
     jurisdictionCode: pack.code,
     entityType: settings?.entityType ?? pack.defaults.entityType,
     functionalCurrency:
@@ -88,144 +80,20 @@ export async function loadSettings(
 }
 
 /**
- * Positions as of a date. Ledger rows carry their linked Investment so cash
- * received in another currency is valued at the stored functional amount
- * instead of being mislabelled (CONTRACT.md, "Multiple currencies").
+ * Company snapshot for the jurisdiction pack as of a date, from the shared
+ * ledger context (also used by the ledger writer and compliance): engine
+ * positions with stored FX, per-class usage, pool, and the pack facts as of
+ * the date (charter, 409A history, restricted grants, offerings,
+ * convertibles). Without a settings row the charter is unknown (`undefined`)
+ * and packs ask the user to confirm it.
  */
-async function loadSnapshot(
-  db: TPrismaOrTransaction,
-  companyId: string,
-  functionalCurrency: string,
-  asOf: Date,
-): Promise<PositionsSnapshot> {
-  const [ledger, plans] = await Promise.all([
-    db.securityTransaction.findMany({
-      where: { companyId, status: "POSTED", effectiveDate: { lte: asOf } },
-      orderBy: [{ effectiveDate: "asc" }, { sequence: "asc" }],
-      include: { investment: { select: { amount: true, currency: true } } },
-    }),
-    db.equityPlan.findMany({
-      where: { companyId },
-      select: { id: true, shareClassId: true, initialSharesReserved: true },
-    }),
-  ]);
-  return positionsAsOf(
-    ledgerEntriesFromPrisma(ledger, functionalCurrency),
-    asOf,
-    {
-      functionalCurrency,
-      equityPlans: plans.map((p) => ({
-        id: p.id,
-        shareClassId: p.shareClassId,
-        reserved: p.initialSharesReserved,
-      })),
-    },
-  );
-}
-
 export async function loadPackContext(
   db: TPrismaOrTransaction,
   companyId: string,
-  settings: CompanyFundraiseSettings,
   asOf: Date,
 ): Promise<PackCompanyContext> {
-  const [snapshot, classes, valuation, safes, notes] = await Promise.all([
-    loadSnapshot(db, companyId, settings.functionalCurrency, asOf),
-    db.shareClass.findMany({
-      where: { companyId },
-      select: {
-        id: true,
-        name: true,
-        classType: true,
-        initialSharesAuthorized: true,
-        parValue: true,
-        authorizedInCharter: true,
-      },
-    }),
-    db.valuation.findFirst({
-      where: { companyId, effectiveDate: { lte: asOf } },
-      orderBy: { effectiveDate: "desc" },
-    }),
-    db.safe.findMany({ where: { companyId, status: "ACTIVE" } }),
-    db.convertibleNote.findMany({
-      where: { companyId, status: "ACTIVE", settledAt: null },
-    }),
-  ]);
-
-  const poolReserved = snapshot.pools.reduce((sum, p) => sum + p.reserved, 0n);
-
-  return {
-    asOf,
-    companyId,
-    jurisdictionCode: settings.jurisdictionCode,
-    entityType: settings.entityType,
-    functionalCurrency: settings.functionalCurrency,
-    poolReserved,
-    charter: buildCharter(settings, classes),
-    convertibles: [
-      ...safes.map((s) => ({
-        id: s.id,
-        stakeholderId: s.stakeholderId,
-        kind: "SAFE" as const,
-        templateCode: s.instrumentTemplateCode,
-        principal: toDecimal(s.capital),
-        currency: s.currency,
-        issueDate: s.issueDate,
-      })),
-      ...notes.map((n) => ({
-        id: n.id,
-        stakeholderId: n.stakeholderId,
-        kind: "CONVERTIBLE_NOTE" as const,
-        templateCode: n.instrumentTemplateCode,
-        principal: toDecimal(n.capital),
-        currency: n.currency,
-        issueDate: n.issueDate,
-        maturityDate: n.maturityDate,
-      })),
-    ],
-    shareClasses: shareClassStatesAsOf(
-      snapshot,
-      classes.map((c) => ({
-        id: c.id,
-        name: c.name,
-        kind: c.classType,
-        authorizedShares: c.initialSharesAuthorized,
-        parValue: toDecimal(c.parValue),
-      })),
-    ),
-    latestValuation: valuation
-      ? {
-          id: valuation.id,
-          type: valuation.type,
-          effectiveDate: valuation.effectiveDate,
-          expiresAt: valuation.expiresAt,
-          fmvPerShare: toDecimal(valuation.fmvPerShare),
-        }
-      : null,
-  };
-}
-
-/**
- * Charter facts for pack rules (e.g. US-DE: issuing a class the charter does
- * not authorize needs an amended & restated charter). Without a settings row
- * the facts are unknown, so `undefined` is passed and packs fall back to
- * asking the user to confirm.
- */
-export function buildCharter(
-  settings: Pick<
-    CompanyFundraiseSettings,
-    "configured" | "charterAmendedAndRestated" | "charterEffectiveDate"
-  >,
-  classes: ReadonlyArray<{ id: string; authorizedInCharter: boolean }>,
-): PackCompanyContext["charter"] {
-  if (!settings.configured) return undefined;
-  return {
-    amendedAndRestated: settings.charterAmendedAndRestated,
-    effectiveDate: settings.charterEffectiveDate,
-    authorizedClassIds: classes
-      .filter((c) => c.authorizedInCharter)
-      .map((c) => c.id),
-  };
+  const ctx = await loadLedgerContext(db, companyId);
+  return packContext(ctx, snapshotAsOf(ctx, asOf));
 }
 
 function safeMethod(
@@ -331,8 +199,8 @@ export async function loadPreRoundCapitalization(
   settings: CompanyFundraiseSettings,
   asOf: Date,
 ): Promise<PreRoundCapitalization & { assumptions: string[] }> {
-  const [snapshot, convertibles, stakeholders] = await Promise.all([
-    loadSnapshot(db, companyId, settings.functionalCurrency, asOf),
+  const [ledger, convertibles, stakeholders] = await Promise.all([
+    loadLedgerContext(db, companyId),
     loadConvertibles(db, companyId, settings),
     db.stakeholder.findMany({
       where: { companyId },
@@ -344,7 +212,9 @@ export async function loadPreRoundCapitalization(
     stakeholders.map((s) => [s.id, s.institutionName ?? s.name]),
   );
   // FD without convertibles: issued shares + outstanding options/warrants.
-  const table = buildCapTable(snapshot, { view: "FULLY_DILUTED" });
+  const table = buildCapTable(snapshotAsOf(ledger, asOf), {
+    view: "FULLY_DILUTED",
+  });
 
   return {
     asOf,
