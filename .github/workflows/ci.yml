@@ -233,13 +233,26 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
-  # Placeholder for MCP conformance + docs drift checks (owned by W11). Always
-  # reports a status; each step is a no-op until the matching package.json
-  # script ("mcp:conformance", "docs:drift") exists.
+  # MCP + OAuth conformance (owned by W11): boots the app against an empty
+  # Postgres and runs scripts/mcp-conformance.ts over real HTTP (discovery,
+  # DCR, PKCE code flow, refresh rotation, SDK client calling every tool with
+  # outputSchema validation). Also runs the docs drift check when present.
+  # Each step is skipped until its package.json script exists.
   mcp-conformance:
     name: mcp-conformance
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: captable
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: captable
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U captable"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - name: Detect scripts
@@ -255,9 +268,28 @@ jobs:
           [ "$docs" = true ] || echo "::notice::No 'docs:drift' script — skipping."
       - if: steps.detect.outputs.mcp == 'true' || steps.detect.outputs.docs == 'true'
         uses: ./.github/actions/setup
-      - name: MCP conformance
-        if: steps.detect.outputs.mcp == 'true'
-        run: pnpm run mcp:conformance
       - name: Docs drift
         if: steps.detect.outputs.docs == 'true'
         run: pnpm run docs:drift
+      - name: Migrate, build and start the app
+        if: steps.detect.outputs.mcp == 'true'
+        run: |
+          pnpm prisma migrate deploy
+          pnpm build
+          nohup pnpm start > /tmp/app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:3000/.well-known/oauth-authorization-server >/dev/null && exit 0
+            sleep 2
+          done
+          echo "::error::app did not become ready"; tail -100 /tmp/app.log; exit 1
+      - name: MCP conformance
+        if: steps.detect.outputs.mcp == 'true'
+        env:
+          MCP_BASE_URL: http://localhost:3000
+          # Ephemeral CI database only: lets the script create fictional
+          # fixtures and simulate consent (it revokes its grant at the end).
+          MCP_CONFORMANCE_SIMULATE_CONSENT: "1"
+        run: pnpm run mcp:conformance
+      - name: App log (on failure)
+        if: failure() && steps.detect.outputs.mcp == 'true'
+        run: tail -200 /tmp/app.log || true
