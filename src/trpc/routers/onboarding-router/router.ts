@@ -1,22 +1,25 @@
 import { generatePublicId } from "@/common/id";
+import { CorporateStructureError } from "@/lib/corporate-structure/schema";
+import { applyOnboardingPreset } from "@/server/corporate-structure/service";
 import { createTRPCRouter, withAuth } from "@/trpc/api/trpc";
-import { ZodOnboardingMutationSchema } from "./schema";
+import { ZodOnboardCompanyMutationSchema } from "./schema";
 
 import { Audit } from "@/server/audit";
 
 // HERE: Reusing this same router for new company, onboarding and edit company.
 export const onboardingRouter = createTRPCRouter({
   onboard: withAuth
-    .input(ZodOnboardingMutationSchema)
+    .input(ZodOnboardCompanyMutationSchema)
     .mutation(async ({ ctx, input }) => {
       const { userAgent, requestIp } = ctx;
       try {
         const { publicId } = await ctx.db.$transaction(async (tx) => {
           const publicId = generatePublicId();
 
+          const { jurisdiction, ...rest } = input;
           const company = await tx.company.create({
             data: {
-              ...input.company,
+              ...rest.company,
               incorporationDate: new Date(input.company.incorporationDate),
               publicId,
             },
@@ -62,6 +65,18 @@ export const onboardingRouter = createTRPCRouter({
             tx,
           );
 
+          if (jurisdiction) {
+            await applyOnboardingPreset(tx, company.id, jurisdiction, {
+              incorporationDate: company.incorporationDate,
+              actor: {
+                userId: user.id,
+                userName: user.name,
+                requestIp,
+                userAgent,
+              },
+            });
+          }
+
           await Audit.create(
             {
               action: "company.created",
@@ -82,6 +97,15 @@ export const onboardingRouter = createTRPCRouter({
 
         return { success: true, message: "successfully onboarded", publicId };
       } catch (error) {
+        if (error instanceof CorporateStructureError) {
+          // Preset problems (e.g. missing authorized shares): `code` is an
+          // i18n key the form shows localized.
+          return {
+            success: false,
+            message: error.message,
+            code: error.code,
+          };
+        }
         console.error("Error onboarding:", error);
         return {
           success: false,

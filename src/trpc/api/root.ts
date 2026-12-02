@@ -9,6 +9,7 @@ import { bucketRouter } from "../routers/bucket-router/router";
 import { createCaptableRouter } from "../routers/captable-router/router";
 import { commonRouter } from "../routers/common/router";
 import { companyRouter } from "../routers/company-router/router";
+import { companySettingsRouter } from "../routers/company-settings-router/router";
 import { conversionPreviewRouter } from "../routers/conversion-preview/router";
 import { convertibleNoteRouter } from "../routers/convertible-note/router";
 import { dataRoomRouter } from "../routers/data-room-router/router";
@@ -38,6 +39,7 @@ import { updateRouter } from "../routers/update/router";
 export const appRouter = createTRPCRouter({
   audit: auditRouter,
   company: companyRouter,
+  companySettings: companySettingsRouter,
   document: documentRouter,
   documentShare: documentShareRouter,
   onboarding: onboardingRouter,

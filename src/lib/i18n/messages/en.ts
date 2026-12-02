@@ -13,13 +13,29 @@ export const en = {
   "corporateStructure.noPermission":
     "You do not have permission to change company settings.",
 
+  "corporateStructure.error.lockedFields":
+    "Jurisdiction, entity type and functional currency cannot change once the company has securities or ledger transactions; a data migration is required.",
+  "corporateStructure.error.parentForbidden":
+    "You need permission to update company settings in the parent company too.",
+  "corporateStructure.error.groupCycle":
+    "A company cannot be its own parent or ancestor.",
+  "corporateStructure.error.groupTooDeep": "Group structure is too deep.",
+  "corporateStructure.error.unknownJurisdiction": "Unknown jurisdiction.",
+  "corporateStructure.error.entityTypeNotOffered":
+    "This entity type is not available in the chosen jurisdiction.",
+  "corporateStructure.error.templateNotOffered":
+    "An instrument template is not available in the chosen jurisdiction.",
+  "corporateStructure.error.authorizedRequired":
+    "Enter the authorized shares or quotas for every default class.",
+  "corporateStructure.error.conflict":
+    "The company settings changed at the same time. Please try again.",
   "corporateStructure.jurisdiction.title": "Jurisdiction",
   "corporateStructure.jurisdiction.description":
     "Rules, reports and deadlines come from the jurisdiction pack.",
   "corporateStructure.jurisdiction.label": "Jurisdiction",
   "corporateStructure.entityType.label": "Entity type",
   "corporateStructure.jurisdiction.changeWarning":
-    "Changing the jurisdiction or entity type changes validations and reports. Existing securities are kept.",
+    "Changing the jurisdiction, entity type or currency changes validations and reports. Existing share classes switch to the new currency but keep their names and par values: review them under Share classes.",
 
   "corporateStructure.currency.label": "Functional currency",
   "corporateStructure.currency.help":

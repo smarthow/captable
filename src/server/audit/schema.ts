@@ -10,6 +10,7 @@ export const AuditSchema = z.object({
 
     "company.created",
     "company.updated",
+    "companySettings.updated",
 
     "member.invited",
     "member.re-invited",
