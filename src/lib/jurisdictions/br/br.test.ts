@@ -342,15 +342,24 @@ describe("brYearEndPositionReport", () => {
     expect(r.rows[0]?.totalCostBasisBrl).toBe("5010.01");
   });
 
-  test("requires PTAX for foreign functional currency", () => {
+  test("requires PTAX only to convert fair values", () => {
     expect(() =>
       brYearEndPositionReport({
         year: 2026,
         functionalCurrency: "USD",
         stakeholders,
         holdings,
+        fairValuePerUnit: { "Series A": D("12.5") },
       }),
     ).toThrow(PtaxRequiredError);
+    const r = brYearEndPositionReport({
+      year: 2026,
+      functionalCurrency: "USD",
+      stakeholders,
+      holdings,
+    });
+    expect(r.exchangeRate).toBeNull();
+    expect(r.rows[0]?.totalCostBasisBrl).toBe("26052.03");
   });
 
   test("warns when the PTAX date is not at year end", () => {
