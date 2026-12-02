@@ -6,7 +6,10 @@ import GroupStructureCard from "@/components/dashboard/overview/group-structure-
 import SummaryTable from "@/components/dashboard/overview/summary-table";
 import OverviewCard from "@/components/dashboard/overview/top-card";
 import { UnAuthorizedState } from "@/components/ui/un-authorized-state";
-import { buildComplianceCalendar } from "@/lib/compliance/calendar";
+import {
+  buildComplianceCalendar,
+  timeZoneForJurisdiction,
+} from "@/lib/compliance/calendar";
 import { createTranslator } from "@/lib/i18n";
 import {
   formatMoney,
@@ -50,21 +53,37 @@ const OverviewPage = async ({
   }
 
   const now = new Date();
-  const [overview, group, complianceEvents] = await Promise.all([
+  const [overview, group, complianceSource] = await Promise.all([
     loadOverview({ db, companyId: user.companyId, asOf: todayUtc() }),
     loadGroupStructure({ db, companyId: user.companyId, userId: user.id }),
     // Same `captable:read` gate as the rest of the overview. A failure here
     // hides the card instead of breaking the page.
-    getComplianceEvents(user.companyId, now).catch((error: unknown) => {
+    Promise.all([
+      getComplianceEvents(user.companyId, now),
+      db.companySettings.findUnique({
+        where: { companyId: user.companyId },
+        select: { jurisdictionCode: true },
+      }),
+    ]).catch((error: unknown) => {
       console.error("Failed to load compliance events", error);
       return null;
     }),
   ]);
 
   const { locale } = overview;
-  const compliance =
-    complianceEvents &&
-    buildComplianceCalendar(complianceEvents, now, createTranslator(locale));
+  const compliance = (() => {
+    if (!complianceSource) return null;
+    try {
+      const [events, settings] = complianceSource;
+      return buildComplianceCalendar(events, now, createTranslator(locale), {
+        locale,
+        timeZone: timeZoneForJurisdiction(settings?.jurisdictionCode),
+      });
+    } catch (error) {
+      console.error("Failed to build the compliance calendar", error);
+      return null;
+    }
+  })();
 
   // Holding companies may have no equity of their own yet: still show the group.
   if (overview.isEmpty) {

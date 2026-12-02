@@ -69,6 +69,14 @@ export const ptBR: Record<MessageKey, string> = {
   "compliance.dueToday": "vence hoje",
   "compliance.daysLeft": "em {days} dias",
   "compliance.daysOverdue": "{days} dias em atraso",
+  "compliance.daysLeft.one": "em 1 dia",
+  "compliance.daysOverdue.one": "1 dia em atraso",
+  "param.instrument.BR_MUTUO_CONVERSIVEL": "Mútuo conversível",
+  "param.instrument.BR_INVESTIMENTO_ANJO": "Contrato de investimento-anjo",
+  "param.instrument.CONVERTIBLE_NOTE": "Nota conversível",
+  "param.instrument.POST_MONEY_SAFE": "SAFE post-money",
+  "param.instrument.PRE_MONEY_SAFE": "SAFE pre-money",
+  "param.instrument.SAFE": "SAFE",
   "compliance.more": "+{count} outros",
 
   "onboarding.jurisdiction.title": "Onde a empresa está constituída?",
@@ -159,8 +167,9 @@ export const ptBR: Record<MessageKey, string> = {
   "br.annual_meeting_overdue":
     "Reunião ou assembleia anual de sócios em atraso (contas não aprovadas)",
   "br.annual_meeting_overdue_sa": "Assembleia geral ordinária (AGO) em atraso",
-  "br.junta_registration": "Arquivamento na Junta Comercial – {title}",
-  "br.convertible_maturity": "Vencimento – {title}",
+  "br.junta_registration":
+    "Arquivamento na Junta Comercial – {act} (assinado em {date})",
+  "br.convertible_maturity": "Vencimento – {instrument}, {amount}",
 
   "core.negative_quantity": "A quantidade não pode ser negativa.",
   "core.zero_quantity": "A quantidade deve ser maior que zero.",

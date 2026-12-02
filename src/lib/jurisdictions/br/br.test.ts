@@ -295,12 +295,16 @@ describe("BR compliance", () => {
       convertibles: [
         {
           instrumentId: "m1",
-          title: "Mútuo A",
+          instrument: "BR_MUTUO_CONVERSIVEL",
+          amount: "100000.00",
+          currency: "BRL",
           maturityDate: day("2027-01-15"),
         },
         {
           instrumentId: "m0",
-          title: "Mútuo antigo",
+          instrument: "BR_MUTUO_CONVERSIVEL",
+          amount: "100000.00",
+          currency: "BRL",
           maturityDate: day("2026-01-15"),
         },
       ],
@@ -338,15 +342,30 @@ describe("BR compliance params", () => {
       convertibles: [
         {
           instrumentId: "m1",
-          title: "Mútuo A",
+          instrument: "BR_MUTUO_CONVERSIVEL",
+          amount: "100000.00",
+          currency: "BRL",
           maturityDate: day("2027-01-15"),
         },
       ],
     });
     expect(events.map((e) => [e.code, e.params])).toEqual([
-      ["br.junta_registration", { title: "Aumento de capital" }],
-      ["br.junta_registration", { title: "Eleição de diretoria" }],
-      ["br.convertible_maturity", { title: "Mútuo A" }],
+      [
+        "br.junta_registration",
+        { act: "Aumento de capital", date: "2026-11-20" },
+      ],
+      [
+        "br.junta_registration",
+        { act: "Eleição de diretoria", date: "2026-11-21" },
+      ],
+      [
+        "br.convertible_maturity",
+        {
+          instrument: "BR_MUTUO_CONVERSIVEL",
+          amount: "100000.00",
+          currency: "BRL",
+        },
+      ],
       ["br.annual_shareholders_meeting", undefined],
     ]);
     expect(events[0]?.title).toBe(
