@@ -56,6 +56,7 @@ export interface ReportCapTable {
   asOf: Date;
   view: ReportCapTableView;
   currency: string;
+  /** Share classes existing at `asOf`, with `issuedShares` as of `asOf`. */
   shareClasses: ReportShareClass[];
   holdings: ReportCapTableHolding[];
   /** Unallocated pool shares (fully-diluted view only, else 0n). */

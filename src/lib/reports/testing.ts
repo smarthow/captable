@@ -1,4 +1,8 @@
-import type { ReportCapTable, ReportDataSource } from "./data-source";
+import type {
+  ReportCapTable,
+  ReportDataSource,
+  ReportShareClass,
+} from "./data-source";
 /**
  * Test helpers for report definitions (core and jurisdiction packs).
  * Data is entirely fictional. Not imported by application code.
@@ -26,31 +30,33 @@ export const FIXTURE_COMPANY: ReportCompany = {
 
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
+export const FIXTURE_SHARE_CLASSES: ReportShareClass[] = [
+  {
+    id: "sc_common",
+    name: "Common",
+    prefix: "CS",
+    classType: "COMMON",
+    authorizedShares: 10_000_000n,
+    issuedShares: 8_000_000n,
+    parValue: fixedDecimal("0.00001"),
+    currency: "USD",
+  },
+  {
+    id: "sc_seed",
+    name: "Series Seed Preferred",
+    prefix: "PS",
+    classType: "PREFERRED",
+    authorizedShares: 2_000_000n,
+    issuedShares: 1_500_000n,
+    parValue: fixedDecimal("0.00001"),
+    currency: "USD",
+  },
+];
+
 export const createFixtureDataSource = (
   overrides: Partial<ReportDataSource> = {},
 ): ReportDataSource => ({
-  shareClasses: async () => [
-    {
-      id: "sc_common",
-      name: "Common",
-      prefix: "CS",
-      classType: "COMMON",
-      authorizedShares: 10_000_000n,
-      issuedShares: 8_000_000n,
-      parValue: fixedDecimal("0.00001"),
-      currency: "USD",
-    },
-    {
-      id: "sc_seed",
-      name: "Series Seed Preferred",
-      prefix: "PS",
-      classType: "PREFERRED",
-      authorizedShares: 2_000_000n,
-      issuedShares: 1_500_000n,
-      parValue: fixedDecimal("0.00001"),
-      currency: "USD",
-    },
-  ],
+  shareClasses: async () => FIXTURE_SHARE_CLASSES,
   stakeholders: async () => [
     {
       id: "sh_1",
@@ -77,7 +83,7 @@ export const createFixtureDataSource = (
     asOf,
     view,
     currency: "USD",
-    shareClasses: [],
+    shareClasses: FIXTURE_SHARE_CLASSES,
     holdings: [
       {
         stakeholderId: "sh_1",
