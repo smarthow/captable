@@ -13,6 +13,20 @@ export const en = {
   "corporateStructure.noPermission":
     "You do not have permission to change company settings.",
 
+  "corporateStructure.error.lockedFields":
+    "Jurisdiction, entity type and functional currency cannot change once the company has securities or ledger transactions; a data migration is required.",
+  "corporateStructure.error.parentForbidden":
+    "You need permission to update company settings in the parent company too.",
+  "corporateStructure.error.groupCycle":
+    "A company cannot be its own parent or ancestor.",
+  "corporateStructure.error.groupTooDeep": "Group structure is too deep.",
+  "corporateStructure.error.unknownJurisdiction": "Unknown jurisdiction.",
+  "corporateStructure.error.entityTypeNotOffered":
+    "This entity type is not available in the chosen jurisdiction.",
+  "corporateStructure.error.templateNotOffered":
+    "An instrument template is not available in the chosen jurisdiction.",
+  "corporateStructure.error.authorizedRequired":
+    "Enter the authorized shares or quotas for every default class.",
   "corporateStructure.jurisdiction.title": "Jurisdiction",
   "corporateStructure.jurisdiction.description":
     "Rules, reports and deadlines come from the jurisdiction pack.",

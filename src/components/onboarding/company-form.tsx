@@ -89,10 +89,16 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
   });
 
   const onBoardingMutation = api.onboarding.onboard.useMutation({
-    onSuccess: async ({ publicId }) => {
+    onSuccess: async (result) => {
+      // The mutation reports failures in the payload; never route to
+      // "/undefined".
+      if (!result.success || !("publicId" in result) || !result.publicId) {
+        toast.error(result.message);
+        return;
+      }
       await update();
 
-      router.push(`/${publicId}`);
+      router.push(`/${result.publicId}`);
     },
   });
 

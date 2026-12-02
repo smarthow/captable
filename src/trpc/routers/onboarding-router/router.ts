@@ -1,4 +1,5 @@
 import { generatePublicId } from "@/common/id";
+import { CorporateStructureError } from "@/lib/corporate-structure/schema";
 import { applyOnboardingPreset } from "@/server/corporate-structure/service";
 import { createTRPCRouter, withAuth } from "@/trpc/api/trpc";
 import { ZodOnboardCompanyMutationSchema } from "./schema";
@@ -96,6 +97,15 @@ export const onboardingRouter = createTRPCRouter({
 
         return { success: true, message: "successfully onboarded", publicId };
       } catch (error) {
+        if (error instanceof CorporateStructureError) {
+          // Preset problems (e.g. missing authorized shares): `code` is an
+          // i18n key the form shows localized.
+          return {
+            success: false,
+            message: error.message,
+            code: error.code,
+          };
+        }
         console.error("Error onboarding:", error);
         return {
           success: false,

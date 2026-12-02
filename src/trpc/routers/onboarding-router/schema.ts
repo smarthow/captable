@@ -1,4 +1,4 @@
-import { onboardingJurisdictionSchema } from "@/lib/corporate-structure";
+import { onboardingJurisdictionSchema } from "@/lib/corporate-structure/schema";
 import { z } from "zod";
 
 export const ZodOnboardingUserMutationSchema = z.object({
