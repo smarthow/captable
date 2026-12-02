@@ -17,14 +17,12 @@ import { MultipleStakeholdersModal } from "./stakeholder/multiple-stakeholders-m
 import { SingleStakeholdersModal } from "./stakeholder/single-stake-holder-modal";
 import { UpdateSingleStakeholderModal } from "./stakeholder/update-stakeholder-modal";
 import { TeamMemberModal } from "./team-member/team-member-modal";
-import { WipModal } from "./wip-modal";
 
 import { AddEsignDocumentModal } from "./esign-doc";
 import { InvestorModal } from "./investor/add-investor-modal";
 
 export const { pushModal, popModal, ModalProvider } = createPushModal({
   modals: {
-    WipModal,
     ShareClassModal,
     TeamMemberModal,
     UpdateSingleStakeholderModal,
