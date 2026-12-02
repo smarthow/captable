@@ -28,7 +28,13 @@ import { useForm } from "react-hook-form";
 import { dayjsExt } from "@/common/dayjs";
 import { uploadFile } from "@/common/uploads";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import {
+  type OnboardingJurisdictionState,
+  isOnboardingReady,
+  toOnboardingJurisdictionInput,
+} from "@/lib/corporate-structure/onboarding-form";
 import countries from "@/lib/countries";
+import { createTranslator, isMessageKey } from "@/lib/i18n";
 import { cn, isFileExists, validateFile } from "@/lib/utils";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/shared";
@@ -38,6 +44,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import Loading from "../common/loading";
 import { LinearCombobox } from "../ui/combobox";
+import { JurisdictionFields } from "./jurisdiction-fields";
 
 const formSchema = ZodOnboardingMutationSchema;
 
@@ -61,6 +68,10 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
   const router = useRouter();
   const [imageUrl, setImageUrl] = useState<string>(data?.company.logo ?? "");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isNewCompany = type === "onboarding" || type === "create";
+  const [jurisdiction, setJurisdiction] =
+    useState<OnboardingJurisdictionState | null>(null);
+  const [showJurisdictionErrors, setShowJurisdictionErrors] = useState(false);
 
   const form = useForm<TypeZodOnboardingMutationSchema>({
     resolver: zodResolver(formSchema),
@@ -93,7 +104,13 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
       // The mutation reports failures in the payload; never route to
       // "/undefined".
       if (!result.success || !("publicId" in result) || !result.publicId) {
-        toast.error(result.message);
+        // Typed preset errors carry an i18n key: show it in the language
+        // chosen for the company.
+        const code = "code" in result ? result.code : undefined;
+        const t = createTranslator(jurisdiction?.locale);
+        toast.error(
+          code && isMessageKey(code) ? t(code) : t("onboarding.error.generic"),
+        );
         return;
       }
       await update();
@@ -186,13 +203,26 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
   async function onSubmit(values: TypeZodOnboardingMutationSchema) {
     try {
       if (type === "create" || type === "onboarding") {
-        await onBoardingMutation.mutateAsync(values);
+        // Never create a company without an explicit jurisdiction (e.g.
+        // while the catalog is loading or failed to load).
+        if (!isOnboardingReady(jurisdiction)) {
+          setShowJurisdictionErrors(true);
+          return;
+        }
+        await onBoardingMutation.mutateAsync({
+          ...values,
+          jurisdiction: toOnboardingJurisdictionInput(jurisdiction),
+        });
       } else if (type === "edit") {
         await companySettingMutation.mutateAsync(values);
       }
     } catch (error) {
       console.error("Something went wrong", error);
-      toast.error("Failed submitting the form.");
+      toast.error(
+        isNewCompany
+          ? createTranslator(jurisdiction?.locale)("onboarding.error.submit")
+          : "Failed submitting the form.",
+      );
     }
   }
 
@@ -502,9 +532,19 @@ export const CompanyForm = ({ type, data }: CompanyFormProps) => {
             </div>
           </div>
 
+          {isNewCompany ? (
+            <div className="mt-8">
+              <JurisdictionFields
+                value={jurisdiction}
+                onChange={setJurisdiction}
+                showErrors={showJurisdictionErrors}
+              />
+            </div>
+          ) : null}
+
           <div className="mt-8 flex justify-end">
             <Button
-              disabled={!isDirty}
+              disabled={!isDirty || (isNewCompany && !jurisdiction)}
               loading={isSubmitting}
               loadingText="Submitting..."
               type="submit"

@@ -129,6 +129,16 @@ export const en = {
   "onboarding.jurisdiction.title": "Where is the company incorporated?",
   "onboarding.jurisdiction.description":
     "We pre-configure share classes, instruments and vesting for you. You can change everything later.",
+  "onboarding.jurisdiction.loading": "Loading jurisdictions…",
+  "onboarding.jurisdiction.loadError":
+    "Could not load jurisdictions. Reload the page to try again.",
+  "onboarding.error.generic":
+    "Something went wrong while creating the company. Please try again.",
+  "onboarding.error.submit":
+    "Could not submit the form. Check your connection and try again.",
+  "onboarding.authorized.label": "Authorized {unit} – {className}",
+  "onboarding.authorized.required":
+    "Enter a whole number greater than zero (at most 9,223,372,036,854,775,807).",
   "onboarding.preset.shareClasses": "Share classes",
   "onboarding.preset.instruments": "Instruments",
   "onboarding.preset.vesting": "Vesting",
