@@ -6,8 +6,10 @@
  * `src/lib/jurisdictions/<code>/`, add it to `BUILT_IN_PACKS` below and run
  * the shared contract suite (`runPackContract`) against it.
  */
+import { brPack } from "./br/pack";
 import { GENERIC_JURISDICTION_CODE, genericPack } from "./generic";
 import type { JurisdictionCode, JurisdictionPack } from "./types";
+import { usDePack } from "./us-de/pack";
 
 export * from "./types";
 export {
@@ -21,7 +23,19 @@ export {
   genericPack,
 } from "./generic";
 
-const BUILT_IN_PACKS: readonly JurisdictionPack[] = [genericPack];
+export { brPack } from "./br/pack";
+export { usDePack } from "./us-de/pack";
+export {
+  buildCompanyPresetFor,
+  jurisdictionPresets,
+  presetFor,
+} from "./presets";
+
+const BUILT_IN_PACKS: readonly JurisdictionPack[] = [
+  genericPack,
+  usDePack,
+  brPack,
+];
 
 const registry = new Map<JurisdictionCode, JurisdictionPack>(
   BUILT_IN_PACKS.map((p) => [p.code, p]),
