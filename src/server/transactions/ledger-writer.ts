@@ -188,7 +188,11 @@ export async function resolveActor(
 async function assertBelongs(
   tx: PrismaTransactionalClient,
   companyId: string,
-  refs: { stakeholderId?: string; shareClassId?: string },
+  refs: {
+    stakeholderId?: string;
+    shareClassId?: string;
+    instrument?: { kind: ConvertibleKind; id: string };
+  },
 ) {
   const issues: ValidationIssue[] = [];
   if (refs.stakeholderId) {
@@ -213,6 +217,21 @@ async function assertBelongs(
         code: "transactions.not_found",
         message: "Unknown share class",
         field: "shareClassId",
+        severity: "error",
+      });
+    }
+  }
+  if (refs.instrument) {
+    const { kind, id } = refs.instrument;
+    const n =
+      kind === "SAFE"
+        ? await tx.safe.count({ where: { id, companyId } })
+        : await tx.convertibleNote.count({ where: { id, companyId } });
+    if (!n) {
+      issues.push({
+        code: "transactions.not_found",
+        message: kind === "SAFE" ? "Unknown SAFE" : "Unknown convertible note",
+        field: "instrumentId",
         severity: "error",
       });
     }
@@ -371,6 +390,7 @@ export async function issueConvertible(
   const actor = await resolveActor(tx, input);
   await assertBelongs(tx, input.companyId, {
     stakeholderId: input.stakeholderId,
+    instrument: { kind: input.kind, id: input.instrumentId },
   });
   const [transactionId] = await commit(tx, actor, [
     {
@@ -394,6 +414,10 @@ export async function closeConvertible(
   input: CloseConvertibleInput,
 ): Promise<{ transactionId: string }> {
   const actor = await resolveActor(tx, input);
+  await assertBelongs(tx, input.companyId, {
+    stakeholderId: input.stakeholderId,
+    instrument: { kind: input.kind, id: input.instrumentId },
+  });
   const [transactionId] = await commit(tx, actor, [
     {
       ...emptyDraft(input, input.approvalDate ?? null),
@@ -433,6 +457,7 @@ export async function convertConvertible(
   await assertBelongs(tx, input.companyId, {
     stakeholderId: input.stakeholderId,
     shareClassId: input.shareClassId,
+    instrument: { kind: input.kind, id: input.instrumentId },
   });
 
   const price = toDecimal(input.pricePerShare);

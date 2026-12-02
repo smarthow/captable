@@ -95,7 +95,7 @@ async function reversalsOf(
 ): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const rows = await tx.securityTransaction.findMany({
-    where: { companyId, reversalOfId: { in: [...ids] } },
+    where: { companyId, status: "POSTED", reversalOfId: { in: [...ids] } },
     select: { id: true, reversalOfId: true },
   });
   const map = new Map<string, string>();
@@ -152,11 +152,18 @@ export async function listLedger(
 ): Promise<LedgerPageDto> {
   const cursor = input.cursor ? decodeLedgerCursor(input.cursor) : null;
   const rows = (await tx.securityTransaction.findMany({
-    where: buildLedgerWhere(
-      companyId,
-      input.filter,
-      cursor,
-    ) as Prisma.SecurityTransactionWhereInput,
+    // Only posted entries are the ledger. Non-posted rows mirror draft or
+    // pending security records (issuance-sync) and are managed there.
+    where: {
+      AND: [
+        { status: "POSTED" },
+        buildLedgerWhere(
+          companyId,
+          input.filter,
+          cursor,
+        ) as Prisma.SecurityTransactionWhereInput,
+      ],
+    },
     orderBy: LEDGER_ORDER_BY,
     take: input.limit + 1,
     include: rowInclude,
@@ -180,7 +187,7 @@ export async function getLedgerEntry(
   id: string,
 ): Promise<LedgerRowDto | null> {
   const row = (await tx.securityTransaction.findFirst({
-    where: { id, companyId },
+    where: { id, companyId, status: "POSTED" },
     include: rowInclude,
   })) as RowWithRelations | null;
   if (!row) return null;
@@ -305,6 +312,7 @@ async function persistDrafts(
     const linked = beforeInsert
       ? await beforeInsert(draft, certificateNumber)
       : undefined;
+    const storedCertificate = linked?.certificateNumber ?? certificateNumber;
 
     const created = await tx.securityTransaction.create({
       data: {
@@ -333,7 +341,7 @@ async function persistDrafts(
           ? idsByKey.get(draft.parentKey) ?? null
           : null,
         documentId: draft.documentId,
-        certificateNumber: linked?.certificateNumber ?? certificateNumber,
+        certificateNumber: storedCertificate,
         cancelledCertificateNumber: draft.cancelledCertificateNumber,
         createdById: actor.memberId,
         notes: draft.notes,
@@ -355,7 +363,7 @@ async function persistDrafts(
         } ${verb} ${draft.type.toLowerCase()} of ${
           draft.quantity
         } ${draft.kind.toLowerCase()} units${
-          certificateNumber ? ` (certificate ${certificateNumber})` : ""
+          storedCertificate ? ` (certificate ${storedCertificate})` : ""
         }${draft.reversalOfId ? ` reversing ${draft.reversalOfId}` : ""}${
           actor.via ? ` via ${actor.via}` : ""
         }`,
@@ -541,7 +549,11 @@ export async function reverseEntry(
   await lockCompanyLedger(tx, actor.companyId);
 
   const original = (await tx.securityTransaction.findFirst({
-    where: { id: input.transactionId, companyId: actor.companyId },
+    where: {
+      id: input.transactionId,
+      companyId: actor.companyId,
+      status: "POSTED",
+    },
     select: recordSelect,
   })) as RecordRow | null;
   if (!original) {
@@ -555,7 +567,11 @@ export async function reverseEntry(
   }
 
   const children = (await tx.securityTransaction.findMany({
-    where: { parentTransactionId: original.id, companyId: actor.companyId },
+    where: {
+      parentTransactionId: original.id,
+      companyId: actor.companyId,
+      status: "POSTED",
+    },
     select: recordSelect,
   })) as RecordRow[];
 

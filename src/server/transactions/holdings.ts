@@ -163,8 +163,16 @@ export async function loadHoldings(
     }
 
     if (p.securityId.includes(":")) {
-      const lot = lotById.get(p.securityId.slice(LEDGER_LOT_PREFIX.length));
-      const label = lot?.certificateNumber ?? "Ledger lot";
+      // Synthetic engine lots: `tx:<entryId>` (created by a ledger entry,
+      // e.g. a transfer) or `investment:<id>` (shares from an investment).
+      const lot = isLedgerLot(p.securityId)
+        ? lotById.get(p.securityId.slice(LEDGER_LOT_PREFIX.length))
+        : undefined;
+      const label =
+        lot?.certificateNumber ??
+        (p.securityId.startsWith("investment:")
+          ? "Investment lot"
+          : "Ledger lot");
       holdings.push({
         ...common,
         kind: "SHARE",

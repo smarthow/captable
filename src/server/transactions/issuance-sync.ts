@@ -214,6 +214,24 @@ export async function syncSecurityIssuance(
     return { transactionId: created.id, status: spec.status };
   }
 
+  // A hand-typed certificate on the record must not already be on the ledger
+  // (unique per company); report it as a validation issue, not a DB error.
+  if (spec.certificateNumber) {
+    const taken = await tx.securityTransaction.count({
+      where: { companyId, certificateNumber: spec.certificateNumber },
+    });
+    if (taken > 0) {
+      throw new LedgerWriteError([
+        {
+          code: "transactions.certificate_taken",
+          message: `Certificate ${spec.certificateNumber} is already recorded on the ledger. Use a different certificate number.`,
+          field: "certificateId",
+          severity: "error",
+        },
+      ]);
+    }
+  }
+
   // Becoming issued: replace the non-posted mirror with a validated, posted
   // entry written by the ledger writer.
   if (existing) {
