@@ -275,7 +275,9 @@ const failure = (issues: ValidationIssue[]): TransactionMutationResult => ({
 
 /**
  * Serializes ledger writes per company so validation sees every prior entry.
- * Transaction-scoped and re-entrant within the same transaction.
+ * Call it ONLY inside the transaction that performs the ledger write: the
+ * advisory lock is transaction-scoped (released at commit/rollback) and
+ * re-entrant within that transaction.
  */
 export async function lockCompanyLedger(
   tx: PrismaTransactionalClient,
