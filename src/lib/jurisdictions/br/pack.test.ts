@@ -250,4 +250,33 @@ describe("BR year-end position report", () => {
     );
     expect(String(doc.tables[1]?.rows[0]?.costBrl)).toBe("600");
   });
+
+  test("no cash invested (transfer/conversion) is unknown, never R$ 0,00", async () => {
+    const ctx = brContext(null);
+    const capTable = ctx.data.capTable;
+    const doc = await yearEndPositionReport.build(
+      {
+        ...ctx,
+        company: { ...ctx.company, functionalCurrency: "BRL" },
+        data: {
+          ...ctx.data,
+          capTable: async (opts) => {
+            const t = await capTable(opts);
+            return {
+              ...t,
+              holdings: t.holdings.map((h) => ({
+                ...h,
+                capitalInvested: fixedDecimal("0"),
+              })),
+            };
+          },
+        },
+      },
+      {},
+    );
+    const row = doc.tables[1]?.rows[0];
+    expect(row?.cost).toBeNull();
+    expect(row?.costBrl).toBeNull();
+    expect(doc.notes?.join(" ")).toContain("acquisition cost is unknown");
+  });
 });

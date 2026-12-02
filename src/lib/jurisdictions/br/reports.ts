@@ -1,10 +1,10 @@
+import { Decimal } from "@/lib/captable/decimal";
 import type {
   AnyReportDefinition,
   DecimalLike,
   ReportDefinition,
 } from "@/lib/reports/types";
 import { z } from "zod";
-import { Decimal } from "../shared/decimal";
 import { isoDate } from "../shared/rules";
 import { type PtaxRate, brYearEndPositionReport } from "./position-report";
 
@@ -100,7 +100,11 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
         id: s.id,
         name: s.name,
         taxResidence: s.country,
-        costBasis: invested.get(s.id) ?? null,
+        // Zero invested cash (e.g. units received by transfer or conversion)
+        // means the cost is unknown, never R$ 0,00.
+        costBasis: invested.get(s.id)?.greaterThan(0)
+          ? invested.get(s.id)
+          : null,
       })),
       holdings: capTable.holdings.flatMap((h) =>
         Object.entries(h.sharesByClassId).map(([classId, quantity]) => ({
@@ -174,7 +178,7 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
         "Only stakeholders whose country of tax residence is Brazil are included.",
         `Positions as of ${isoDate(
           yearEnd,
-        )}; cost basis is the capital invested.`,
+        )}; cost basis is the cash paid for issuances. Holdings received by transfer or conversion have no recorded cost and are left blank.`,
         "IRPF (bens e direitos) uses the historical BRL cost: each contribution converted at the PTAX of its payment date (Lei 14.754/2023). It is never converted at the year-end rate.",
         ...report.warnings.map((w) => w.message),
       ],

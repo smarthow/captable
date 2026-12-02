@@ -118,7 +118,7 @@ export const ptBR: Record<MessageKey, string> = {
   "br.paid_in_exceeds_capital":
     "O capital integralizado ({paidIn}) excede o capital social ({declared}).",
   "br.non_voting_preferred_limit":
-    "Ações preferenciais sem voto ({nonVoting}) excedem 50% do total de ações ({total}).",
+    "Ações preferenciais sem voto ou com voto restrito ({nonVoting}) excedem 50% do total de ações ({total}).",
   "br.authorized_capital_exceeded":
     "O capital subscrito ({subscribed}) excede o capital autorizado ({authorized}).",
   "br.anjo_principal_required":
@@ -133,6 +133,14 @@ export const ptBR: Record<MessageKey, string> = {
     "Emitir quotas altera o capital social: assine uma alteração contratual e arquive-a na Junta Comercial em até 30 dias.",
   "br.ltda_option_plan":
     "Quotas de Ltda não têm plano de opções estatutário; as opções são contratuais e o exercício exige alteração contratual.",
+  "br.cost_basis_missing":
+    "{name}: custo de aquisição desconhecido em pelo menos uma posição (por exemplo, recebida por transferência ou conversão); informe-o antes de declarar.",
+  "br.anjo_requires_me_epp":
+    "O contrato de investimento-anjo é exclusivo de microempresas e empresas de pequeno porte (ME/EPP).",
+  "br.anjo_invalid_months":
+    "{field} deve ser um número inteiro de meses ({value}).",
+  "br.anjo_contract_term":
+    "O contrato de participação pode durar no máximo 84 meses (7 anos).",
   "br.ptax_date_outside_year_end":
     "A data da PTAX {date} não está em dezembro de {year}.",
   "br.tax_residence_unknown":
@@ -148,6 +156,9 @@ export const ptBR: Record<MessageKey, string> = {
   "br.annual_meeting":
     "Reunião ou assembleia anual de sócios (aprovação de contas)",
   "br.annual_shareholders_meeting": "Assembleia geral ordinária (AGO)",
+  "br.annual_meeting_overdue":
+    "Reunião ou assembleia anual de sócios em atraso (contas não aprovadas)",
+  "br.annual_meeting_overdue_sa": "Assembleia geral ordinária (AGO) em atraso",
   "br.junta_registration": "Arquivamento na Junta Comercial – {title}",
   "br.convertible_maturity": "Vencimento – {title}",
 

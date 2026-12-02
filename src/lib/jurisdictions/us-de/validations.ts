@@ -1,4 +1,4 @@
-import type { Decimal } from "../shared/decimal";
+import type { Decimal } from "@/lib/captable/decimal";
 import {
   type RuleIssue,
   addMonths,
