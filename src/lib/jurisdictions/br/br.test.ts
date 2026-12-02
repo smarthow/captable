@@ -168,7 +168,7 @@ describe("BR compliance", () => {
     );
   });
 
-  test("aggregates meeting, Junta registration and maturities", () => {
+  test("aggregates meeting, Junta registration and maturities (incl. overdue)", () => {
     const events = brComplianceEvents({
       companyId: "co",
       entityType: "LTDA",
@@ -199,11 +199,15 @@ describe("BR compliance", () => {
         },
       ],
     });
-    expect(events.map((e) => [e.code, isoDate(e.dueDate)])).toEqual([
-      ["br.junta_registration", "2026-12-20"],
-      ["br.convertible_maturity", "2027-01-15"],
-      ["br.annual_meeting", "2027-04-30"],
-    ]);
+    expect(events.map((e) => [e.code, isoDate(e.dueDate), e.severity])).toEqual(
+      [
+        // Matured but still outstanding (not converted or repaid): overdue.
+        ["br.convertible_maturity", "2026-01-15", "error"],
+        ["br.junta_registration", "2026-12-20", "warning"],
+        ["br.convertible_maturity", "2027-01-15", "info"],
+        ["br.annual_meeting", "2027-04-30", "info"],
+      ],
+    );
   });
 });
 
@@ -220,12 +224,15 @@ describe("brYearEndPositionReport", () => {
       className: "Common",
       quantity: 1_000n,
       costBasis: D("10.005"),
+      // Historical cost: contributions converted at their payment-date PTAX.
+      costBasisBrl: D("52.03"),
     },
     {
       stakeholderId: "s1",
       className: "Series A",
       quantity: 500n,
       costBasis: D("5000"),
+      costBasisBrl: D("26000"),
     },
     {
       stakeholderId: "s2",
@@ -241,7 +248,7 @@ describe("brYearEndPositionReport", () => {
     },
   ];
 
-  test("converts resident positions with the PTAX rate", () => {
+  test("keeps historical BRL cost; year-end PTAX only converts fair value", () => {
     const r = brYearEndPositionReport({
       year: 2026,
       functionalCurrency: "usd",
@@ -255,12 +262,13 @@ describe("brYearEndPositionReport", () => {
     expect(r.rows.map((x) => x.stakeholderId)).toEqual(["s1"]);
     const row = r.rows[0];
     expect(row?.totalCostBasis).toBe("5010.01");
-    expect(row?.totalCostBasisBrl).toBe("27214.85");
+    // Not 5010.005 × 5.4321: cost basis never moves with the exchange rate.
+    expect(row?.totalCostBasisBrl).toBe("26052.03");
     expect(row?.lines[1]).toEqual({
       className: "Series A",
       quantity: "500",
       costBasis: "5000.00",
-      costBasisBrl: "27160.50",
+      costBasisBrl: "26000.00",
       fairValue: "6250.00",
       fairValueBrl: "33950.63",
     });
@@ -283,6 +291,46 @@ describe("brYearEndPositionReport", () => {
     expect(r.rows[0]?.totalCostBasis).toBe("1500.50");
   });
 
+  test("warns instead of converting when historical BRL cost is missing", () => {
+    const r = brYearEndPositionReport({
+      year: 2026,
+      functionalCurrency: "USD",
+      ptax: { rate: D("5.4321"), date: day("2026-12-31"), quote: "SELL" },
+      stakeholders: [{ id: "s1", name: "A", taxResidence: "BR" }],
+      holdings: [
+        {
+          stakeholderId: "s1",
+          className: "Common",
+          quantity: 10n,
+          costBasis: D("100"),
+        },
+      ],
+    });
+    expect(r.rows[0]?.lines[0]?.costBasisBrl).toBeNull();
+    expect(r.rows[0]?.totalCostBasisBrl).toBeNull();
+    expect(codes(r.warnings)).toEqual(["br.historical_brl_cost_missing"]);
+  });
+
+  test("uses a stakeholder-level historical BRL cost", () => {
+    const r = brYearEndPositionReport({
+      year: 2026,
+      functionalCurrency: "USD",
+      ptax: { rate: D("5.4321"), date: day("2026-12-31"), quote: "SELL" },
+      stakeholders: [
+        {
+          id: "s1",
+          name: "A",
+          taxResidence: "BR",
+          costBasis: D("100"),
+          costBasisBrl: D("520"),
+        },
+      ],
+      holdings: [{ stakeholderId: "s1", className: "Common", quantity: 10n }],
+    });
+    expect(r.rows[0]?.totalCostBasisBrl).toBe("520.00");
+    expect(r.warnings).toEqual([]);
+  });
+
   test("BRL functional currency needs no PTAX", () => {
     const r = brYearEndPositionReport({
       year: 2026,
@@ -294,15 +342,24 @@ describe("brYearEndPositionReport", () => {
     expect(r.rows[0]?.totalCostBasisBrl).toBe("5010.01");
   });
 
-  test("requires PTAX for foreign functional currency", () => {
+  test("requires PTAX only to convert fair values", () => {
     expect(() =>
       brYearEndPositionReport({
         year: 2026,
         functionalCurrency: "USD",
         stakeholders,
         holdings,
+        fairValuePerUnit: { "Series A": D("12.5") },
       }),
     ).toThrow(PtaxRequiredError);
+    const r = brYearEndPositionReport({
+      year: 2026,
+      functionalCurrency: "USD",
+      stakeholders,
+      holdings,
+    });
+    expect(r.exchangeRate).toBeNull();
+    expect(r.rows[0]?.totalCostBasisBrl).toBe("26052.03");
   });
 
   test("warns when the PTAX date is not at year end", () => {

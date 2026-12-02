@@ -34,7 +34,7 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
   id: "br.year-end-position",
   title: "Posição em 31/12 – residentes no Brasil",
   description:
-    "Year-end position of each Brazil-resident stakeholder in the functional currency and in BRL (PTAX), for IRPF and CBE declarations.",
+    "Year-end position of each Brazil-resident stakeholder with acquisition cost in the functional currency and historical cost in BRL, for IRPF and CBE declarations.",
   category: "tax",
   formats: ["pdf", "csv", "xlsx"],
   params: positionParams,
@@ -45,7 +45,7 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
       label: "PTAX rate (BRL per unit of functional currency)",
       kind: "decimal",
       currency: "BRL",
-      help: "Leave empty to use the PTAX quote on file for 31/12.",
+      help: "Reference only (fair values); the BRL cost basis is historical. Leave empty to use the quote on file for 31/12.",
     },
     { name: "ptaxDate", label: "PTAX quote date", kind: "date" },
   ],
@@ -121,10 +121,13 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
       summary: [
         { label: "Functional currency", value: report.functionalCurrency },
         {
-          label: "PTAX",
-          value: report.exchangeRateDate
-            ? `${report.exchangeRate} (${report.exchangeRateDate})`
-            : report.exchangeRate,
+          label: "Year-end PTAX (reference)",
+          value:
+            report.exchangeRate === null
+              ? "—"
+              : report.exchangeRateDate
+                ? `${report.exchangeRate} (${report.exchangeRateDate})`
+                : report.exchangeRate,
         },
       ],
       tables: [
@@ -155,7 +158,7 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
             },
             {
               key: "costBrl",
-              header: "Cost (BRL)",
+              header: "Historical cost (BRL)",
               type: "money",
               currency: "BRL",
             },
@@ -172,6 +175,7 @@ export const yearEndPositionReport: ReportDefinition<PositionParams> = {
         `Positions as of ${isoDate(
           yearEnd,
         )}; cost basis is the capital invested.`,
+        "IRPF (bens e direitos) uses the historical BRL cost: each contribution converted at the PTAX of its payment date (Lei 14.754/2023). It is never converted at the year-end rate.",
         ...report.warnings.map((w) => w.message),
       ],
     };

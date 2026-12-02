@@ -222,17 +222,27 @@ describe("BR year-end position report", () => {
     });
   });
 
-  test("uses the PTAX on file and only residents", async () => {
+  test("only residents; no year-end conversion of the cost basis", async () => {
     const doc = await yearEndPositionReport.build(brContext("5"), {});
     const cost = doc.tables[1]?.rows ?? [];
     expect(cost.map((r) => r.holder)).toEqual(["Residente Um"]);
-    expect(String(cost[0]?.costBrl)).toBe("3000");
+    // USD company without per-contribution BRL cost: empty, never 600 × 5.
+    expect(cost[0]?.costBrl).toBeNull();
+    expect(doc.notes?.join(" ")).toContain("historical acquisition cost");
     expect(doc.title).toContain("31/12/2026");
   });
 
-  test("fails clearly without any PTAX", async () => {
-    await expect(
-      yearEndPositionReport.build(brContext(null), {}),
-    ).rejects.toThrow(/PTAX/);
+  test("renders without any PTAX", async () => {
+    const doc = await yearEndPositionReport.build(brContext(null), {});
+    expect(doc.summary?.find((s) => s.label.includes("PTAX"))?.value).toBe("—");
+  });
+
+  test("BRL companies report the cost basis in BRL", async () => {
+    const ctx = brContext(null);
+    const doc = await yearEndPositionReport.build(
+      { ...ctx, company: { ...ctx.company, functionalCurrency: "BRL" } },
+      {},
+    );
+    expect(String(doc.tables[1]?.rows[0]?.costBrl)).toBe("600");
   });
 });
