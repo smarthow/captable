@@ -5,6 +5,7 @@ import {
   modelPricedRound,
   ownershipFractions,
   positionsAsOf,
+  shareClassStatesAsOf,
 } from "@/lib/captable";
 import { toDecimal } from "@/lib/captable/decimal";
 import { ledgerEntryFromPrisma } from "@/lib/captable/from-prisma";
@@ -135,21 +136,7 @@ export async function loadPackContext(
     }),
   ]);
 
-  const issued = new Map<string, bigint>();
-  for (const p of snapshot.positions) {
-    if (p.kind !== "SHARE" || !p.shareClassId) continue;
-    issued.set(p.shareClassId, (issued.get(p.shareClassId) ?? 0n) + p.quantity);
-  }
-  const reserved = new Map<string, bigint>();
-  let poolReserved = 0n;
-  for (const pool of snapshot.pools) {
-    const r = pool.granted + pool.available;
-    reserved.set(
-      pool.shareClassId,
-      (reserved.get(pool.shareClassId) ?? 0n) + r,
-    );
-    poolReserved += pool.reserved;
-  }
+  const poolReserved = snapshot.pools.reduce((sum, p) => sum + p.reserved, 0n);
 
   return {
     asOf,
@@ -180,15 +167,16 @@ export async function loadPackContext(
         maturityDate: n.maturityDate,
       })),
     ],
-    shareClasses: classes.map((c) => ({
-      id: c.id,
-      name: c.name,
-      kind: c.classType,
-      authorizedShares: c.initialSharesAuthorized,
-      issued: issued.get(c.id) ?? 0n,
-      reserved: reserved.get(c.id) ?? 0n,
-      parValue: toDecimal(c.parValue),
-    })),
+    shareClasses: shareClassStatesAsOf(
+      snapshot,
+      classes.map((c) => ({
+        id: c.id,
+        name: c.name,
+        kind: c.classType,
+        authorizedShares: c.initialSharesAuthorized,
+        parValue: toDecimal(c.parValue),
+      })),
+    ),
     latestValuation: valuation
       ? {
           id: valuation.id,
