@@ -317,6 +317,44 @@ describe("BR compliance", () => {
   });
 });
 
+describe("BR compliance params", () => {
+  test("S.A. uses the AGO code; events carry names for translation", () => {
+    const events = brComplianceEvents({
+      companyId: "co",
+      entityType: "SA",
+      asOf: day("2026-12-01"),
+      corporateActs: [
+        {
+          actId: "a1",
+          title: "Aumento de capital",
+          signedAt: day("2026-11-20"),
+        },
+        {
+          actId: "a2",
+          title: "Eleição de diretoria",
+          signedAt: day("2026-11-21"),
+        },
+      ],
+      convertibles: [
+        {
+          instrumentId: "m1",
+          title: "Mútuo A",
+          maturityDate: day("2027-01-15"),
+        },
+      ],
+    });
+    expect(events.map((e) => [e.code, e.params])).toEqual([
+      ["br.junta_registration", { title: "Aumento de capital" }],
+      ["br.junta_registration", { title: "Eleição de diretoria" }],
+      ["br.convertible_maturity", { title: "Mútuo A" }],
+      ["br.annual_shareholders_meeting", undefined],
+    ]);
+    expect(events[0]?.title).toBe(
+      "Arquivamento na Junta Comercial – Aumento de capital",
+    );
+  });
+});
+
 describe("brYearEndPositionReport", () => {
   const stakeholders = [
     { id: "s1", name: "Resident B", taxResidence: "BR" },
