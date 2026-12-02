@@ -3,6 +3,7 @@ import {
   addDays,
   compareDates,
   complianceEvent,
+  isoDate,
   rollToBusinessDay,
   toUtcDate,
 } from "../shared/rules";
@@ -19,7 +20,12 @@ export interface PendingCorporateAct {
 
 export interface ConvertibleMaturity {
   instrumentId: string;
-  title: string;
+  /** Instrument template code or kind, e.g. "BR_MUTUO_CONVERSIVEL". */
+  instrument: string;
+  /** Principal as a decimal string, e.g. "100000.00". */
+  amount: string;
+  /** ISO 4217 currency of the principal. */
+  currency: string;
   maturityDate: Date;
 }
 
@@ -159,7 +165,8 @@ export function brComplianceEvents(
         asOf: input.asOf,
         code: `${P}.junta_registration`,
         title: `Arquivamento na Junta Comercial – ${act.title}`,
-        params: { title: act.title },
+        // Raw values; the UI translates `act` and formats `date` by locale.
+        params: { act: act.title, date: isoDate(act.signedAt) },
         dueDate: juntaRegistrationDeadline(act.signedAt, input.holidays),
         relatedId: act.actId,
         reference: "Lei 8.934/94 arts. 32 e 36",
@@ -174,8 +181,13 @@ export function brComplianceEvents(
       complianceEvent({
         asOf: input.asOf,
         code: `${P}.convertible_maturity`,
-        title: `Vencimento – ${c.title}`,
-        params: { title: c.title },
+        title: `Vencimento – ${c.instrument} ${c.currency} ${c.amount}`,
+        // Raw values; the UI translates `instrument` and formats `amount`.
+        params: {
+          instrument: c.instrument,
+          amount: c.amount,
+          currency: c.currency,
+        },
         dueDate: c.maturityDate,
         relatedId: c.instrumentId,
         description:

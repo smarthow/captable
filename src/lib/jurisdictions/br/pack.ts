@@ -1,6 +1,6 @@
 import { genericPack } from "../generic";
 import { templatesForEntity } from "../shared/catalog";
-import { type RuleIssue, isoDate } from "../shared/rules";
+import type { RuleIssue } from "../shared/rules";
 import type {
   ComplianceEvent,
   JurisdictionPack,
@@ -114,7 +114,7 @@ function complianceBr(ctx: PackCompanyContext): ComplianceEvent[] {
       .filter((a) => a.registeredAt === null)
       .map((a) => ({
         actId: a.id,
-        title: `${a.kind}, ${isoDate(a.date)}`,
+        title: a.kind,
         signedAt: a.date,
       })),
     convertibles: (ctx.convertibles ?? []).flatMap((c) =>
@@ -122,9 +122,9 @@ function complianceBr(ctx: PackCompanyContext): ComplianceEvent[] {
         ? [
             {
               instrumentId: c.id,
-              title: `${c.templateCode ?? c.kind} ${
-                c.currency
-              } ${c.principal.toFixed(2)}`,
+              instrument: c.templateCode ?? c.kind,
+              amount: c.principal.toFixed(2),
+              currency: c.currency,
               maturityDate: c.maturityDate,
             },
           ]

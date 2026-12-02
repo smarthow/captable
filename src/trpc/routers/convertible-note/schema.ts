@@ -114,3 +114,19 @@ export const ZodTransitionConvertibleNoteSchema = z.object({
 export type TypeZodTransitionConvertibleNoteSchema = z.infer<
   typeof ZodTransitionConvertibleNoteSchema
 >;
+
+export const ZodConvertConvertibleNoteSchema = z.object({
+  id: z.string().min(1),
+  shareClassId: z.string().min(1),
+  conversionDate: z.string().date(),
+  roundPricePerShare: ZodDecimalString.refine((v) => Number(v) > 0, {
+    message: "Price per share must be greater than zero",
+  }),
+  companyCapitalization: z
+    .string()
+    .regex(/^[1-9]\d*$/, "Must be a positive whole number of shares"),
+  documentId: z.string().min(1).nullish(),
+});
+export type TypeZodConvertConvertibleNoteSchema = z.infer<
+  typeof ZodConvertConvertibleNoteSchema
+>;

@@ -202,14 +202,17 @@ function complianceUsDe(ctx: PackCompanyContext): ComplianceEvent[] {
       .filter((g) => g.hasVesting)
       .map((g) => ({
         grantId: g.id,
-        // The context has no stakeholder names; quantity and grant date tell
-        // grants apart (refs carry the grant id for the UI to resolve).
-        stakeholderName: `${g.quantity} sh, ${isoDate(g.grantDate)}`,
+        // Holder name when the server provides it; otherwise quantity and
+        // grant date tell grants apart.
+        stakeholderName:
+          g.stakeholderName ?? `${g.quantity} sh, ${isoDate(g.grantDate)}`,
         transferDate: g.grantDate,
       })),
     offerings: (ctx.offerings ?? []).map((o) => ({
       offeringId: o.id,
-      name: `${o.kind ?? "Regulation D offering"}, ${isoDate(o.firstSaleDate)}`,
+      name:
+        o.name ??
+        `${o.kind ?? "Regulation D offering"}, ${isoDate(o.firstSaleDate)}`,
       firstSaleDate: o.firstSaleDate,
     })),
   }).filter(

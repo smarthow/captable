@@ -40,6 +40,7 @@ import type { RouterOutputs } from "@/trpc/shared";
 import { RiFileDownloadLine, RiMore2Fill } from "@remixicon/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { pushModal } from "../../modals";
 import { SafeTableToolbar } from "./safe-table-toolbar";
 
 type Safe = RouterOutputs["safe"]["getSafes"]["data"];
@@ -276,6 +277,18 @@ export const columns: ColumnDef<Safe[number]>[] = [
           </div>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
+
+            <DropdownMenuItem
+              onSelect={() =>
+                pushModal("ConversionPreviewModal", {
+                  title: `Convert SAFE ${safe.publicId}`,
+                  subtitle: "Preview how this SAFE converts at a priced round.",
+                  instrument: { type: "SAFE", id: safe.id },
+                })
+              }
+            >
+              Preview conversion
+            </DropdownMenuItem>
 
             <DropdownMenuSeparator />
 
