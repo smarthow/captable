@@ -59,6 +59,18 @@ export const ptBR: Record<MessageKey, string> = {
   "corporateStructure.group.none": "Sem controladora",
   "corporateStructure.group.ownership": "Participação da controladora (%)",
 
+  "compliance.title": "Calendário de obrigações",
+  "compliance.description":
+    "Prazos legais das regras da jurisdição da empresa.",
+  "compliance.empty": "Nenhum prazo nos próximos 12 meses.",
+  "compliance.overdue": "Em atraso",
+  "compliance.dueSoon": "Vence em breve",
+  "compliance.upcoming": "Próximos",
+  "compliance.dueToday": "vence hoje",
+  "compliance.daysLeft": "em {days} dias",
+  "compliance.daysOverdue": "{days} dias em atraso",
+  "compliance.more": "+{count} outros",
+
   "onboarding.jurisdiction.title": "Onde a empresa está constituída?",
   "onboarding.jurisdiction.description":
     "Pré-configuramos classes, instrumentos e vesting para você. Tudo pode ser alterado depois.",

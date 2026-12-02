@@ -62,6 +62,19 @@ export const en = {
   "corporateStructure.group.ownership": "Parent ownership (%)",
 
   // Onboarding
+  // Compliance calendar (Overview)
+  "compliance.title": "Compliance calendar",
+  "compliance.description":
+    "Legal deadlines from the company's jurisdiction rules.",
+  "compliance.empty": "No deadlines in the next 12 months.",
+  "compliance.overdue": "Overdue",
+  "compliance.dueSoon": "Due soon",
+  "compliance.upcoming": "Upcoming",
+  "compliance.dueToday": "due today",
+  "compliance.daysLeft": "in {days} days",
+  "compliance.daysOverdue": "{days} days overdue",
+  "compliance.more": "+{count} more",
+
   "onboarding.jurisdiction.title": "Where is the company incorporated?",
   "onboarding.jurisdiction.description":
     "We pre-configure share classes, instruments and vesting for you. You can change everything later.",

@@ -1,10 +1,13 @@
 import ActivitiesCard from "@/components/dashboard/overview/activities-card";
+import ComplianceCalendarCard from "@/components/dashboard/overview/compliance-calendar-card";
 import DonutCard from "@/components/dashboard/overview/donut-card";
 import EmptyOverview from "@/components/dashboard/overview/empty";
 import GroupStructureCard from "@/components/dashboard/overview/group-structure-card";
 import SummaryTable from "@/components/dashboard/overview/summary-table";
 import OverviewCard from "@/components/dashboard/overview/top-card";
 import { UnAuthorizedState } from "@/components/ui/un-authorized-state";
+import { buildComplianceCalendar } from "@/lib/compliance/calendar";
+import { createTranslator } from "@/lib/i18n";
 import {
   formatMoney,
   formatRaisedBreakdown,
@@ -14,6 +17,7 @@ import {
 import { authorize } from "@/lib/rbac/authorize";
 import { withServerComponentSession } from "@/server/auth";
 import { db } from "@/server/db";
+import { getComplianceEvents } from "@/server/jurisdictions/compliance";
 import {
   loadGroupStructure,
   loadOverview,
@@ -45,12 +49,22 @@ const OverviewPage = async ({
     return <UnAuthorizedState />;
   }
 
-  const [overview, group] = await Promise.all([
+  const now = new Date();
+  const [overview, group, complianceEvents] = await Promise.all([
     loadOverview({ db, companyId: user.companyId, asOf: todayUtc() }),
     loadGroupStructure({ db, companyId: user.companyId, userId: user.id }),
+    // Same `captable:read` gate as the rest of the overview. A failure here
+    // hides the card instead of breaking the page.
+    getComplianceEvents(user.companyId, now).catch((error: unknown) => {
+      console.error("Failed to load compliance events", error);
+      return null;
+    }),
   ]);
 
   const { locale } = overview;
+  const compliance =
+    complianceEvents &&
+    buildComplianceCalendar(complianceEvents, now, createTranslator(locale));
 
   // Holding companies may have no equity of their own yet: still show the group.
   if (overview.isEmpty) {
@@ -60,6 +74,11 @@ const OverviewPage = async ({
         {group && (
           <section className="mx-auto mt-6 max-w-2xl">
             <GroupStructureCard group={group} locale={locale} />
+          </section>
+        )}
+        {compliance && (
+          <section className="mx-auto mt-6 max-w-2xl">
+            <ComplianceCalendarCard calendar={compliance} locale={locale} />
           </section>
         )}
       </>
@@ -114,6 +133,12 @@ const OverviewPage = async ({
           {group && (
             <section className="mt-6">
               <GroupStructureCard group={group} locale={locale} />
+            </section>
+          )}
+
+          {compliance && (
+            <section className="mt-6">
+              <ComplianceCalendarCard calendar={compliance} locale={locale} />
             </section>
           )}
         </div>
