@@ -1,3 +1,4 @@
+import { filterApiAccessible } from "@/server/api/authz";
 import { CompanySchema } from "@/server/api/schema/company";
 import { z } from "@hono/zod-openapi";
 import { authMiddleware, withAuthApiV1 } from "../../utils/endpoint-creator";
@@ -30,9 +31,19 @@ export const getMany = withAuthApiV1
       select: { companyId: true },
     });
 
+    // Only companies where the token's user may read the company (an ACTIVE,
+    // onboarded membership whose role grants company:read).
+    const readable = await filterApiAccessible(
+      membership,
+      "company",
+      "read",
+      userMemberships.map((item) => item.companyId),
+      db,
+    );
+
     const companies = await db.company.findMany({
       where: {
-        id: { in: userMemberships.map((item) => item.companyId) },
+        id: { in: readable },
       },
     });
 
