@@ -154,9 +154,48 @@ describe("US-DE pack", () => {
     expect(
       codes(ctx({ type: "transaction", transaction: option }, { valuations })),
     ).toContain("error:us-de.exercise_price_below_fmv");
+    // Valuations not provided by the server: verify, don't block the grant.
     expect(codes(ctx({ type: "transaction", transaction: option }))).toContain(
-      "error:us-de.409a_missing",
+      "warning:us-de.409a_missing",
     );
+    // Valuations provided and none is a 409A: a real error.
+    expect(
+      codes(
+        ctx({ type: "transaction", transaction: option }, { valuations: [] }),
+      ),
+    ).toContain("error:us-de.409a_missing");
+  });
+
+  test("as-converted check: only the subject's class; rounds don't double-count", () => {
+    const shareClasses = [
+      ...contractContext().shareClasses,
+      { ...preferred, issued: 1_900_000n },
+    ];
+    // An overflowing class the transaction doesn't touch is not reported.
+    expect(
+      codes(
+        ctx(
+          { type: "transaction", transaction: validShareIssuance() },
+          { shareClasses, asConvertedByClass: { class_a: 500_000n } },
+        ),
+      ),
+    ).not.toContain("error:us-de.authorized_shares_exceeded");
+    // Round issuances already include conversions.
+    expect(
+      codes(
+        ctx(
+          {
+            type: "round",
+            round: {
+              shareClassId: "class_common",
+              pricePerShare: new Decimal("1"),
+              issuances: [{ shareClassId: "class_common", quantity: 900_000n }],
+            },
+          },
+          { asConvertedByClass: { class_common: 900_000n } },
+        ),
+      ),
+    ).not.toContain("error:us-de.authorized_shares_exceeded");
   });
 
   test("compliance: 83(b) for vesting grants, Form D and annual report", () => {
@@ -234,6 +273,30 @@ describe("US-DE reports", () => {
     expect(doc.summary?.[0]?.value).toBe("Assumed Par Value Capital");
     // 12M authorized → $102,165 vs APVC minimum $400, plus $50 fee
     expect(doc.summary?.[3]?.value).toBe("USD 450.00");
+  });
+
+  test("franchise tax uses the share classes as of the report date", async () => {
+    const base = createFixtureDataSource();
+    const asOf = day("2025-12-31");
+    const data = createFixtureDataSource({
+      // "Now": a later issuance pushed authorized/issued much higher.
+      shareClasses: async () =>
+        (await base.shareClasses()).map((c) => ({
+          ...c,
+          authorizedShares: c.authorizedShares * 100n,
+          issuedShares: c.issuedShares * 100n,
+        })),
+      capTable: async (opts) => {
+        expect(opts.asOf).toEqual(asOf);
+        return await base.capTable(opts);
+      },
+    });
+    const doc = await franchiseTaxReport.build(
+      createFixtureContext({ data, asOf }),
+      { totalGrossAssets: "250000", largeCorporateFiler: false },
+    );
+    expect(doc.summary?.[3]?.value).toBe("USD 450.00");
+    expect(doc.notes?.join(" ")).toContain("Delaware LLCs");
   });
 
   test("83(b) report lists vesting share grants", async () => {
