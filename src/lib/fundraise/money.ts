@@ -1,4 +1,5 @@
 import { Decimal } from "@/lib/captable/decimal";
+import { currencyMinorUnits } from "./format";
 
 /** Strict decimal string: optional sign, digits, optional fractional part. */
 export const DECIMAL_STRING_REGEX = /^-?\d+(\.\d+)?$/;
@@ -6,22 +7,9 @@ export const DECIMAL_STRING_REGEX = /^-?\d+(\.\d+)?$/;
 /** ISO-4217 alphabetic code (three upper-case letters). */
 export const CURRENCY_REGEX = /^[A-Z]{3}$/;
 
-/**
- * Number of minor-unit digits for an ISO-4217 currency (USD → 2, JPY → 0,
- * BHD → 3). Uses Intl so we do not maintain our own table. Falls back to 2
- * for codes the runtime does not know.
- */
-export function currencyMinorUnits(currency: string): number {
-  try {
-    const digits = new Intl.NumberFormat("en", {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits;
-    return digits ?? 2;
-  } catch {
-    return 2;
-  }
-}
+// Intl-only helper, kept in format.ts so client components can use it
+// without pulling in Decimal.
+export { currencyMinorUnits };
 
 /**
  * Strict parser for user/API input: accepts Decimal instances or plain
