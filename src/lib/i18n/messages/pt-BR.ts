@@ -11,6 +11,20 @@ export const ptBR: Record<MessageKey, string> = {
   "corporateStructure.noPermission":
     "Você não tem permissão para alterar as configurações da empresa.",
 
+  "corporateStructure.readOnly":
+    "Somente leitura: você pode ver, mas não alterar, estas configurações.",
+  "corporateStructure.vesting.nameRequired": "Dê um nome ao modelo.",
+  "corporateStructure.vesting.frequencyMin":
+    "A frequência deve ser de pelo menos 1 mês.",
+  "corporateStructure.vesting.cliffExceedsTotal":
+    "O cliff não pode ser maior que o período de vesting.",
+  "corporateStructure.vesting.newName": "Novo modelo",
+  "corporateStructure.group.subsidiaries": "Subsidiárias",
+  "corporateStructure.group.noCandidates":
+    "Você não participa de outra empresa que possa ser a controladora.",
+  "locale.en-US": "English (United States)",
+  "locale.pt-BR": "Português (Brasil)",
+
   "corporateStructure.error.lockedFields":
     "Jurisdição, tipo societário e moeda funcional não podem mudar depois que a empresa tem títulos ou transações no ledger; é necessária uma migração de dados.",
   "corporateStructure.error.parentForbidden":
@@ -26,6 +40,19 @@ export const ptBR: Record<MessageKey, string> = {
     "Um modelo de instrumento não está disponível na jurisdição escolhida.",
   "corporateStructure.error.authorizedRequired":
     "Informe as ações ou quotas autorizadas de cada classe padrão.",
+  "corporateStructure.lockedNotice":
+    "Jurisdição, tipo societário e moeda funcional estão bloqueados porque a empresa já tem títulos ou transações no ledger. Alterá-los exige uma migração de dados.",
+  "corporateStructure.currency.invalid":
+    "Use um código ISO 4217 de três letras, por exemplo USD ou BRL.",
+  "corporateStructure.group.ownershipInvalid":
+    "Use um percentual entre 0 e 100, por exemplo 60 ou 62,5.",
+  "corporateStructure.group.hiddenParent":
+    "Uma empresa da qual você não participa",
+  "corporateStructure.group.removeParent": "Remover controladora",
+  "corporateStructure.group.parentReadOnly":
+    "Para trocar a controladora você precisa participar dela com permissão para alterar as configurações.",
+  "corporateStructure.group.hiddenSubsidiaries":
+    "+{count} subsidiárias das quais você não participa",
   "corporateStructure.error.conflict":
     "As configurações da empresa foram alteradas ao mesmo tempo. Tente novamente.",
   "corporateStructure.jurisdiction.title": "Jurisdição",

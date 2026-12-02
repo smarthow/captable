@@ -55,6 +55,7 @@ const catalog = () =>
       label: e.label,
       equityUnit: e.equityUnit,
       defaultShareClasses: e.defaultShareClasses,
+      enabledInstrumentTemplates: e.enabledInstrumentTemplates,
     })),
     instrumentTemplates: [...p.instrumentTemplates],
   }));

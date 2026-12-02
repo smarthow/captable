@@ -10,6 +10,8 @@ import {
   RiBankLine,
   RiBuildingFill,
   RiBuildingLine,
+  RiGovernmentFill,
+  RiGovernmentLine,
   RiGroup2Fill,
   RiGroup2Line,
   RiLock2Fill,
@@ -30,6 +32,12 @@ const companyNav = [
     href: "/settings/company",
     icon: RiBuildingLine,
     activeIcon: RiBuildingFill,
+  },
+  {
+    name: "Corporate structure",
+    href: "/settings/corporate-structure",
+    icon: RiGovernmentLine,
+    activeIcon: RiGovernmentFill,
   },
   {
     name: "Team",

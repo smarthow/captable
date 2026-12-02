@@ -13,6 +13,20 @@ export const en = {
   "corporateStructure.noPermission":
     "You do not have permission to change company settings.",
 
+  "corporateStructure.readOnly":
+    "Read-only: you can view but not change these settings.",
+  "corporateStructure.vesting.nameRequired": "Give the template a name.",
+  "corporateStructure.vesting.frequencyMin":
+    "Frequency must be at least 1 month.",
+  "corporateStructure.vesting.cliffExceedsTotal":
+    "The cliff cannot be longer than the vesting period.",
+  "corporateStructure.vesting.newName": "New template",
+  "corporateStructure.group.subsidiaries": "Subsidiaries",
+  "corporateStructure.group.noCandidates":
+    "You are not a member of any other company that could be the parent.",
+  "locale.en-US": "English (United States)",
+  "locale.pt-BR": "Português (Brasil)",
+
   "corporateStructure.error.lockedFields":
     "Jurisdiction, entity type and functional currency cannot change once the company has securities or ledger transactions; a data migration is required.",
   "corporateStructure.error.parentForbidden":
@@ -27,6 +41,18 @@ export const en = {
     "An instrument template is not available in the chosen jurisdiction.",
   "corporateStructure.error.authorizedRequired":
     "Enter the authorized shares or quotas for every default class.",
+  "corporateStructure.lockedNotice":
+    "Jurisdiction, entity type and functional currency are locked because the company already has securities or ledger transactions. Changing them requires a data migration.",
+  "corporateStructure.currency.invalid":
+    "Use a three-letter ISO 4217 code, e.g. USD or BRL.",
+  "corporateStructure.group.ownershipInvalid":
+    "Use a percentage between 0 and 100, e.g. 60 or 62.5.",
+  "corporateStructure.group.hiddenParent": "A company you are not a member of",
+  "corporateStructure.group.removeParent": "Remove parent",
+  "corporateStructure.group.parentReadOnly":
+    "To change the parent you must be a member of it with rights to update its settings.",
+  "corporateStructure.group.hiddenSubsidiaries":
+    "+{count} subsidiaries you are not a member of",
   "corporateStructure.error.conflict":
     "The company settings changed at the same time. Please try again.",
   "corporateStructure.jurisdiction.title": "Jurisdiction",
