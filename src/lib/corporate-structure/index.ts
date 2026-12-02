@@ -1,110 +1,57 @@
+/**
+ * Corporate structure settings: server-side helpers shared by the tRPC router,
+ * the onboarding flow and the services. Client code must import
+ * `@/lib/corporate-structure/schema` instead (this module pulls in the
+ * jurisdiction packs and decimal.js).
+ */
 import { Decimal } from "@/lib/captable/decimal";
-import {
-  MODULES,
-  type TCompanySettings,
-  currencyCodeSchema,
-  instrumentTemplatesSchema,
-  vestingTemplatesSchema,
-} from "@/lib/company-settings";
-import { SUPPORTED_LOCALES } from "@/lib/i18n";
+import type { TCompanySettings } from "@/lib/company-settings";
 import { getPack, hasPack } from "@/lib/jurisdictions";
 import type { CompanyPreset } from "@/lib/jurisdictions/shared/presets";
+import {
+  CorporateStructureError,
+  type CorporateStructureInput,
+  type settingsFields,
+} from "./schema";
+
+export * from "./schema";
+
+/** @deprecated use CorporateStructureError */
+export { CorporateStructureError as GroupStructureError } from "./schema";
+
 /**
- * Corporate structure settings: input validation and pure helpers shared by
- * the tRPC router, the onboarding flow and the settings page.
+ * The jurisdiction must exist and offer the entity type and every instrument
+ * template (server-side: needs the packs).
  */
-import { z } from "zod";
-
-const percentString = z
-  .string()
-  .trim()
-  .regex(/^\d{1,3}(\.\d{1,6})?$/, "Use a percentage such as 60 or 62.5")
-  .refine((v) => new Decimal(v).lessThanOrEqualTo(100), "Maximum is 100%");
-
-const settingsFields = {
-  jurisdictionCode: z.string().min(1),
-  entityType: z.string().min(1),
-  functionalCurrency: currencyCodeSchema,
-  locale: z.enum(SUPPORTED_LOCALES),
-  enabledModules: z.array(z.enum(MODULES)),
-  vestingTemplates: vestingTemplatesSchema,
-  instrumentTemplates: instrumentTemplatesSchema,
-};
-
-/** Entity type and instrument templates must be offered by the pack. */
-function refinePack(
-  v: {
-    jurisdictionCode: string;
-    entityType: string;
-    instrumentTemplates?: { code: string }[];
-  },
-  ctx: z.RefinementCtx,
-) {
+export function assertOfferedByPack(v: {
+  jurisdictionCode: string;
+  entityType: string;
+  instrumentTemplates?: readonly { code: string }[];
+}): void {
   if (!hasPack(v.jurisdictionCode)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["jurisdictionCode"],
-      message: `Unknown jurisdiction ${v.jurisdictionCode}`,
-    });
-    return;
+    throw new CorporateStructureError(
+      "corporateStructure.error.unknownJurisdiction",
+      { jurisdictionCode: v.jurisdictionCode },
+    );
   }
   const pack = getPack(v.jurisdictionCode);
   if (!pack.entityTypes.some((e) => e.code === v.entityType)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["entityType"],
-      message: `${v.entityType} is not an entity type of ${pack.code}`,
-    });
+    throw new CorporateStructureError(
+      "corporateStructure.error.entityTypeNotOffered",
+      { entityType: v.entityType },
+    );
   }
   const offered = new Set(pack.instrumentTypes.map((i) => i.code));
-  (v.instrumentTemplates ?? []).forEach((t, i) => {
-    if (!offered.has(t.code)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["instrumentTemplates", i, "code"],
-        message: `${t.code} is not offered by ${pack.code}`,
-      });
-    }
-  });
+  const missing = (v.instrumentTemplates ?? []).find(
+    (t) => !offered.has(t.code),
+  );
+  if (missing) {
+    throw new CorporateStructureError(
+      "corporateStructure.error.templateNotOffered",
+      { code: missing.code },
+    );
+  }
 }
-
-export const corporateStructureInputSchema = z
-  .object({
-    ...settingsFields,
-    parentCompanyId: z.string().min(1).nullable(),
-    /** Parent's ownership as a percentage string, e.g. "60". */
-    parentOwnershipPercent: percentString.nullable(),
-  })
-  .superRefine((v, ctx) => {
-    refinePack(v, ctx);
-    if (!v.parentCompanyId && v.parentOwnershipPercent) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["parentOwnershipPercent"],
-        message: "Choose a parent company first",
-      });
-    }
-  });
-
-export type CorporateStructureInput = z.infer<
-  typeof corporateStructureInputSchema
->;
-
-/** Onboarding: jurisdiction + entity type and authorized amount per class. */
-export const onboardingJurisdictionSchema = z
-  .object({
-    jurisdictionCode: z.string().min(1),
-    entityType: z.string().min(1),
-    functionalCurrency: currencyCodeSchema,
-    locale: z.enum(SUPPORTED_LOCALES),
-    /** Authorized shares/quotas per default class (bigint as string). */
-    authorizedShares: z.array(z.string().regex(/^\d+$/, "Whole number")),
-  })
-  .superRefine((v, ctx) => refinePack(v, ctx));
-
-export type OnboardingJurisdictionInput = z.infer<
-  typeof onboardingJurisdictionSchema
->;
 
 export const percentToFraction = (percent: string | null) =>
   percent === null ? null : new Decimal(percent).dividedBy(100);
@@ -115,10 +62,6 @@ export const fractionToPercent = (
   fraction === null || fraction === undefined
     ? null
     : new Decimal(fraction.toString()).times(100).toDecimalPlaces(6).toString();
-
-export class GroupStructureError extends Error {
-  override name = "GroupStructureError";
-}
 
 /**
  * A company cannot be its own ancestor. `parentOf` returns the current parent
@@ -133,12 +76,12 @@ export function assertNoGroupCycle(
   let current = parentCompanyId;
   for (let depth = 0; current; depth++) {
     if (current === companyId) {
-      throw new GroupStructureError(
-        "A company cannot be its own parent or ancestor.",
-      );
+      throw new CorporateStructureError("corporateStructure.error.groupCycle");
     }
     if (depth >= maxDepth) {
-      throw new GroupStructureError("Group structure is too deep.");
+      throw new CorporateStructureError(
+        "corporateStructure.error.groupTooDeep",
+      );
     }
     current = parentOf.get(current) ?? null;
   }
@@ -184,10 +127,9 @@ export function shareClassSeeds(
   return preset.shareClasses.map((c, i) => {
     const authorized = opts.authorizedShares[i] ?? c.authorizedShares;
     if (!authorized || BigInt(authorized) <= 0n) {
-      throw new GroupStructureError(
-        `Enter the authorized ${preset.equityUnit.toLowerCase()}s for ${
-          c.name
-        }.`,
+      throw new CorporateStructureError(
+        "corporateStructure.error.authorizedRequired",
+        { className: c.name, unit: preset.equityUnit.toLowerCase() },
       );
     }
     const par = new Decimal(c.parValue ?? 0);

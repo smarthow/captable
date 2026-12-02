@@ -1,5 +1,5 @@
 import {
-  GroupStructureError,
+  CorporateStructureError,
   corporateStructureInputSchema,
 } from "@/lib/corporate-structure";
 import {
@@ -16,6 +16,7 @@ import {
   withAuth,
   type withAuthTrpcContextType,
 } from "@/trpc/api/trpc";
+import { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -53,6 +54,7 @@ const catalog = () =>
       label: e.label,
       equityUnit: e.equityUnit,
       defaultShareClasses: e.defaultShareClasses,
+      enabledInstrumentTemplates: e.enabledInstrumentTemplates,
     })),
     instrumentTemplates: [...p.instrumentTemplates],
   }));
@@ -104,30 +106,40 @@ export const companySettingsRouter = createTRPCRouter({
       const userId = ctx.session.user.id;
       const companyId = ctx.session.user.companyId;
       try {
-        return await ctx.db.$transaction(async (tx) => {
-          const result = await authorize(
-            { type: "user", userId },
-            "company-settings",
-            "update",
-            companyId,
-            { tx },
-          );
-          if (!result.allowed) {
-            throw new TRPCError({
-              code: "FORBIDDEN",
-              message: "You are not allowed to update company settings",
+        // Serializable: the group-cycle check and the parent update must not
+        // race with a concurrent re-link of an ancestor.
+        return await ctx.db.$transaction(
+          async (tx) => {
+            const result = await authorize(
+              { type: "user", userId },
+              "company-settings",
+              "update",
+              companyId,
+              { tx },
+            );
+            if (!result.allowed) {
+              throw new TRPCError({
+                code: "FORBIDDEN",
+                message: "You are not allowed to update company settings",
+              });
+            }
+            return updateCorporateStructure(tx, companyId, input, {
+              userId,
+              userName: ctx.session.user.name ?? null,
+              requestIp: ctx.requestIp,
+              userAgent: ctx.userAgent,
             });
-          }
-          return updateCorporateStructure(tx, companyId, input, {
-            userId,
-            userName: ctx.session.user.name ?? null,
-            requestIp: ctx.requestIp,
-            userAgent: ctx.userAgent,
-          });
-        });
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        );
       } catch (error) {
-        if (error instanceof GroupStructureError) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        if (error instanceof CorporateStructureError) {
+          // The code is an i18n key; the UI shows the localized message.
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: error.code,
+            cause: error,
+          });
         }
         throw error;
       }
