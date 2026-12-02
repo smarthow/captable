@@ -1,3 +1,4 @@
+import type { DecimalLike } from "@/lib/captable/decimal";
 import { Prisma } from "@prisma/client";
 
 /**
@@ -8,9 +9,7 @@ export function percentToFraction(percent: string): Prisma.Decimal {
   return new Prisma.Decimal(percent).div(100);
 }
 
-export function fractionToPercent(
-  fraction: Prisma.Decimal | string | number | null,
-): string | null {
+export function fractionToPercent(fraction: DecimalLike | null): string | null {
   if (fraction === null) return null;
   return new Prisma.Decimal(fraction.toString()).mul(100).toString();
 }

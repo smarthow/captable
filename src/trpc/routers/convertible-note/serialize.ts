@@ -87,11 +87,16 @@ export function serializeConvertibleNote<TRow extends ConvertibleNoteRow>(
     endDate: row.settledAt,
   });
 
-  const { discountRate, interestRate, ...rest } = row;
+  const { capital, conversionCap, discountRate, interestRate, ...rest } = row;
+  // TS cannot prove a spread of a generic row matches `Omit<TRow, …>`; the
+  // omitted keys are exactly the ones destructured above.
   return {
-    ...rest,
-    capital: row.capital.toString(),
-    conversionCap: str(row.conversionCap),
+    ...(rest as Omit<
+      TRow,
+      "capital" | "conversionCap" | "discountRate" | "interestRate"
+    >),
+    capital: capital.toString(),
+    conversionCap: str(conversionCap),
     discountRatePct: fractionToPercent(discountRate),
     interestRatePct: fractionToPercent(interestRate),
     accruedInterest: interest.interest.toFixed(2),
