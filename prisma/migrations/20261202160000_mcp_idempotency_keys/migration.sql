@@ -7,7 +7,8 @@ CREATE TABLE "McpIdempotencyKey" (
     "key" TEXT NOT NULL,
     "toolName" TEXT NOT NULL,
     "requestHash" TEXT NOT NULL,
-    "response" JSONB NOT NULL,
+    "response" JSONB,
+    "completedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expiresAt" TIMESTAMP(3) NOT NULL,
 

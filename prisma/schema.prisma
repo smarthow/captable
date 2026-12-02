@@ -1621,16 +1621,19 @@ model OAuthRefreshToken {
 /// same key gets the stored result instead of a second side effect. Scoped to
 /// the OAuth grant (one user, one company, one client); expires after 24 h.
 model McpIdempotencyKey {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   grantId     String
   key         String
   toolName    String
   /// SHA-256 of the canonical tool arguments; a reused key with a different
   /// payload is rejected.
   requestHash String
-  /// The tool's structuredContent, replayed on a matching retry.
-  response    Json
-  createdAt   DateTime @default(now())
+  /// The tool's structuredContent, replayed on a matching retry. Null while
+  /// the first request is still running (the key is reserved before the write).
+  response    Json?
+  /// Set when the write finished and `response` was stored.
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
   expiresAt   DateTime
 
   @@unique([grantId, key])

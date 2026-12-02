@@ -951,6 +951,86 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       expect(conflict.body.result.content[0].text).toMatch(/^conflict:/);
     });
 
+    it("concurrent retries with the same key write once", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "fundraise:write",
+      ]);
+      const key = `race-${Math.random().toString(36).slice(2)}`;
+      const before = await db.fundingRound.count({
+        where: { companyId: companyA },
+      });
+      const args = { name: "Raced scenario", model, idempotencyKey: key };
+      const [a, b] = await Promise.all([
+        callTool(token, "save_round_scenario", args),
+        callTool(token, "save_round_scenario", args),
+      ]);
+      expect(
+        await db.fundingRound.count({ where: { companyId: companyA } }),
+      ).toBe(before + 1);
+      const results = [a, b].map((r) => r.body.result);
+      const ok = results.filter((r) => !r.isError);
+      expect(ok.length).toBeGreaterThanOrEqual(1);
+      const ids = new Set(ok.map((r) => r.structuredContent.roundId));
+      expect(ids.size).toBe(1);
+      for (const r of results.filter((r) => r.isError)) {
+        expect(r.content[0].text).toMatch(
+          /^conflict: A request with this idempotencyKey is still in progress/,
+        );
+      }
+    });
+
+    it("a failed write frees the key; an abandoned reservation is reclaimed", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "fundraise:write",
+      ]);
+      const key = `fail-${Math.random().toString(36).slice(2)}`;
+      const bad = await callTool(token, "save_round_scenario", {
+        name: "Bad",
+        model: {
+          ...model,
+          investors: [
+            { stakeholderId: stakeholderA, label: "A", amount: "1" },
+            { stakeholderId: stakeholderA, label: "A", amount: "1" },
+          ],
+        },
+        idempotencyKey: key,
+      });
+      expect(bad.body.result.isError).toBe(true);
+      expect(await db.mcpIdempotencyKey.count({ where: { key } })).toBe(0);
+      const good = await callTool(token, "save_round_scenario", {
+        name: "Good",
+        model,
+        idempotencyKey: key,
+      });
+      expect(good.body.result.isError ?? false).toBe(false);
+
+      // A pending reservation left by a crashed request (10 minutes old).
+      const stale = `stale-${Math.random().toString(36).slice(2)}`;
+      const grant = await db.mcpIdempotencyKey.findFirstOrThrow({
+        where: { key },
+      });
+      await db.mcpIdempotencyKey.create({
+        data: {
+          grantId: grant.grantId,
+          key: stale,
+          toolName: "save_round_scenario",
+          requestHash: "irrelevant",
+          createdAt: new Date(Date.now() - 10 * 60 * 1000),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+      const reclaimed = await callTool(token, "save_round_scenario", {
+        name: "Reclaimed",
+        model,
+        idempotencyKey: stale,
+      });
+      expect(reclaimed.body.result.isError ?? false).toBe(false);
+      const row = await db.mcpIdempotencyKey.findFirstOrThrow({
+        where: { key: stale },
+      });
+      expect(row.completedAt).not.toBeNull();
+    });
+
     it("expired keys are cleaned up and can be reused; keys are per grant", async () => {
       const token = await tokenFor(members.admin, companyA, [
         "fundraise:write",
