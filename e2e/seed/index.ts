@@ -26,6 +26,7 @@ import {
   type Scenario,
   allScenarios,
 } from "../fixtures/scenarios";
+import { assertSafeSeedTarget } from "./guard";
 import {
   certificateNumbering,
   sumDecimalStrings,
@@ -376,7 +377,9 @@ const seedScenario = async (
         status: "CLOSED",
         currency: round.pricePerShare.currency,
         pricePerShare: round.pricePerShare.amount,
-        newMoney: sumDecimalStrings(round.investments.map((i) => i.amount.amount)),
+        newMoney: sumDecimalStrings(
+          round.investments.map((i) => i.amount.amount),
+        ),
         closingDate,
         boardApprovalDate: closingDate,
         shareClassId: id(classIds, round.shareClass),
@@ -438,9 +441,8 @@ const seedScenario = async (
 };
 
 export const seedE2E = async (scenarios: Scenario[] = allScenarios) => {
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("Refusing to run the E2E seed with NODE_ENV=production");
-  }
+  // Before any DB access: never seed public-password admins into a shared DB.
+  assertSafeSeedTarget(process.env);
   validateScenarios(scenarios);
 
   const db = new PrismaClient();

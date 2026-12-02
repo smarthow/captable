@@ -23,7 +23,10 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: isCI
-    ? [["github"], ["html", { open: "never", outputFolder: "playwright-report" }]]
+    ? [
+        ["github"],
+        ["html", { open: "never", outputFolder: "playwright-report" }],
+      ]
     : [["list"]],
   use: {
     baseURL,
@@ -43,12 +46,19 @@ export default defineConfig({
     ? undefined
     : {
         command: isCI
-          ? `${process.env.E2E_SKIP_BUILD === "1" ? "" : "pnpm build && "}pnpm start --port ${PORT}`
+          ? `${
+              process.env.E2E_SKIP_BUILD === "1" ? "" : "pnpm build && "
+            }pnpm start --port ${PORT}`
           : `pnpm dev --port ${PORT}`,
         url: `${baseURL}/login`,
         reuseExistingServer: !isCI,
         // Includes `next build` in CI.
         timeout: isCI ? 900_000 : 180_000,
         stdout: "pipe",
+        // `next build` runs inside the web server command in CI and needs
+        // more heap than Node's default on GitHub runners.
+        env: {
+          NODE_OPTIONS: process.env.NODE_OPTIONS ?? "--max-old-space-size=6144",
+        },
       },
 });

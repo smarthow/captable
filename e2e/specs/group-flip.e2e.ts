@@ -20,9 +20,13 @@ test.describe("Scenario 3 — US-DE parent with 100% BR Ltda subsidiary", () => 
       await expectTableToList(page, stakeholderNames(parent));
     });
 
-    test("single common class is listed", async ({ page }) => {
+    test("single common class with 10,000,000 authorized shares", async ({
+      page,
+    }) => {
       await openCompanyPage(page, parent, "share-classes", "Share classes");
       await expectTableToList(page, ["Common Stock"]);
+      const row = page.getByRole("row", { name: /Common Stock/ });
+      await expect(row.getByText("10,000,000", { exact: true })).toBeVisible();
     });
 
     test("founder shares are listed", async ({ page }) => {

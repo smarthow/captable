@@ -5,7 +5,9 @@ seedE2E()
   .then((seeded) => {
     const skipped = allScenarios.length - seeded.length;
     console.log(
-      `Seeded ${seeded.length} E2E scenario(s)${skipped ? `, ${skipped} already present` : ""}`,
+      `Seeded ${seeded.length} E2E scenario(s)${
+        skipped ? `, ${skipped} already present` : ""
+      }`,
     );
   })
   .catch((error: unknown) => {

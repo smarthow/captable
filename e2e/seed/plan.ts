@@ -34,7 +34,9 @@ export const isFraction = (value: string, { allowZero = true } = {}) => {
 
 const assertRate = (value: string | undefined, label: string) => {
   if (value !== undefined && !isFraction(value)) {
-    throw new Error(`${label}: rate must be a fraction in [0, 1], got "${value}"`);
+    throw new Error(
+      `${label}: rate must be a fraction in [0, 1], got "${value}"`,
+    );
   }
 };
 
@@ -134,7 +136,11 @@ export const validateScenarios = (scenarios: Scenario[]) => {
     }
     for (const h of s.stakeholders) uniqueEmail(h.email);
 
-    const ref = (kind: string, key: string, set: { has(k: string): boolean }) => {
+    const ref = (
+      kind: string,
+      key: string,
+      set: { has(k: string): boolean },
+    ) => {
       if (!set.has(key)) {
         throw new Error(`${s.key}: unknown ${kind} "${key}"`);
       }
@@ -243,7 +249,9 @@ export const certificateNumbering = (
     for (const cert of certs) {
       const match = /^(.+)-(\d+)$/.exec(cert);
       if (!match?.[1] || !match[2]) {
-        throw new Error(`${scenario.key}: certificate "${cert}" is not <prefix>-<n>`);
+        throw new Error(
+          `${scenario.key}: certificate "${cert}" is not <prefix>-<n>`,
+        );
       }
       if (prefix !== null && prefix !== match[1]) {
         throw new Error(`${scenario.key}/${c.key}: mixed certificate prefixes`);

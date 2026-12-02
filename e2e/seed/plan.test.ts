@@ -13,6 +13,12 @@ import {
 
 const clone = (s: Scenario): Scenario => structuredClone(s);
 
+const at = <T>(items: T[], index: number): T => {
+  const item = items[index];
+  if (item === undefined) throw new Error(`No item at index ${index}`);
+  return item;
+};
+
 describe("e2e scenarios", () => {
   it("are all valid", () => {
     expect(() => validateScenarios(allScenarios)).not.toThrow();
@@ -49,9 +55,7 @@ describe("e2e scenarios", () => {
 
 describe("plan helpers", () => {
   it("parses dates as UTC midnight and rejects garbage", () => {
-    expect(toDate("2026-11-12").toISOString()).toBe(
-      "2026-11-12T00:00:00.000Z",
-    );
+    expect(toDate("2026-11-12").toISOString()).toBe("2026-11-12T00:00:00.000Z");
     expect(() => toDate("12/11/2026")).toThrow();
   });
 
@@ -65,26 +69,24 @@ describe("plan helpers", () => {
     const issued = issuedByClass(scenarios.usStartup);
     expect(issued.get("common")).toBe(8_000_000n);
     expect(issued.get("seed")).toBe(1_600_000n);
-    expect(reservedByClass(scenarios.usStartup).get("common")).toBe(
-      1_000_000n,
-    );
+    expect(reservedByClass(scenarios.usStartup).get("common")).toBe(1_000_000n);
   });
 
   it("rejects issuance above authorized shares", () => {
     const s = clone(scenarios.groupParent);
-    s.shares[0] = { ...s.shares[0]!, quantity: "9000000" };
+    s.shares[0] = { ...at(s.shares, 0), quantity: "9000000" };
     expect(() => validateScenarios([s])).toThrow(/exceeds authorized/);
   });
 
   it("rejects option grants above the pool", () => {
     const s = clone(scenarios.usStartup);
-    s.options[0] = { ...s.options[0]!, quantity: "2000000" };
+    s.options[0] = { ...at(s.options, 0), quantity: "2000000" };
     expect(() => validateScenarios([s])).toThrow();
   });
 
   it("rejects unknown references", () => {
     const s = clone(scenarios.brLtda);
-    s.shares[0] = { ...s.shares[0]!, stakeholder: "nobody" };
+    s.shares[0] = { ...at(s.shares, 0), stakeholder: "nobody" };
     expect(() => validateScenarios([s])).toThrow(/unknown stakeholder/);
   });
 
@@ -96,7 +98,7 @@ describe("plan helpers", () => {
 
   it("rejects non-reserved e-mail domains and duplicates", () => {
     const s = clone(scenarios.brLtda);
-    s.stakeholders[0] = { ...s.stakeholders[0]!, email: "x@gmail.com" };
+    s.stakeholders[0] = { ...at(s.stakeholders, 0), email: "x@gmail.com" };
     expect(() => validateScenarios([s])).toThrow(/\.example/);
     expect(() =>
       validateScenarios([scenarios.brLtda, clone(scenarios.brLtda)]),
@@ -105,7 +107,7 @@ describe("plan helpers", () => {
 
   it("rejects percentages that are not fractions", () => {
     const s = clone(scenarios.usStartup);
-    s.safes[1] = { ...s.safes[1]!, discountRate: "20" };
+    s.safes[1] = { ...at(s.safes, 1), discountRate: "20" };
     expect(() => validateScenarios([s])).toThrow(/fraction/);
     expect(isFraction("0.2")).toBe(true);
     expect(isFraction("0", { allowZero: false })).toBe(false);
@@ -130,14 +132,14 @@ describe("plan helpers", () => {
 
   it("rejects malformed certificate ids", () => {
     const s = clone(scenarios.brLtda);
-    s.shares[0] = { ...s.shares[0]!, certificateId: "Q1" };
+    s.shares[0] = { ...at(s.shares, 0), certificateId: "Q1" };
     expect(() => certificateNumbering(s)).toThrow(/<prefix>-<n>/);
   });
 
   it("rejects invalid money", () => {
     const s = clone(scenarios.usStartup);
     s.safes[0] = {
-      ...s.safes[0]!,
+      ...at(s.safes, 0),
       capital: { amount: "1,000", currency: "USD" },
     };
     expect(() => validateScenarios([s])).toThrow(/invalid decimal/);
