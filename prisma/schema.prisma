@@ -1484,3 +1484,139 @@ model AccessToken {
   @@index([userId])
   @@index([typeEnum, clientId])
 }
+
+// =============================================================================
+// BEGIN OAUTH 2.1 / MCP AUTHORIZATION SERVER (owned by W11 — keep at end of file)
+//
+// Tables for the embedded OAuth 2.1 authorization server that protects the MCP
+// endpoint (/api/mcp). They are disjoint from the domain models on purpose:
+// `userId` / `companyId` are plain scalars (no back-relations on User/Company),
+// and the member's role is re-checked on every request, so a removed member or
+// a downgraded role takes effect immediately without touching these rows.
+// All secrets (codes, access and refresh tokens, client secrets) are stored as
+// SHA-256 hashes only.
+// =============================================================================
+
+enum OAuthClientRegistrationEnum {
+  DYNAMIC // RFC 7591 dynamic client registration
+  METADATA_DOCUMENT // Client ID Metadata Document (client_id is an https URL)
+}
+
+model OAuthClient {
+  id               String                      @id @default(cuid())
+  clientId         String                      @unique
+  registrationType OAuthClientRegistrationEnum
+
+  clientName              String
+  clientUri               String?
+  logoUri                 String?
+  redirectUris            String[]
+  grantTypes              String[]
+  tokenEndpointAuthMethod String   @default("none")
+  clientSecretHash        String?
+  softwareId              String?
+  softwareVersion         String?
+
+  /// Raw (validated) client metadata as registered or fetched.
+  metadata          Json
+  /// For METADATA_DOCUMENT clients: when the document was last fetched.
+  metadataFetchedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  grants             OAuthGrant[]
+  authorizationCodes OAuthAuthorizationCode[]
+}
+
+/// A user's consent for one client to act in ONE company with a set of scopes
+/// against one resource (audience). Shown in Settings › Connected apps.
+model OAuthGrant {
+  id        String   @id @default(cuid())
+  userId    String
+  companyId String
+  scopes    String[]
+  resource  String
+
+  clientId String
+  client   OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  authorizationCodes OAuthAuthorizationCode[]
+  accessTokens       OAuthAccessToken[]
+  refreshTokens      OAuthRefreshToken[]
+
+  @@index([userId])
+  @@index([companyId])
+  @@index([clientId])
+}
+
+model OAuthAuthorizationCode {
+  id                  String    @id @default(cuid())
+  codeHash            String    @unique
+  redirectUri         String
+  codeChallenge       String
+  codeChallengeMethod String
+  scopes              String[]
+  resource            String
+  expiresAt           DateTime
+  consumedAt          DateTime?
+  createdAt           DateTime  @default(now())
+
+  clientId String
+  client   OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  grantId String
+  grant   OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([grantId])
+}
+
+model OAuthAccessToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  scopes    String[]
+  /// RFC 8707 audience. Tokens are only accepted by the resource they were minted for.
+  resource  String
+  /// Refresh-token family this token was minted in (for family-wide revocation).
+  familyId  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  grantId String
+  grant   OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@index([familyId])
+}
+
+model OAuthRefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  scopes    String[]
+  resource  String
+  /// All refresh tokens descended from one authorization code share a family.
+  /// Presenting an already-rotated token revokes the whole family (reuse detection).
+  familyId  String
+  expiresAt DateTime
+  /// Set when this token was exchanged for a new one (rotation).
+  rotatedAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  grantId String
+  grant   OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@index([familyId])
+}
+
+// =============================================================================
+// END OAUTH 2.1 / MCP AUTHORIZATION SERVER
+// =============================================================================

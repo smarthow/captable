@@ -6,6 +6,7 @@ import {
   formatMoney,
   formatPercent,
   formatShares,
+  moneyByCurrency,
   relationshipLabel,
 } from "./format";
 import { CapTableQuerySchema } from "./types";
@@ -83,5 +84,17 @@ describe("CapTableQuerySchema", () => {
     expect(
       CapTableQuerySchema.safeParse({ mode: "as-converted" }).success,
     ).toBe(false);
+  });
+});
+
+describe("moneyByCurrency", () => {
+  test("puts the functional currency first, then the others A-Z", () => {
+    expect(
+      moneyByCurrency({ EUR: "500000", BRL: "10", USD: "200000" }, "USD"),
+    ).toEqual([
+      { amount: "200000", currency: "USD" },
+      { amount: "10", currency: "BRL" },
+      { amount: "500000", currency: "EUR" },
+    ]);
   });
 });

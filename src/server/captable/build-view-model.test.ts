@@ -309,6 +309,8 @@ describe("buildCapTableViewModel", () => {
     });
     expect(view.convertibles.totals).toEqual({
       principal: { amount: "400000", currency: "USD" },
+      principalByCurrency: { USD: "400000" },
+      principalInOtherCurrencies: false,
       asConvertedShares: "500000",
     });
   });

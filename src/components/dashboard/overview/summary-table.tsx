@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -7,61 +8,61 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
-import { Card } from "@/components/ui/card";
-const formatter = new Intl.NumberFormat("en-US");
-
-type SummaryRow = {
-  id: string;
-  name: string;
-  authorized: number;
-  diluted: number;
-  ownership: number;
-  raised: number;
-};
+import type { Money } from "@/lib/captable-view/types";
+import type { OverviewSummaryRow } from "@/lib/overview/build-overview";
+import {
+  formatFraction,
+  formatMoney,
+  formatShares,
+} from "@/lib/overview/format";
 
 type SummaryTableProps = {
-  rows: SummaryRow[];
-  totalRaised: number;
+  rows: OverviewSummaryRow[];
+  totalRaised: Money;
+  locale: string;
 };
 
-const SummaryTable = ({ rows, totalRaised }: SummaryTableProps) => {
-  return (
-    <Card className="mt-4">
-      <Table className="">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Share class</TableHead>
-            <TableHead>Authorized shares</TableHead>
-            <TableHead>Diluted shares</TableHead>
-            <TableHead>Ownership</TableHead>
-            <TableHead className="text-right">Amount raised</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((klass) => (
-            <TableRow key={klass.id} className="border-none">
-              <TableCell className="font-medium">{klass.name}</TableCell>
-              <TableCell>{formatter.format(klass.authorized)}</TableCell>
-              <TableCell>{formatter.format(klass.diluted)}</TableCell>
-              <TableCell>{formatter.format(klass.ownership)} %</TableCell>
-              <TableCell className="text-right">
-                $ {formatter.format(klass.raised)}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-        <TableFooter>
-          <TableRow>
-            <TableCell colSpan={4}>Total</TableCell>
+const SummaryTable = ({ rows, totalRaised, locale }: SummaryTableProps) => (
+  <Card className="mt-4">
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Share class</TableHead>
+          <TableHead>Authorized shares</TableHead>
+          <TableHead>Diluted shares</TableHead>
+          <TableHead>Ownership</TableHead>
+          <TableHead className="text-right">Amount raised</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.id} className="border-none">
+            <TableCell className="font-medium">{row.name}</TableCell>
+            <TableCell>
+              {row.authorized === null
+                ? "—"
+                : formatShares(row.authorized, locale)}
+            </TableCell>
+            <TableCell>{formatShares(row.diluted, locale)}</TableCell>
+            <TableCell>{formatFraction(row.ownership, locale)}</TableCell>
             <TableCell className="text-right">
-              $ {formatter.format(totalRaised)}
+              {row.raised === null
+                ? "—"
+                : formatMoney(row.raised.amount, row.raised.currency, locale)}
             </TableCell>
           </TableRow>
-        </TableFooter>
-      </Table>
-    </Card>
-  );
-};
+        ))}
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell colSpan={4}>Total</TableCell>
+          <TableCell className="text-right">
+            {formatMoney(totalRaised.amount, totalRaised.currency, locale)}
+          </TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
+  </Card>
+);
 
 export default SummaryTable;
