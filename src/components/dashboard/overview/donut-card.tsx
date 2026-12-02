@@ -8,13 +8,15 @@ import { Fragment, useEffect, useState } from "react";
 import DonutSelector from "./donut-selector";
 
 type DonutTooltipProps = {
-  name: string;
-  value: number;
+  payload?: { label?: string; display?: string };
 };
 
+/** Chart-ready slice from `toDonutData` in `@/lib/overview/format`. */
 type OwnershipSlice = {
   key: string;
+  label: string;
   value: number;
+  display: string;
 };
 
 type DonutCardProps = {
@@ -56,8 +58,8 @@ const DonutCard = ({ stakeholders, shareClasses }: DonutCardProps) => {
                   <ul className="space-y-3 text-sm">
                     {data.map((slice) => (
                       <li key={slice.key} className="flex justify-between">
-                        <span className="font-medium">{slice.key}</span>
-                        <span>{slice.value}%</span>
+                        <span className="font-medium">{slice.label}</span>
+                        <span>{slice.display}</span>
                       </li>
                     ))}
                   </ul>
@@ -72,13 +74,15 @@ const DonutCard = ({ stakeholders, shareClasses }: DonutCardProps) => {
                   showAnimation={true}
                   customTooltip={({ payload }) => {
                     if (Array.isArray(payload) && payload.length > 0) {
-                      const data = payload[0] as DonutTooltipProps;
+                      const slice = (payload[0] as DonutTooltipProps).payload;
 
                       return (
                         <div className="rounded bg-white p-2 shadow-md">
                           <p className="text-xs text-primary/80">
-                            <span className="font-semibold">{data.name}</span>:{" "}
-                            {data.value}%
+                            <span className="font-semibold">
+                              {slice?.label}
+                            </span>
+                            : {slice?.display}
                           </p>
                         </div>
                       );

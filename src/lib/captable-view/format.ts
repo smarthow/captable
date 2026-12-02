@@ -104,3 +104,21 @@ const RELATIONSHIP_LABELS: Record<string, string> = {
 
 export const relationshipLabel = (relationship: string) =>
   RELATIONSHIP_LABELS[relationship] ?? "Other";
+
+/**
+ * Per-currency amounts as Money, functional currency first and the others
+ * alphabetically (for `*ByCurrency` records from the view model).
+ */
+export const moneyByCurrency = (
+  amounts: Record<string, string>,
+  functionalCurrency: string,
+): Money[] =>
+  Object.entries(amounts)
+    .sort(([a], [b]) =>
+      a === functionalCurrency
+        ? -1
+        : b === functionalCurrency
+          ? 1
+          : a.localeCompare(b),
+    )
+    .map(([currency, amount]) => ({ amount, currency }));
