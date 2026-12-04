@@ -12,6 +12,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { OAUTH_SCOPE_NAMES } from "@/lib/oauth/scopes";
 import type { TPrisma } from "@/server/db";
 import {
@@ -354,15 +355,21 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP documentation examples", () => {
           result.isError ?? false,
           `${label}: ${JSON.stringify(result.content)}`,
         ).toBe(false);
-        const body = `${JSON.stringify(
-          normalize(result.structuredContent, labels, publicId),
-          null,
-          2,
-        )}\n`;
+        const normalized = normalize(
+          result.structuredContent,
+          labels,
+          publicId,
+        );
         const file = join(EXAMPLES_DIR, `${tool.name}.${i + 1}.json`);
         if (UPDATE) {
-          writeFileSync(file, body);
-        } else if (!existsSync(file) || readFileSync(file, "utf8") !== body) {
+          writeFileSync(file, `${JSON.stringify(normalized, null, 2)}\n`);
+          continue;
+        }
+        // Compared as JSON values: formatters may reflow the committed file.
+        const committed = existsSync(file)
+          ? (JSON.parse(readFileSync(file, "utf8")) as unknown)
+          : undefined;
+        if (!isDeepStrictEqual(committed, normalized)) {
           stale.push(`${tool.name}.${i + 1}.json`);
         }
       }
