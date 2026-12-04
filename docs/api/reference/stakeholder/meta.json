@@ -1,0 +1,10 @@
+{
+  "title": "Stakeholder",
+  "pages": [
+    "create-stakeholders",
+    "delete-a-stakeholder",
+    "get-a-stakeholder",
+    "list-stakeholders",
+    "update-a-stakeholder"
+  ]
+}

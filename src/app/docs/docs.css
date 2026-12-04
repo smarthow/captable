@@ -1,0 +1,6 @@
+/* Docs-only stylesheet with its own Tailwind config (Fumadocs UI preset),
+   so the docs theme never leaks into the app's styles. */
+@config "../../../tailwind.docs.config.ts";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

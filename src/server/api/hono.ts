@@ -6,6 +6,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Audit } from "../audit";
 import type { checkMembership } from "../auth";
 import { SECURITY_SCHEME_NAME } from "./const";
+import { OPENAPI_INFO } from "./openapi";
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -31,11 +32,7 @@ export function PublicAPI() {
   api.onError(handleError);
 
   api.doc("/v1/schema", () => ({
-    openapi: "3.1.0",
-    info: {
-      version: "v1",
-      title: "Captable, Inc. API (v1)",
-    },
+    ...OPENAPI_INFO,
     servers: [{ url: `${env.NEXTAUTH_URL}` }],
   }));
 

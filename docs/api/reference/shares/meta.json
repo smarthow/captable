@@ -1,0 +1,10 @@
+{
+  "title": "Shares",
+  "pages": [
+    "create-shares",
+    "delete-a-share",
+    "get-a-share",
+    "list-shares",
+    "update-issued-shares"
+  ]
+}
