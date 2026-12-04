@@ -1,0 +1,55 @@
+---
+title: Prompts reference
+description: MCP prompts (user-invoked workflows), their arguments and required scopes.
+---
+
+{/* GENERATED FILE — do not edit. Run `pnpm docs:generate`. Source: src/server/mcp/tools, src/lib/oauth/scopes.ts */}
+
+
+# Prompts reference
+
+Prompts are workflows the user picks in the client (often as slash commands). A prompt only returns instructions naming the exact tools and resources to use; it reads no data itself. Each one is listed only when the connection has its scope; the tools it names still check scope and role on every call.
+
+| Prompt | Scope | Arguments |
+| --- | --- | --- |
+| [`board_summary`](#board_summary) | `captable:read` | `asOf` |
+| [`model_next_round`](#model_next_round) | `fundraise:read` | `preMoneyValuation`, `newMoney`, `targetPostPoolPct` |
+| [`quarterly_ledger_review`](#quarterly_ledger_review) | `transactions:read` | `quarter` |
+
+## board_summary
+
+**Board summary of the cap table.** Prepare a board-ready summary of ownership as of a date: fully diluted holders, share classes, option pool usage, outstanding convertibles and recent ledger activity.
+
+- **Required scope:** `captable:read`
+
+### Arguments
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `asOf` | string | no | YYYY-MM-DD; defaults to today. |
+
+## model_next_round
+
+**Model the next priced round.** Model a priced round from a pre-money valuation and new money: dilution per holder, option pool top-up, and how outstanding SAFEs and notes convert. Nothing is saved unless you ask.
+
+- **Required scope:** `fundraise:read`
+
+### Arguments
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `preMoneyValuation` | string | yes | Pre-money valuation, e.g. 8000000. |
+| `newMoney` | string | yes | New money raised, e.g. 2000000. |
+| `targetPostPoolPct` | string | no | Option pool after the round, as a fraction (0.1 = 10%). |
+
+## quarterly_ledger_review
+
+**Quarterly ledger review.** Review one quarter of the securities ledger: every entry, reversals, missing documents or approvals, and the ownership change from the start to the end of the quarter.
+
+- **Required scope:** `transactions:read`
+
+### Arguments
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `quarter` | string | yes | Quarter to review, e.g. 2026-Q4. |

@@ -9,6 +9,7 @@ import {
   type ReadResourceResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import { withIdempotency } from "./idempotency";
+import { PROMPTS } from "./prompts";
 import { RESOURCES, type ResourceDefinition } from "./resources";
 import { TOOLS } from "./tools";
 import {
@@ -202,6 +203,32 @@ export function createMcpServer(ctx: McpContext): McpServer {
         mimeType: "application/json",
       },
       (uri, vars) => readResource(resource, ctx, uri, vars),
+    );
+  }
+  for (const prompt of PROMPTS) {
+    if (!ctx.auth.scopes.includes(prompt.scope)) continue;
+    server.registerPrompt(
+      prompt.name,
+      {
+        title: prompt.title,
+        description: prompt.description,
+        argsSchema: prompt.args,
+      },
+      (args: Record<string, string | undefined>) => ({
+        description: prompt.description,
+        messages: [
+          {
+            role: "user" as const,
+            content: {
+              type: "text" as const,
+              text: prompt.render(args as never, {
+                companyId: ctx.auth.companyId,
+                today: new Date().toISOString().slice(0, 10),
+              }),
+            },
+          },
+        ],
+      }),
     );
   }
   return server;

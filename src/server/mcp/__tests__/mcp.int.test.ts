@@ -1728,4 +1728,73 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       expect(noScope.body.error).toBeDefined();
     });
   });
+
+  describe("prompts", () => {
+    const getPrompt = (
+      token: string,
+      name: string,
+      args: Record<string, string>,
+    ) => rpc(token, "prompts/get", { name, arguments: args });
+
+    it("lists only the prompts the token's scopes allow", async () => {
+      const token = await tokenFor(members.admin, companyA, ["captable:read"]);
+      const { body } = await rpc(token, "prompts/list");
+      expect(body.result.prompts.map((p: { name: string }) => p.name)).toEqual([
+        "board_summary",
+      ]);
+      const all = await tokenFor(members.admin, companyA, [
+        "captable:read",
+        "fundraise:read",
+        "transactions:read",
+      ]);
+      const names = (await rpc(all, "prompts/list")).body.result.prompts.map(
+        (p: { name: string }) => p.name,
+      );
+      expect(names.sort()).toEqual([
+        "board_summary",
+        "model_next_round",
+        "quarterly_ledger_review",
+      ]);
+    });
+
+    it("renders instructions for the token's company, reading nothing", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "captable:read",
+        "transactions:read",
+      ]);
+      const audits = await db.audit.count({ where: { companyId: companyA } });
+      const board = await getPrompt(token, "board_summary", {
+        asOf: "2026-12-31",
+      });
+      const text = board.body.result.messages[0].content.text;
+      expect(board.body.result.messages[0].role).toBe("user");
+      expect(text).toContain('asOf "2026-12-31"');
+      expect(text).toContain(`company://${companyA}/profile`);
+
+      const review = await getPrompt(token, "quarterly_ledger_review", {
+        quarter: "2026-Q4",
+      });
+      expect(review.body.result.messages[0].content.text).toContain(
+        'from "2026-10-01" and to "2026-12-31"',
+      );
+      expect(await db.audit.count({ where: { companyId: companyA } })).toBe(
+        audits,
+      );
+    });
+
+    it("validates arguments and scopes", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "transactions:read",
+      ]);
+      const bad = await getPrompt(token, "quarterly_ledger_review", {
+        quarter: "Q4",
+      });
+      expect(bad.body.error.code).toBe(-32602);
+      const noScope = await getPrompt(token, "model_next_round", {
+        preMoneyValuation: "8000000",
+        newMoney: "2000000",
+      });
+      expect(noScope.body.error).toBeDefined();
+    });
+  });
 });
