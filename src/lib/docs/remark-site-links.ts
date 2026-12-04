@@ -36,7 +36,10 @@ export function remarkSiteLinks() {
   ) => {
     const abs = file.path ?? file.history?.[0] ?? "";
     const fromRoot = relative(file.cwd ?? process.cwd(), abs);
-    const first = tree.children?.findIndex((n) => n.type !== "mdxjsEsm");
+    // Skip imports/exports and {/* comments */} (generated-file headers).
+    const first = tree.children?.findIndex(
+      (n) => n.type !== "mdxjsEsm" && n.type !== "mdxFlowExpression",
+    );
     if (
       first !== undefined &&
       first >= 0 &&

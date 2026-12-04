@@ -4,3 +4,15 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* The app's global `.prose` rules (Tailwind Typography in the app config)
+   also match Fumadocs' prose; undo the ones that clash with its theme. */
+@layer components {
+  #nd-page .prose :where(code):not(:where(pre *))::before,
+  #nd-page .prose :where(code):not(:where(pre *))::after {
+    content: none;
+  }
+  #nd-page .prose :where(h1, h2, h3, h4, h5, h6) a {
+    text-decoration: none;
+  }
+}

@@ -18,6 +18,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const SPEC = "docs/api/openapi.json";
@@ -111,8 +112,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const current = new Map(
     walk(OUT).map((p) => [relative(OUT, p), readFileSync(p, "utf8")]),
   );
+  // JSON is compared as values: the pre-commit formatter may reflow it.
+  const same = (k: string) => {
+    const a = next.get(k);
+    const b = current.get(k);
+    if (a === undefined || b === undefined) return a === b;
+    if (!k.endsWith(".json")) return a === b;
+    return isDeepStrictEqual(JSON.parse(a), JSON.parse(b));
+  };
   const stale = [...new Set([...next.keys(), ...current.keys()])].filter(
-    (k) => next.get(k) !== current.get(k),
+    (k) => !same(k),
   );
   if (check) {
     if (stale.length) {
