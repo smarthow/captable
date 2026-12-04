@@ -15,8 +15,15 @@ This keeps agents useful (they can prepare the paperwork, run the numbers, fill 
 | --- | --- | --- |
 | `save_round_scenario` | A funding round with status **SCENARIO** (no shares, no ledger entries) | A person records the round under **Fundraise › Investments** |
 | `delete_round_scenario` | Deletes a scenario only; recorded rounds are refused | — |
+| `create_stakeholder` | One stakeholder (a person or institution, no securities) | It is real at once: adding a party changes no ownership |
+| `draft_issuance` | A share with status **DRAFT** and a DRAFT ledger mirror outside every total | A person issues it under **Securities › Shares** (`reviewUrl`) |
+| `draft_safe` | A SAFE with status **DRAFT** and a DRAFT ledger mirror | A person issues it under **Fundraise › SAFEs** |
+| `draft_convertible_note` | A convertible note with status **DRAFT** (no ledger entry) | A person issues it under **Fundraise › Convertible notes** |
+| `record_transaction` | **Nothing.** A dry run: the entries a transfer, cancellation, repurchase or exercise would post, or the issues blocking it | A person records it under **Securities › Transactions** |
 
 Write tools carry MCP hints so clients can warn before running them: `readOnlyHint: false`, and `destructiveHint: true` for deletions. Every write records the user and the client in the audit log ("Ana via Claude saved the round scenario…").
 
-**Why not confirm inside the chat?** MCP *elicitation* lets a server ask the user to confirm mid-tool-call, but it needs a stateful session; this server is stateless (it scales horizontally and keeps no per-conversation state). So the confirmation step is the app itself: agents prepare drafts, and people commit them where they can see the full context. More write tools (stakeholders, draft issuances, SAFEs and notes) follow the same rule as their shared services become available.
+**Why not confirm inside the chat?** MCP *elicitation* lets a server ask the user to confirm mid-tool-call, but it needs a stateful session; this server is stateless (it scales horizontally and keeps no per-conversation state). So the confirmation step is the app itself: agents prepare drafts, and people commit them where they can see the full context.
+
+The ledger is append-only, so transactions get the strictest form of this rule: `record_transaction` validates exactly as the app would (same planner, engine replay and jurisdiction rules) and returns a preview with a link, but only a person posts it.
 

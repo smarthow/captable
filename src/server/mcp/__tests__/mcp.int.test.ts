@@ -464,6 +464,14 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
           issueDate: "2026-12-01",
           boardApprovalDate: "2026-11-28",
         },
+        record_transaction: {
+          flow: "transfer",
+          shareId: "does-not-exist",
+          toStakeholderId: stakeholderA,
+          quantity: "1",
+          effectiveDate: "2026-12-01",
+          approvalDate: "2026-12-01",
+        },
         create_stakeholder: {
           name: "Matrix Person",
           email: `matrix-${Math.random().toString(36).slice(2)}@example.com`,
@@ -1509,6 +1517,130 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
         boardApprovalDate: "2026-11-28",
       });
       expect(status).toBe(403);
+    });
+  });
+  describe("record_transaction (preview only)", () => {
+    let adaLot: string;
+    let buyer: string;
+    const ledgerState = async () => ({
+      entries: await db.securityTransaction.count({
+        where: { companyId: companyA },
+      }),
+      audits: await db.audit.count({ where: { companyId: companyA } }),
+    });
+
+    beforeAll(async () => {
+      const { loadLedgerContext } = await import(
+        "@/server/transactions/ledger-context"
+      );
+      const { loadHoldings } = await import("@/server/transactions/holdings");
+      const holdings = await loadHoldings(
+        db,
+        await loadLedgerContext(db, companyA),
+        new Date("2026-12-01"),
+      );
+      const lot = holdings.find(
+        (h) => h.stakeholderId === stakeholderA && h.kind === "SHARE",
+      );
+      if (!lot) throw new Error("seed: Ada has no share lot");
+      adaLot = lot.securityId;
+      buyer = (
+        await db.stakeholder.create({
+          data: {
+            companyId: companyA,
+            name: "Secondary Buyer",
+            email: `buyer.${Math.random().toString(36).slice(2)}@example.test`,
+          },
+        })
+      ).id;
+    });
+
+    it("returns the planned entries and writes nothing", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "transactions:write",
+      ]);
+      const before = await ledgerState();
+      const { body } = await callTool(token, "record_transaction", {
+        flow: "transfer",
+        shareId: adaLot,
+        toStakeholderId: buyer,
+        quantity: "1000",
+        pricePerShare: "1.25",
+        effectiveDate: "2026-12-01",
+        approvalDate: "2026-11-28",
+      });
+      expect(body.result.isError ?? false).toBe(false);
+      const out = body.result.structuredContent;
+      expect(out).toMatchObject({ preview: true, valid: true, issues: [] });
+      expect(out.entries[0]).toMatchObject({
+        type: "TRANSFER",
+        effectiveDate: "2026-12-01",
+        from: { id: stakeholderA, name: "Ada Founder" },
+        to: { id: buyer, name: "Secondary Buyer" },
+        quantity: "1000",
+        pricePerShare: "1.25",
+        amount: "1250",
+      });
+      const company = await db.company.findUniqueOrThrow({
+        where: { id: companyA },
+      });
+      expect(out.reviewUrl).toMatch(
+        new RegExp(`/${company.publicId}/securities/transactions$`),
+      );
+      expect(await ledgerState()).toEqual(before);
+    });
+
+    it("reports blocking issues instead of failing", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "transactions:write",
+      ]);
+      const before = await ledgerState();
+      const tooMany = await callTool(token, "record_transaction", {
+        flow: "transfer",
+        shareId: adaLot,
+        toStakeholderId: buyer,
+        quantity: "5000000",
+        effectiveDate: "2026-12-01",
+        approvalDate: "2026-11-28",
+      });
+      const out = tooMany.body.result.structuredContent;
+      expect(out.valid).toBe(false);
+      expect(out.entries).toEqual([]);
+      expect(out.issues.length).toBeGreaterThan(0);
+
+      // Another company's stakeholder is unknown here.
+      const cross = await callTool(token, "record_transaction", {
+        flow: "transfer",
+        shareId: adaLot,
+        toStakeholderId: stakeholderB,
+        quantity: "10",
+        effectiveDate: "2026-12-01",
+        approvalDate: "2026-11-28",
+      });
+      expect(cross.body.result.structuredContent.valid).toBe(false);
+      expect(
+        cross.body.result.structuredContent.issues.map(
+          (i: { field: string | null }) => i.field,
+        ),
+      ).toContain("toStakeholderId");
+      expect(await ledgerState()).toEqual(before);
+    });
+
+    it("validates the flow's required fields", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "transactions:write",
+      ]);
+      const { body } = await callTool(token, "record_transaction", {
+        flow: "repurchase",
+        shareId: adaLot,
+        quantity: "10",
+        effectiveDate: "2026-12-01",
+        approvalDate: "2026-11-28",
+      });
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toMatch(
+        /^invalid_argument:.*pricePerShare/,
+      );
     });
   });
 });
