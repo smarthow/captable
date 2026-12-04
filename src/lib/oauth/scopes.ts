@@ -44,7 +44,7 @@ export const OAUTH_SCOPES = [
     name: "securities:write",
     title: "Draft securities",
     description:
-      "Create draft issuances, SAFEs and convertible notes. Drafts never change the cap table until confirmed.",
+      "Create draft share issuances and SAFEs. Drafts never change the cap table until a person issues them in the app.",
     access: "write",
   },
   {
@@ -70,7 +70,8 @@ export const OAUTH_SCOPES = [
   {
     name: "fundraise:write",
     title: "Model fundraising",
-    description: "Save round scenarios and draft round documents.",
+    description:
+      "Save round scenarios and draft convertible notes. Drafts never change the cap table until a person issues them in the app.",
     access: "write",
   },
   {

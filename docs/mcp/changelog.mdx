@@ -14,6 +14,7 @@ description: Versions of the MCP tool surface and how tools are deprecated.
 
 ## Unreleased
 
+- `draft_safe` (`securities:write`) and `draft_convertible_note` (`fundraise:write`, the same permission the app uses for notes): DRAFT instruments through the shared SAFE and note services, rates as percents, `reviewUrl` into Fundraise. Nothing posted. Scope descriptions for `securities:write` and `fundraise:write` now say which drafts each one covers.
 - `draft_issuance` (`securities:write`): prepares a DRAFT share issuance through the shared share service. The ledger gets a DRAFT mirror only (nothing posted, not on the cap table); returns a `reviewUrl` where a person issues it. Supports `idempotencyKey`.
 - `create_stakeholder` (`stakeholders:write`): adds one stakeholder through the shared stakeholder service; a duplicate email returns `conflict`; supports `idempotencyKey`. No securities or ledger entries.
 - Idempotency keys for write tools (`idempotencyKey`, 24 h, per connection): retries replay the first result; a reused key with different arguments returns `conflict`.

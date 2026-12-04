@@ -48,6 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
   let stakeholderB: string;
   let txA: string;
   let shareClassA: string;
+  let noteTemplateA: string;
   let txB: string;
   let safeA: string;
   const members: Record<RoleName, string> = {} as Record<RoleName, string>;
@@ -200,6 +201,10 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     shareClassA = (
       await db.shareClass.findFirstOrThrow({ where: { companyId: companyA } })
     ).id;
+    const { getNoteTemplateOptions } = await import(
+      "@/trpc/routers/convertible-note/helpers"
+    );
+    noteTemplateA = (await getNoteTemplateOptions(db, companyA))[0]?.code ?? "";
   });
 
   /** Posts a real issuance through the shared ledger writer (W7). */
@@ -442,6 +447,20 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
           shareClassId: shareClassA,
           certificateId: `MX-${Math.random().toString(36).slice(2, 10)}`,
           quantity: "1000",
+          issueDate: "2026-12-01",
+          boardApprovalDate: "2026-11-28",
+        },
+        draft_safe: {
+          stakeholderId: stakeholderA,
+          capital: "100000",
+          valuationCap: "8000000",
+          issueDate: "2026-12-01",
+          boardApprovalDate: "2026-11-28",
+        },
+        draft_convertible_note: {
+          instrumentTemplateCode: noteTemplateA,
+          stakeholderId: stakeholderA,
+          capital: "50000",
           issueDate: "2026-12-01",
           boardApprovalDate: "2026-11-28",
         },
@@ -1311,6 +1330,185 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       expect(second.body.result.structuredContent.shareId).toBe(
         first.body.result.structuredContent.shareId,
       );
+    });
+  });
+  describe("draft_safe and draft_convertible_note", () => {
+    const posted = () =>
+      db.securityTransaction.count({
+        where: { companyId: companyA, status: "POSTED" },
+      });
+
+    it("draft_safe creates a DRAFT SAFE with a DRAFT mirror; nothing posted", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+      ]);
+      const postedBefore = await posted();
+      const { body } = await callTool(token, "draft_safe", {
+        stakeholderId: stakeholderA,
+        capital: "250000",
+        valuationCap: "8000000",
+        discountPercent: "20",
+        proRata: true,
+        issueDate: "2026-12-01",
+        boardApprovalDate: "2026-11-28",
+      });
+      expect(body.result.isError ?? false).toBe(false);
+      const out = body.result.structuredContent;
+      expect(out.status).toBe("DRAFT");
+      expect(out.reviewUrl).toMatch(/\/fundraise\/safes$/);
+
+      const safe = await db.safe.findUniqueOrThrow({
+        where: { id: out.safeId },
+      });
+      expect(safe).toMatchObject({
+        companyId: companyA,
+        status: "DRAFT",
+        type: "POST_MONEY",
+        proRata: true,
+      });
+      expect(safe.capital.toString()).toBe("250000");
+      expect(safe.discountRate?.toString()).toBe("0.2");
+      const mirrors = await db.securityTransaction.findMany({
+        where: { safeId: safe.id },
+      });
+      expect(mirrors.map((m) => m.status)).toEqual(["DRAFT"]);
+      expect(await posted()).toBe(postedBefore);
+
+      const audit = await db.audit.findFirstOrThrow({
+        where: { companyId: companyA, action: "safe.created" },
+        orderBy: { occurredAt: "desc" },
+      });
+      expect(audit.summary).toMatch(/via MCP test drafted a SAFE/);
+    });
+
+    it("draft_safe never touches another company's stakeholder", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+      ]);
+      const { body } = await callTool(token, "draft_safe", {
+        stakeholderId: stakeholderB,
+        capital: "1000",
+        issueDate: "2026-12-01",
+        boardApprovalDate: "2026-11-28",
+      });
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toMatch(/^not_found:/);
+    });
+
+    it("draft_safe validates rates and replays with an idempotency key", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+      ]);
+      const bad = await callTool(token, "draft_safe", {
+        stakeholderId: stakeholderA,
+        capital: "1000",
+        discountPercent: "120",
+        issueDate: "2026-12-01",
+        boardApprovalDate: "2026-11-28",
+      });
+      expect(bad.body.result.isError).toBe(true);
+
+      const args = {
+        stakeholderId: stakeholderA,
+        capital: "1000",
+        issueDate: "2026-12-01",
+        boardApprovalDate: "2026-11-28",
+        idempotencyKey: `safe-${Math.random().toString(36).slice(2)}`,
+      };
+      const first = await callTool(token, "draft_safe", args);
+      const second = await callTool(token, "draft_safe", args);
+      expect(second.body.result.structuredContent.safeId).toBe(
+        first.body.result.structuredContent.safeId,
+      );
+    });
+
+    it("draft_convertible_note creates a DRAFT note; no ledger entry", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "fundraise:write",
+      ]);
+      const postedBefore = await posted();
+      const { body } = await callTool(token, "draft_convertible_note", {
+        instrumentTemplateCode: noteTemplateA,
+        stakeholderId: stakeholderA,
+        capital: "100000",
+        discountPercent: "20",
+        interestPercent: "8",
+        interestMethod: "SIMPLE",
+        issueDate: "2026-12-01",
+        boardApprovalDate: "2026-11-28",
+        maturityDate: "2028-12-01",
+      });
+      expect(body.result.isError ?? false).toBe(false);
+      const out = body.result.structuredContent;
+      expect(out.status).toBe("DRAFT");
+      expect(out.publicId).toMatch(/^CN-/);
+      expect(out.reviewUrl).toMatch(/\/fundraise\/convertible-notes$/);
+
+      const note = await db.convertibleNote.findUniqueOrThrow({
+        where: { id: out.noteId },
+      });
+      expect(note).toMatchObject({ companyId: companyA, status: "DRAFT" });
+      expect(note.interestRate?.toString()).toBe("0.08");
+      expect(note.discountRate?.toString()).toBe("0.2");
+      expect(
+        await db.securityTransaction.count({
+          where: { convertibleNoteId: note.id, status: "POSTED" },
+        }),
+      ).toBe(0);
+      expect(await posted()).toBe(postedBefore);
+
+      const audit = await db.audit.findFirstOrThrow({
+        where: { companyId: companyA, action: "convertibleNote.created" },
+        orderBy: { occurredAt: "desc" },
+      });
+      expect(audit.summary).toMatch(/via MCP test/);
+    });
+
+    it("draft_convertible_note explains invalid input", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "fundraise:write",
+      ]);
+      const common = {
+        stakeholderId: stakeholderA,
+        capital: "1000",
+        issueDate: "2026-12-01",
+        boardApprovalDate: "2026-11-28",
+      };
+      const template = await callTool(token, "draft_convertible_note", {
+        ...common,
+        instrumentTemplateCode: "NOT_A_TEMPLATE",
+      });
+      expect(template.body.result.content[0].text).toMatch(
+        new RegExp(`^invalid_argument:.*Enabled templates: .*${noteTemplateA}`),
+      );
+      const interest = await callTool(token, "draft_convertible_note", {
+        ...common,
+        instrumentTemplateCode: noteTemplateA,
+        interestPercent: "8",
+      });
+      expect(interest.body.result.content[0].text).toMatch(
+        /^invalid_argument:.*interestMethod/,
+      );
+      const other = await callTool(token, "draft_convertible_note", {
+        ...common,
+        instrumentTemplateCode: noteTemplateA,
+        stakeholderId: stakeholderB,
+      });
+      expect(other.body.result.content[0].text).toMatch(/^not_found:/);
+    });
+
+    it("draft_convertible_note needs fundraise:write, not securities:write", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+      ]);
+      const { status } = await callTool(token, "draft_convertible_note", {
+        instrumentTemplateCode: noteTemplateA,
+        stakeholderId: stakeholderA,
+        capital: "1000",
+        issueDate: "2026-12-01",
+        boardApprovalDate: "2026-11-28",
+      });
+      expect(status).toBe(403);
     });
   });
 });
