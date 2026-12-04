@@ -9,6 +9,8 @@ export interface McpContext {
   auth: VerifiedAccessToken;
   /** The member's CURRENT role in auth.companyId, re-evaluated on every call. */
   can: Authorizer;
+  /** App origin (the OAuth issuer), for deep links such as review URLs. */
+  appUrl: string;
 }
 
 export interface ToolAnnotations {

@@ -1,6 +1,6 @@
 import type { Actor } from "@/lib/rbac/authorize";
 import type { TPrisma } from "@/server/db";
-import type { McpContext } from "./types";
+import { type McpContext, ToolError } from "./types";
 
 /**
  * Dependencies every shared write service takes, for an MCP connection: the
@@ -43,4 +43,20 @@ export async function mcpActorDeps(ctx: McpContext): Promise<McpServiceDeps> {
       via: `mcp:${ctx.auth.clientName}`,
     },
   };
+}
+
+/**
+ * Absolute link into the app for the connected company, e.g. where the user
+ * reviews and confirms a draft (`/securities/shares`).
+ */
+export async function companyLink(
+  ctx: McpContext,
+  path: `/${string}`,
+): Promise<string> {
+  const company = await ctx.db.company.findUnique({
+    where: { id: ctx.auth.companyId },
+    select: { publicId: true },
+  });
+  if (!company) throw new ToolError("not_found", "Company not found");
+  return `${ctx.appUrl}/${company.publicId}${path}`;
 }

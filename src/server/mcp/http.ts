@@ -179,7 +179,12 @@ export async function handleMcpRequest(
   }
 
   const can = createAuthorizer(deps.db, auth);
-  const server = createMcpServer({ db: deps.db, auth, can });
+  const server = createMcpServer({
+    db: deps.db,
+    auth,
+    can,
+    appUrl: deps.config.issuer,
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
