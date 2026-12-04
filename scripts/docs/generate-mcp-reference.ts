@@ -26,7 +26,10 @@ const HEADER =
 /** Executed example output, written by doc-examples.int.test.ts. */
 function exampleResponse(tool: string, n: number): string | null {
   const path = join(ROOT, "docs/mcp/examples", `${tool}.${n}.json`);
-  return existsSync(path) ? readFileSync(path, "utf8") : null;
+  // Canonical form, so a formatter reflowing the snapshot changes nothing.
+  return existsSync(path)
+    ? JSON.stringify(JSON.parse(readFileSync(path, "utf8")), null, 2)
+    : null;
 }
 
 export function renderTools(): string {
