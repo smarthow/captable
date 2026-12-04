@@ -1,0 +1,15 @@
+---
+title: Captable documentation
+description: Connect AI assistants to a cap table with the MCP server, or integrate with the REST API.
+---
+
+# Captable documentation
+
+Captable is a configurable, multi-tenant cap table platform. Two programmatic surfaces give access to one company's data, always limited to what the signed-in member's role allows:
+
+| You want to… | Use | Start here |
+| --- | --- | --- |
+| Let an AI assistant (Claude, Cursor, ChatGPT…) read the cap table, model rounds and prepare drafts, with the user's consent | **MCP server** (OAuth 2.1, scoped per connection) | [MCP overview](./mcp/index.mdx) |
+| Integrate another system (HRIS, accounting, a script) with stakeholders, shares and company data | **REST API** (bearer access token) | [REST API overview](./api/index.mdx) |
+
+Both surfaces call the same services as the app: the same permission checks, the same ledger rules, the same audit log.

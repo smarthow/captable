@@ -1,0 +1,33 @@
+---
+title: REST API
+description: Authenticate, call and explore the Captable REST API (v1).
+---
+
+# REST API
+
+The REST API exposes companies, stakeholders and shares under `/api/v1`. The [endpoint reference](#endpoints) below is generated from the API's own OpenAPI 3.1 document, so it always matches the deployed version.
+
+## Authentication
+
+Create an access token in the app under **Settings › Developer**, then send it on every request:
+
+```http
+GET /api/v1/companies HTTP/1.1
+Host: captable.example
+Authorization: Bearer api_…
+```
+
+A token acts as the member who created it: each call is limited to what that member's **current role** allows in the company named in the path, and every change is recorded in the company audit log.
+
+## Explore the API
+
+- **Interactive explorer:** `/api/v1/docs` on your deployment (try requests with your token).
+- **OpenAPI document:** `/api/v1/schema` on your deployment, or [`docs/api/openapi.json`](https://github.com/smarthow/captable/blob/main/docs/api/openapi.json) in the repository.
+
+## Endpoints
+
+Every endpoint has its own page in the sidebar (**REST API › Endpoints**), with parameters, request body, response schemas and code samples.
+
+## REST or MCP?
+
+Use the REST API for system-to-system integrations with a long-lived token. To give an AI assistant access on behalf of a user, with consent, narrow scopes and drafts-first writes, use the [MCP server](../mcp/index.mdx).

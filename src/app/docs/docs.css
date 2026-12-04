@@ -1,0 +1,18 @@
+/* Docs-only stylesheet with its own Tailwind config (Fumadocs UI preset),
+   so the docs theme never leaks into the app's styles. */
+@config "../../../tailwind.docs.config.ts";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* The app's global `.prose` rules (Tailwind Typography in the app config)
+   also match Fumadocs' prose; undo the ones that clash with its theme. */
+@layer components {
+  #nd-page .prose :where(code):not(:where(pre *))::before,
+  #nd-page .prose :where(code):not(:where(pre *))::after {
+    content: none;
+  }
+  #nd-page .prose :where(h1, h2, h3, h4, h5, h6) a {
+    text-decoration: none;
+  }
+}

@@ -1,3 +1,5 @@
+/* Explicit config: the docs site (src/app/docs/docs.css) uses its own. */
+@config "../../tailwind.config.ts";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

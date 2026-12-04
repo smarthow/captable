@@ -1,0 +1,2611 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "version": "v1",
+    "title": "Captable REST API (v1)",
+    "description": "REST API for one company's cap table. Authenticate with a bearer access token created under Settings › Developer; every call is limited to what the token owner's role allows in the company."
+  },
+  "servers": [
+    {
+      "url": "https://captable.example",
+      "description": "Your deployment"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Company": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Company ID",
+            "example": "clxwbok580000i7nge8nm1ry0"
+          },
+          "name": {
+            "type": "string",
+            "description": "Company name",
+            "example": "Acme Inc."
+          },
+          "logo": {
+            "type": ["string", "null"],
+            "description": "Company logo",
+            "example": "https://example.com/logo.png"
+          },
+          "website": {
+            "type": ["string", "null"],
+            "description": "Company website",
+            "example": "https://example.com"
+          },
+          "incorporationType": {
+            "type": "string",
+            "description": "Company incorporation type",
+            "example": "LLC"
+          },
+          "incorporationDate": {
+            "type": "string",
+            "description": "Company incorporation date",
+            "example": "2024-01-01"
+          },
+          "incorporationState": {
+            "type": "string",
+            "description": "Company incorporation state",
+            "example": "CA"
+          },
+          "incorporationCountry": {
+            "type": "string",
+            "description": "Company incorporation country",
+            "example": "USA"
+          },
+          "streetAddress": {
+            "type": "string",
+            "description": "Company street address",
+            "example": "123 Main St."
+          },
+          "city": {
+            "type": "string",
+            "description": "Company city",
+            "example": "San Francisco"
+          },
+          "state": {
+            "type": "string",
+            "description": "Company state",
+            "example": "CA"
+          },
+          "country": {
+            "type": "string",
+            "description": "Company country",
+            "example": "USA"
+          },
+          "zipcode": {
+            "type": "string",
+            "description": "Company zipcode",
+            "example": "94105"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Company creation date",
+            "example": "2024-01-01T00:00:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Company last updated date",
+            "example": "2024-01-01T00:00:00Z"
+          }
+        },
+        "required": ["id", "name", "logo", "website", "createdAt", "updatedAt"]
+      },
+      "BadRequest": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["BAD_REQUEST"],
+                "description": "A machine readable error code.",
+                "example": "BAD_REQUEST"
+              },
+              "message": {
+                "type": "string",
+                "description": "A human readable explanation of what went wrong"
+              }
+            },
+            "required": ["code", "message"]
+          }
+        },
+        "required": ["error"]
+      },
+      "Unauthorized": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["UNAUTHORIZED"],
+                "description": "A machine readable error code.",
+                "example": "UNAUTHORIZED"
+              },
+              "message": {
+                "type": "string",
+                "description": "A human readable explanation of what went wrong"
+              }
+            },
+            "required": ["code", "message"]
+          }
+        },
+        "required": ["error"]
+      },
+      "NotFound": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["NOT_FOUND"],
+                "description": "A machine readable error code.",
+                "example": "NOT_FOUND"
+              },
+              "message": {
+                "type": "string",
+                "description": "A human readable explanation of what went wrong"
+              }
+            },
+            "required": ["code", "message"]
+          }
+        },
+        "required": ["error"]
+      },
+      "RateLimited": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["RATE_LIMITED"],
+                "description": "A machine readable error code.",
+                "example": "RATE_LIMITED"
+              },
+              "message": {
+                "type": "string",
+                "description": "A human readable explanation of what went wrong"
+              }
+            },
+            "required": ["code", "message"]
+          }
+        },
+        "required": ["error"]
+      },
+      "InternalServerError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["INTERNAL_SERVER_ERROR"],
+                "description": "A machine readable error code.",
+                "example": "INTERNAL_SERVER_ERROR"
+              },
+              "message": {
+                "type": "string",
+                "description": "A human readable explanation of what went wrong"
+              }
+            },
+            "required": ["code", "message"]
+          }
+        },
+        "required": ["error"]
+      },
+      "Shares": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": ["string", "null"],
+            "description": "Share ID",
+            "example": "clyvb2s8d0000f1ngd72y2cxw"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "DRAFT", "SIGNED", "PENDING"],
+            "description": "Security Status",
+            "example": "DRAFT"
+          },
+          "certificateId": {
+            "type": "string",
+            "description": "Certificate ID",
+            "example": "123"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Quantity of Shares",
+            "example": 5000
+          },
+          "pricePerShare": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+)?$"
+              },
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Price Per Share",
+            "example": "1.25"
+          },
+          "capitalContribution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+)?$"
+              },
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total amount of money contributed",
+            "example": "250000"
+          },
+          "ipContribution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+)?$"
+              },
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Value of the intellectual property contributed",
+            "example": "0"
+          },
+          "debtCancelled": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+)?$"
+              },
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Amount of debt cancelled",
+            "example": "0"
+          },
+          "otherContributions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+)?$"
+              },
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Other contributions",
+            "example": "0"
+          },
+          "cliffMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Vesting cliff in months",
+            "example": 12
+          },
+          "vestingMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Total vesting period in months",
+            "example": 48
+          },
+          "companyLegends": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "US_SECURITIES_ACT",
+                "SALE_AND_ROFR",
+                "TRANSFER_RESTRICTIONS"
+              ]
+            },
+            "description": "Company Legends",
+            "example": ["US_SECURITIES_ACT", "SALE_AND_ROFR"]
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Issued Date",
+            "example": "2024-01-01T00:00:00.000Z"
+          },
+          "rule144Date": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Rule 144 Date",
+            "example": "2024-01-01T00:00:00.000Z"
+          },
+          "vestingStartDate": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Vesting Start Date",
+            "example": "2024-01-01T00:00:00.000Z"
+          },
+          "boardApprovalDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Board Approval Date",
+            "example": "2024-01-01T00:00:00.000Z"
+          },
+          "stakeholderId": {
+            "type": "string",
+            "description": "StakeHolder ID",
+            "example": "cly13ipa40000i7ng42mv4x7b"
+          },
+          "companyId": {
+            "type": "string",
+            "description": "Company ID",
+            "example": "clyvb28ak0000f1ngcn2i0p2m"
+          },
+          "shareClassId": {
+            "type": "string",
+            "description": "ShareClass ID",
+            "example": "clyvb2d8v0000f1ng1stpa38s"
+          },
+          "createdAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Share Created at",
+            "example": "2024-01-01T00:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Share Updated at",
+            "example": "2024-01-01T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "status",
+          "certificateId",
+          "quantity",
+          "cliffMonths",
+          "vestingMonths",
+          "companyLegends",
+          "issueDate",
+          "boardApprovalDate",
+          "stakeholderId",
+          "shareClassId"
+        ]
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "hasPreviousPage": {
+            "type": "boolean",
+            "description": "Indicates if there is a previous page available in the pagination. `true` if there are more pages before the current one, `false` otherwise.",
+            "example": true
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Indicates if there is a next page available in the pagination. `true` if there are more pages after the current one, `false` otherwise.",
+            "example": false
+          },
+          "startCursor": {
+            "type": ["string", "null"],
+            "description": "A cursor representing the starting point of the current page. Useful for querying the first item of the current page or the last item of the previous page.",
+            "example": "cly151kxq0000i7ngb3erchgo"
+          },
+          "endCursor": {
+            "type": ["string", "null"],
+            "description": "A cursor representing the end point of the current page. Useful for querying the last item of the current page or the first item of the next page.",
+            "example": "cly151kxq0000i7ngb3erchgo"
+          }
+        },
+        "required": [
+          "hasPreviousPage",
+          "hasNextPage",
+          "startCursor",
+          "endCursor"
+        ]
+      },
+      "Stakeholder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stakeholder ID",
+            "example": "cly13ipa40000i7ng42mv4x7b"
+          },
+          "name": {
+            "type": "string",
+            "description": "Stakeholder name",
+            "example": "John Doe"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Stakeholder email",
+            "example": "email@example.com"
+          },
+          "institutionName": {
+            "type": ["string", "null"],
+            "description": "Institution name",
+            "example": "ACME Corp"
+          },
+          "stakeholderType": {
+            "type": "string",
+            "enum": ["INDIVIDUAL", "INSTITUTION"],
+            "description": "Stakeholder type",
+            "example": "INDIVIDUAL"
+          },
+          "currentRelationship": {
+            "type": "string",
+            "enum": [
+              "ADVISOR",
+              "BOARD_MEMBER",
+              "CONSULTANT",
+              "EMPLOYEE",
+              "EX_ADVISOR",
+              "EX_CONSULTANT",
+              "EX_EMPLOYEE",
+              "EXECUTIVE",
+              "FOUNDER",
+              "INVESTOR",
+              "NON_US_EMPLOYEE",
+              "OFFICER",
+              "OTHER"
+            ],
+            "description": "Current relationship with the company",
+            "example": "EMPLOYEE"
+          },
+          "streetAddress": {
+            "type": ["string", "null"],
+            "description": "Street address",
+            "example": "123 Main St"
+          },
+          "city": {
+            "type": ["string", "null"],
+            "description": "City",
+            "example": "San Francisco"
+          },
+          "state": {
+            "type": ["string", "null"],
+            "description": "State",
+            "example": "CA"
+          },
+          "zipcode": {
+            "type": ["string", "null"],
+            "description": "Zip code",
+            "example": "94105"
+          },
+          "country": {
+            "type": "string",
+            "description": "Country",
+            "example": "USA"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Date the stakeholder was created",
+            "example": "2022-01-01T00:00:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Date the stakeholder was last updated",
+            "example": "2022-01-01T00:00:00Z"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "stakeholderType",
+          "currentRelationship",
+          "createdAt",
+          "updatedAt"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/v1/companies": {
+      "get": {
+        "tags": ["Company"],
+        "summary": "List companies",
+        "description": "Retrieve a list of membership companies.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of companies with their details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Company"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{id}": {
+      "get": {
+        "tags": ["Company"],
+        "summary": "Get a company",
+        "description": "Fetch details of a single company by its ID.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Details of the requested company.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Company"
+                    }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/{companyId}/shares/{id}": {
+      "delete": {
+        "summary": "Delete a share",
+        "description": "Remove an issued share by its ID.",
+        "tags": ["Shares"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Share ID",
+              "example": "clyabgufg004u5tbtnz0r4cax"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmation that the issued share has been removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "A text providing details about the API request result, including success, error, or warning messages."
+                    }
+                  },
+                  "required": ["message"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Get a share",
+        "description": "Fetch a single issued share record by its ID.",
+        "tags": ["Shares"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Share ID",
+              "example": "clyabgufg004u5tbtnz0r4cax"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Details of the requested issued share.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Shares"
+                    }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update Issued Shares",
+        "description": "Update details of an issued share by its ID.",
+        "tags": ["Shares"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Share ID",
+              "example": "clyabgufg004u5tbtnz0r4cax"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["ACTIVE", "DRAFT", "SIGNED", "PENDING"],
+                    "description": "Security Status",
+                    "example": "DRAFT"
+                  },
+                  "certificateId": {
+                    "type": "string",
+                    "description": "Certificate ID",
+                    "example": "123"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Quantity of Shares",
+                    "example": 5000
+                  },
+                  "pricePerShare": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Price Per Share",
+                    "example": "1.25"
+                  },
+                  "capitalContribution": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total amount of money contributed",
+                    "example": "250000"
+                  },
+                  "ipContribution": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Value of the intellectual property contributed",
+                    "example": "0"
+                  },
+                  "debtCancelled": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Amount of debt cancelled",
+                    "example": "0"
+                  },
+                  "otherContributions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Other contributions",
+                    "example": "0"
+                  },
+                  "cliffMonths": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Vesting cliff in months",
+                    "example": 12
+                  },
+                  "vestingMonths": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Total vesting period in months",
+                    "example": 48
+                  },
+                  "companyLegends": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "US_SECURITIES_ACT",
+                        "SALE_AND_ROFR",
+                        "TRANSFER_RESTRICTIONS"
+                      ]
+                    },
+                    "description": "Company Legends",
+                    "example": ["US_SECURITIES_ACT", "SALE_AND_ROFR"]
+                  },
+                  "issueDate": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Issued Date",
+                    "example": "2024-01-01T00:00:00.000Z"
+                  },
+                  "rule144Date": {
+                    "type": ["string", "null"],
+                    "format": "date-time",
+                    "description": "Rule 144 Date",
+                    "example": "2024-01-01T00:00:00.000Z"
+                  },
+                  "vestingStartDate": {
+                    "type": ["string", "null"],
+                    "format": "date-time",
+                    "description": "Vesting Start Date",
+                    "example": "2024-01-01T00:00:00.000Z"
+                  },
+                  "boardApprovalDate": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Board Approval Date",
+                    "example": "2024-01-01T00:00:00.000Z"
+                  },
+                  "stakeholderId": {
+                    "type": "string",
+                    "description": "StakeHolder ID",
+                    "example": "cly13ipa40000i7ng42mv4x7b"
+                  },
+                  "companyId": {
+                    "type": "string",
+                    "description": "Company ID",
+                    "example": "clyvb28ak0000f1ngcn2i0p2m"
+                  },
+                  "shareClassId": {
+                    "type": "string",
+                    "description": "ShareClass ID",
+                    "example": "clyvb2d8v0000f1ng1stpa38s"
+                  }
+                },
+                "description": "Update a share by ID"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmation of updated issued share details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Shares"
+                    }
+                  },
+                  "required": ["message", "data"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/{companyId}/shares": {
+      "get": {
+        "summary": "List shares",
+        "description": "Retrieve a list of issued shares for the company.",
+        "tags": ["Shares"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "minimum": 1,
+              "maximum": 250,
+              "default": 50,
+              "description": "Number of items to take",
+              "example": 25
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Cursor for the next page",
+              "example": "cly151kxq0000i7ngb3erchgo"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of issued shares with their details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Shares"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": ["data", "meta"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create shares",
+        "description": "Issue shares to a stakeholder in a company.",
+        "tags": ["Shares"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["ACTIVE", "DRAFT", "SIGNED", "PENDING"],
+                    "description": "Security Status",
+                    "example": "DRAFT"
+                  },
+                  "certificateId": {
+                    "type": "string",
+                    "description": "Certificate ID",
+                    "example": "123"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Quantity of Shares",
+                    "example": 5000
+                  },
+                  "pricePerShare": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Price Per Share",
+                    "example": "1.25"
+                  },
+                  "capitalContribution": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total amount of money contributed",
+                    "example": "250000"
+                  },
+                  "ipContribution": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Value of the intellectual property contributed",
+                    "example": "0"
+                  },
+                  "debtCancelled": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Amount of debt cancelled",
+                    "example": "0"
+                  },
+                  "otherContributions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d+(\\.\\d+)?$"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Other contributions",
+                    "example": "0"
+                  },
+                  "cliffMonths": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Vesting cliff in months",
+                    "example": 12
+                  },
+                  "vestingMonths": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Total vesting period in months",
+                    "example": 48
+                  },
+                  "companyLegends": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "US_SECURITIES_ACT",
+                        "SALE_AND_ROFR",
+                        "TRANSFER_RESTRICTIONS"
+                      ]
+                    },
+                    "description": "Company Legends",
+                    "example": ["US_SECURITIES_ACT", "SALE_AND_ROFR"]
+                  },
+                  "issueDate": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Issued Date",
+                    "example": "2024-01-01T00:00:00.000Z"
+                  },
+                  "rule144Date": {
+                    "type": ["string", "null"],
+                    "format": "date-time",
+                    "description": "Rule 144 Date",
+                    "example": "2024-01-01T00:00:00.000Z"
+                  },
+                  "vestingStartDate": {
+                    "type": ["string", "null"],
+                    "format": "date-time",
+                    "description": "Vesting Start Date",
+                    "example": "2024-01-01T00:00:00.000Z"
+                  },
+                  "boardApprovalDate": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Board Approval Date",
+                    "example": "2024-01-01T00:00:00.000Z"
+                  },
+                  "stakeholderId": {
+                    "type": "string",
+                    "description": "StakeHolder ID",
+                    "example": "cly13ipa40000i7ng42mv4x7b"
+                  },
+                  "shareClassId": {
+                    "type": "string",
+                    "description": "ShareClass ID",
+                    "example": "clyvb2d8v0000f1ng1stpa38s"
+                  }
+                },
+                "required": [
+                  "status",
+                  "certificateId",
+                  "quantity",
+                  "cliffMonths",
+                  "vestingMonths",
+                  "companyLegends",
+                  "issueDate",
+                  "boardApprovalDate",
+                  "stakeholderId",
+                  "shareClassId"
+                ],
+                "description": "Issue shares to a stakeholder in a company."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmation of shares issued with relevant details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": ["ACTIVE", "DRAFT", "SIGNED", "PENDING"],
+                          "description": "Security Status",
+                          "example": "DRAFT"
+                        },
+                        "certificateId": {
+                          "type": "string",
+                          "description": "Certificate ID",
+                          "example": "123"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Quantity of Shares",
+                          "example": 5000
+                        },
+                        "pricePerShare": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d+(\\.\\d+)?$"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Price Per Share",
+                          "example": "1.25"
+                        },
+                        "capitalContribution": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d+(\\.\\d+)?$"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Total amount of money contributed",
+                          "example": "250000"
+                        },
+                        "ipContribution": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d+(\\.\\d+)?$"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Value of the intellectual property contributed",
+                          "example": "0"
+                        },
+                        "debtCancelled": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d+(\\.\\d+)?$"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Amount of debt cancelled",
+                          "example": "0"
+                        },
+                        "otherContributions": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d+(\\.\\d+)?$"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Other contributions",
+                          "example": "0"
+                        },
+                        "cliffMonths": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Vesting cliff in months",
+                          "example": 12
+                        },
+                        "vestingMonths": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Total vesting period in months",
+                          "example": 48
+                        },
+                        "companyLegends": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "US_SECURITIES_ACT",
+                              "SALE_AND_ROFR",
+                              "TRANSFER_RESTRICTIONS"
+                            ]
+                          },
+                          "description": "Company Legends",
+                          "example": ["US_SECURITIES_ACT", "SALE_AND_ROFR"]
+                        },
+                        "issueDate": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "Issued Date",
+                          "example": "2024-01-01T00:00:00.000Z"
+                        },
+                        "rule144Date": {
+                          "type": ["string", "null"],
+                          "format": "date-time",
+                          "description": "Rule 144 Date",
+                          "example": "2024-01-01T00:00:00.000Z"
+                        },
+                        "vestingStartDate": {
+                          "type": ["string", "null"],
+                          "format": "date-time",
+                          "description": "Vesting Start Date",
+                          "example": "2024-01-01T00:00:00.000Z"
+                        },
+                        "boardApprovalDate": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "Board Approval Date",
+                          "example": "2024-01-01T00:00:00.000Z"
+                        },
+                        "stakeholderId": {
+                          "type": "string",
+                          "description": "StakeHolder ID",
+                          "example": "cly13ipa40000i7ng42mv4x7b"
+                        },
+                        "shareClassId": {
+                          "type": "string",
+                          "description": "ShareClass ID",
+                          "example": "clyvb2d8v0000f1ng1stpa38s"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "certificateId",
+                        "quantity",
+                        "cliffMonths",
+                        "vestingMonths",
+                        "companyLegends",
+                        "issueDate",
+                        "boardApprovalDate",
+                        "stakeholderId",
+                        "shareClassId"
+                      ],
+                      "description": "Issue shares to a stakeholder in a company."
+                    }
+                  },
+                  "required": ["message", "data"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/{companyId}/stakeholders/{id}": {
+      "get": {
+        "summary": "Get a stakeholder",
+        "description": "Fetch details of a single stakeholder by their ID.",
+        "tags": ["Stakeholder"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stakeholder ID",
+              "example": "clyabgufg004u5tbtnz0r4cax"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Details of the requested stakeholder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Stakeholder"
+                    }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a stakeholder",
+        "description": "Modify the details of a stakeholder by their ID.",
+        "tags": ["Stakeholder"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stakeholder ID",
+              "example": "clyabgufg004u5tbtnz0r4cax"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Stakeholder name",
+                    "example": "John Doe"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "Stakeholder email",
+                    "example": "email@example.com"
+                  },
+                  "institutionName": {
+                    "type": ["string", "null"],
+                    "description": "Institution name",
+                    "example": "ACME Corp"
+                  },
+                  "stakeholderType": {
+                    "type": "string",
+                    "enum": ["INDIVIDUAL", "INSTITUTION"],
+                    "description": "Stakeholder type",
+                    "example": "INDIVIDUAL"
+                  },
+                  "currentRelationship": {
+                    "type": "string",
+                    "enum": [
+                      "ADVISOR",
+                      "BOARD_MEMBER",
+                      "CONSULTANT",
+                      "EMPLOYEE",
+                      "EX_ADVISOR",
+                      "EX_CONSULTANT",
+                      "EX_EMPLOYEE",
+                      "EXECUTIVE",
+                      "FOUNDER",
+                      "INVESTOR",
+                      "NON_US_EMPLOYEE",
+                      "OFFICER",
+                      "OTHER"
+                    ],
+                    "description": "Current relationship with the company",
+                    "example": "EMPLOYEE"
+                  },
+                  "streetAddress": {
+                    "type": ["string", "null"],
+                    "description": "Street address",
+                    "example": "123 Main St"
+                  },
+                  "city": {
+                    "type": ["string", "null"],
+                    "description": "City",
+                    "example": "San Francisco"
+                  },
+                  "state": {
+                    "type": ["string", "null"],
+                    "description": "State",
+                    "example": "CA"
+                  },
+                  "zipcode": {
+                    "type": ["string", "null"],
+                    "description": "Zip code",
+                    "example": "94105"
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "Country",
+                    "example": "USA"
+                  }
+                },
+                "description": "Update a stakeholder by ID"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmation of updated stakeholder details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Stakeholder"
+                    }
+                  },
+                  "required": ["message", "data"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a stakeholder",
+        "description": "Remove a stakeholder from a company by ID.",
+        "tags": ["Stakeholder"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Stakeholder ID",
+              "example": "clyabgufg004u5tbtnz0r4cax"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmation that the stakeholder has been removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["message"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/{companyId}/stakeholders": {
+      "post": {
+        "summary": "Create stakeholders",
+        "description": "Add one or more stakeholder accounts to a company.",
+        "tags": ["Stakeholder"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Stakeholder name",
+                      "example": "John Doe"
+                    },
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "description": "Stakeholder email",
+                      "example": "email@example.com"
+                    },
+                    "institutionName": {
+                      "type": ["string", "null"],
+                      "description": "Institution name",
+                      "example": "ACME Corp"
+                    },
+                    "stakeholderType": {
+                      "type": "string",
+                      "enum": ["INDIVIDUAL", "INSTITUTION"],
+                      "description": "Stakeholder type",
+                      "example": "INDIVIDUAL"
+                    },
+                    "currentRelationship": {
+                      "type": "string",
+                      "enum": [
+                        "ADVISOR",
+                        "BOARD_MEMBER",
+                        "CONSULTANT",
+                        "EMPLOYEE",
+                        "EX_ADVISOR",
+                        "EX_CONSULTANT",
+                        "EX_EMPLOYEE",
+                        "EXECUTIVE",
+                        "FOUNDER",
+                        "INVESTOR",
+                        "NON_US_EMPLOYEE",
+                        "OFFICER",
+                        "OTHER"
+                      ],
+                      "description": "Current relationship with the company",
+                      "example": "EMPLOYEE"
+                    },
+                    "streetAddress": {
+                      "type": ["string", "null"],
+                      "description": "Street address",
+                      "example": "123 Main St"
+                    },
+                    "city": {
+                      "type": ["string", "null"],
+                      "description": "City",
+                      "example": "San Francisco"
+                    },
+                    "state": {
+                      "type": ["string", "null"],
+                      "description": "State",
+                      "example": "CA"
+                    },
+                    "zipcode": {
+                      "type": ["string", "null"],
+                      "description": "Zip code",
+                      "example": "94105"
+                    },
+                    "country": {
+                      "type": "string",
+                      "description": "Country",
+                      "example": "USA"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "email",
+                    "stakeholderType",
+                    "currentRelationship"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmation of stakeholder created with relevant details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Stakeholder ID",
+                            "example": "cly13ipa40000i7ng42mv4x7b"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Stakeholder name",
+                            "example": "John Doe"
+                          }
+                        },
+                        "required": ["id", "name"]
+                      }
+                    }
+                  },
+                  "required": ["message", "data"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List stakeholders",
+        "description": "Retrieve a paginated list of all stakeholders in the company.",
+        "tags": ["Stakeholder"],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Company ID",
+              "example": "clxwbok580000i7nge8nm1ry0"
+            },
+            "required": true,
+            "name": "companyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "minimum": 1,
+              "maximum": 250,
+              "default": 50,
+              "description": "Number of items to take",
+              "example": 25
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Cursor for the next page",
+              "example": "cly151kxq0000i7ngb3erchgo"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer [a-zA-Z0-9_]+",
+              "description": "Bearer token to authorize the request",
+              "example": "Bearer api_x0X0x0X0x0X0x0X0x0X0x0X"
+            },
+            "required": true,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of stakeholders in a company with their details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Stakeholder"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": ["data", "meta"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

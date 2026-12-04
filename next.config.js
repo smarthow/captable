@@ -1,5 +1,9 @@
 import withBundleAnalyzer from "@next/bundle-analyzer";
 import { withSentryConfig } from "@sentry/nextjs";
+import { createMDX } from "fumadocs-mdx/next";
+
+// Docs site (/docs): compiles docs/**/*.mdx via source.config.ts.
+const withMDX = createMDX();
 
 const bundleAnalyzer = withBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
@@ -52,8 +56,8 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  async headers() {
-    return [
+  headers() {
+    return Promise.resolve([
       {
         // OAuth consent screen must never be framed (clickjacking).
         source: "/oauth/:path*",
@@ -63,7 +67,7 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
-    ];
+    ]);
   },
 };
 
@@ -74,7 +78,7 @@ const hasSentry = !!(
 );
 
 export default hasSentry
-  ? withSentryConfig(bundleAnalyzer(nextConfig), {
+  ? withSentryConfig(withMDX(bundleAnalyzer(nextConfig)), {
       org: process.env.SENTRY_ORG,
       project: process.env.SENTRY_PROJECT,
       silent: true,
@@ -82,4 +86,4 @@ export default hasSentry
       hideSourceMaps: true,
       disableLogger: true,
     })
-  : bundleAnalyzer(nextConfig);
+  : withMDX(bundleAnalyzer(nextConfig));
