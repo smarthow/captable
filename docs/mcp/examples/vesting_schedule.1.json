@@ -1,0 +1,192 @@
+{
+  "vestedAsOf": "0",
+  "unvestedAsOf": "48000",
+  "asOf": "2026-12-31",
+  "events": [
+    {
+      "date": "2027-01-01",
+      "quantity": "12000",
+      "cumulative": "12000"
+    },
+    {
+      "date": "2027-02-01",
+      "quantity": "1000",
+      "cumulative": "13000"
+    },
+    {
+      "date": "2027-03-01",
+      "quantity": "1000",
+      "cumulative": "14000"
+    },
+    {
+      "date": "2027-04-01",
+      "quantity": "1000",
+      "cumulative": "15000"
+    },
+    {
+      "date": "2027-05-01",
+      "quantity": "1000",
+      "cumulative": "16000"
+    },
+    {
+      "date": "2027-06-01",
+      "quantity": "1000",
+      "cumulative": "17000"
+    },
+    {
+      "date": "2027-07-01",
+      "quantity": "1000",
+      "cumulative": "18000"
+    },
+    {
+      "date": "2027-08-01",
+      "quantity": "1000",
+      "cumulative": "19000"
+    },
+    {
+      "date": "2027-09-01",
+      "quantity": "1000",
+      "cumulative": "20000"
+    },
+    {
+      "date": "2027-10-01",
+      "quantity": "1000",
+      "cumulative": "21000"
+    },
+    {
+      "date": "2027-11-01",
+      "quantity": "1000",
+      "cumulative": "22000"
+    },
+    {
+      "date": "2027-12-01",
+      "quantity": "1000",
+      "cumulative": "23000"
+    },
+    {
+      "date": "2028-01-01",
+      "quantity": "1000",
+      "cumulative": "24000"
+    },
+    {
+      "date": "2028-02-01",
+      "quantity": "1000",
+      "cumulative": "25000"
+    },
+    {
+      "date": "2028-03-01",
+      "quantity": "1000",
+      "cumulative": "26000"
+    },
+    {
+      "date": "2028-04-01",
+      "quantity": "1000",
+      "cumulative": "27000"
+    },
+    {
+      "date": "2028-05-01",
+      "quantity": "1000",
+      "cumulative": "28000"
+    },
+    {
+      "date": "2028-06-01",
+      "quantity": "1000",
+      "cumulative": "29000"
+    },
+    {
+      "date": "2028-07-01",
+      "quantity": "1000",
+      "cumulative": "30000"
+    },
+    {
+      "date": "2028-08-01",
+      "quantity": "1000",
+      "cumulative": "31000"
+    },
+    {
+      "date": "2028-09-01",
+      "quantity": "1000",
+      "cumulative": "32000"
+    },
+    {
+      "date": "2028-10-01",
+      "quantity": "1000",
+      "cumulative": "33000"
+    },
+    {
+      "date": "2028-11-01",
+      "quantity": "1000",
+      "cumulative": "34000"
+    },
+    {
+      "date": "2028-12-01",
+      "quantity": "1000",
+      "cumulative": "35000"
+    },
+    {
+      "date": "2029-01-01",
+      "quantity": "1000",
+      "cumulative": "36000"
+    },
+    {
+      "date": "2029-02-01",
+      "quantity": "1000",
+      "cumulative": "37000"
+    },
+    {
+      "date": "2029-03-01",
+      "quantity": "1000",
+      "cumulative": "38000"
+    },
+    {
+      "date": "2029-04-01",
+      "quantity": "1000",
+      "cumulative": "39000"
+    },
+    {
+      "date": "2029-05-01",
+      "quantity": "1000",
+      "cumulative": "40000"
+    },
+    {
+      "date": "2029-06-01",
+      "quantity": "1000",
+      "cumulative": "41000"
+    },
+    {
+      "date": "2029-07-01",
+      "quantity": "1000",
+      "cumulative": "42000"
+    },
+    {
+      "date": "2029-08-01",
+      "quantity": "1000",
+      "cumulative": "43000"
+    },
+    {
+      "date": "2029-09-01",
+      "quantity": "1000",
+      "cumulative": "44000"
+    },
+    {
+      "date": "2029-10-01",
+      "quantity": "1000",
+      "cumulative": "45000"
+    },
+    {
+      "date": "2029-11-01",
+      "quantity": "1000",
+      "cumulative": "46000"
+    },
+    {
+      "date": "2029-12-01",
+      "quantity": "1000",
+      "cumulative": "47000"
+    },
+    {
+      "date": "2030-01-01",
+      "quantity": "1000",
+      "cumulative": "48000"
+    }
+  ]
+}

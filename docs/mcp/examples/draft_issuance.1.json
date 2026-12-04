@@ -1,0 +1,7 @@
+{
+  "shareId": "<id>",
+  "certificateId": "CS-0042",
+  "status": "DRAFT",
+  "ledgerTransactionId": "<id>",
+  "reviewUrl": "https://captable.example/example-robotics/securities/shares"
+}

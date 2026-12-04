@@ -1,0 +1,94 @@
+{
+  "reports": [
+    {
+      "id": "captable-summary",
+      "title": "Cap table summary",
+      "description": "Ownership by stakeholder with totals, in the fully diluted or outstanding view.",
+      "category": "captable",
+      "formats": ["pdf", "csv", "xlsx"],
+      "supportsAsOf": true,
+      "source": "core",
+      "fields": [
+        {
+          "name": "view",
+          "label": "View",
+          "kind": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "fully-diluted",
+              "label": "Fully diluted"
+            },
+            {
+              "value": "outstanding",
+              "label": "Outstanding"
+            }
+          ],
+          "defaultValue": "fully-diluted",
+          "currency": null,
+          "help": null
+        }
+      ]
+    },
+    {
+      "id": "captable-detailed",
+      "title": "Cap table (detailed)",
+      "description": "Holdings by stakeholder and share class, plus authorized, issued and par value per class.",
+      "category": "captable",
+      "formats": ["pdf", "csv", "xlsx"],
+      "supportsAsOf": true,
+      "source": "core",
+      "fields": [
+        {
+          "name": "view",
+          "label": "View",
+          "kind": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "fully-diluted",
+              "label": "Fully diluted"
+            },
+            {
+              "value": "outstanding",
+              "label": "Outstanding"
+            }
+          ],
+          "defaultValue": "fully-diluted",
+          "currency": null,
+          "help": null
+        }
+      ]
+    },
+    {
+      "id": "securities-ledger",
+      "title": "Securities ledger",
+      "description": "Every ledger transaction (issuances, transfers, cancellations, exercises, conversions…) up to the selected date.",
+      "category": "securities",
+      "formats": ["csv", "xlsx", "pdf"],
+      "supportsAsOf": true,
+      "source": "core",
+      "fields": []
+    },
+    {
+      "id": "stakeholders",
+      "title": "Stakeholder list",
+      "description": "All stakeholders with contact details, type and relationship.",
+      "category": "stakeholders",
+      "formats": ["csv", "xlsx", "pdf"],
+      "supportsAsOf": false,
+      "source": "core",
+      "fields": []
+    },
+    {
+      "id": "vesting-schedule",
+      "title": "Vesting schedule",
+      "description": "Vested and unvested quantities per grant at the selected date, with cliff, duration and next vesting date.",
+      "category": "vesting",
+      "formats": ["csv", "xlsx", "pdf"],
+      "supportsAsOf": true,
+      "source": "core",
+      "fields": []
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 /**
  * Generates the MCP reference docs from the code that serves them:
- *   - docs/mcp/reference/tools.mdx   ← src/server/mcp/tools (zod schemas)
+ *   - docs/mcp/reference/tools.mdx   ← src/server/mcp/tools (zod schemas) and
+ *     docs/mcp/examples/*.json (executed example responses)
  *   - docs/mcp/reference/scopes.mdx  ← src/lib/oauth/scopes.ts
  *   - docs/mcp/reference/prompts.mdx ← src/server/mcp/prompts.ts
  *   - docs/mcp/reference/resources.mdx ← src/server/mcp/resources.ts
@@ -8,7 +9,7 @@
  *   pnpm docs:generate   write the files
  *   pnpm docs:check      fail if the committed files are out of date
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -21,6 +22,15 @@ import { fieldTable } from "./zod-to-markdown";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const HEADER =
   "{/* GENERATED FILE — do not edit. Run `pnpm docs:generate`. Source: src/server/mcp/tools, src/lib/oauth/scopes.ts */}\n\n";
+
+/** Executed example output, written by doc-examples.int.test.ts. */
+function exampleResponse(tool: string, n: number): string | null {
+  const path = join(ROOT, "docs/mcp/examples", `${tool}.${n}.json`);
+  // Canonical form, so a formatter reflowing the snapshot changes nothing.
+  return existsSync(path)
+    ? JSON.stringify(JSON.parse(readFileSync(path, "utf8")), null, 2)
+    : null;
+}
 
 export function renderTools(): string {
   const out: string[] = [
@@ -56,14 +66,27 @@ export function renderTools(): string {
       fieldTable(t.output),
     );
     if (t.examples.length) {
-      out.push("### Examples\n");
-      for (const ex of t.examples) {
+      out.push(
+        "### Examples\n",
+        "Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.\n",
+      );
+      for (const [i, ex] of t.examples.entries()) {
         out.push(
           `**${ex.title}**\n`,
           "```json",
           JSON.stringify({ name: t.name, arguments: ex.input }, null, 2),
           "```\n",
         );
+        const response = exampleResponse(t.name, i + 1);
+        if (response) {
+          out.push(
+            "<details>\n<summary>Response (<code>structuredContent</code>)</summary>\n",
+            "```json",
+            response.trimEnd(),
+            "```\n",
+            "</details>\n",
+          );
+        }
       }
     }
     out.push(

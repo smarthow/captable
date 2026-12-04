@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "id": "stk_ada",
+      "name": "Ada Example",
+      "email": "ada.example@example.test",
+      "institutionName": null,
+      "stakeholderType": "INDIVIDUAL",
+      "currentRelationship": "FOUNDER",
+      "createdAt": "<timestamp>"
+    },
+    {
+      "id": "stk_lin",
+      "name": "Lin Example",
+      "email": "lin.example@example.test",
+      "institutionName": null,
+      "stakeholderType": "INDIVIDUAL",
+      "currentRelationship": "FOUNDER",
+      "createdAt": "<timestamp>"
+    }
+  ],
+  "nextCursor": "<cursor>"
+}

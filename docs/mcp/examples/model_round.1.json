@@ -1,0 +1,83 @@
+{
+  "currency": "USD",
+  "pricePerShare": "0.7499",
+  "preMoneyValuation": "8000000",
+  "newMoney": "2000000",
+  "postMoneyValuation": "9999016.62",
+  "preRoundFullyDiluted": "8500000",
+  "postRoundFullyDiluted": "13333800",
+  "poolTopUpShares": "1333334",
+  "newMoneyShares": "2667022",
+  "conversionShares": "833444",
+  "unallocatedNewMoney": "2000000",
+  "rows": [
+    {
+      "key": "holder:stk_ada",
+      "label": "Ada Example",
+      "kind": "existing",
+      "preShares": "4000000",
+      "postShares": "4000000",
+      "prePct": "0.4705882353",
+      "postPct": "0.2999895004"
+    },
+    {
+      "key": "holder:stk_lin",
+      "label": "Lin Example",
+      "kind": "existing",
+      "preShares": "2900000",
+      "postShares": "2900000",
+      "prePct": "0.3411764706",
+      "postPct": "0.2174923878"
+    },
+    {
+      "key": "holder:stk_northwind",
+      "label": "Northwind Ventures",
+      "kind": "existing",
+      "preShares": "1500000",
+      "postShares": "1500000",
+      "prePct": "0.1764705882",
+      "postPct": "0.1124960626"
+    },
+    {
+      "key": "holder:stk_sam",
+      "label": "Sam Example",
+      "kind": "existing",
+      "preShares": "100000",
+      "postShares": "100000",
+      "prePct": "0.0117647059",
+      "postPct": "0.0074997375"
+    },
+    {
+      "key": "pool",
+      "label": "Unallocated option pool",
+      "kind": "pool",
+      "preShares": "0",
+      "postShares": "1333334",
+      "prePct": "0",
+      "postPct": "0.0999965501"
+    },
+    {
+      "key": "converted:safe_riley",
+      "label": "Riley Angel (discount price)",
+      "kind": "converted",
+      "preShares": "0",
+      "postShares": "833444",
+      "prePct": "0",
+      "postPct": "0.0625061123"
+    },
+    {
+      "key": "new:__unallocated_new_money__",
+      "label": "New investors (unallocated)",
+      "kind": "new-investor",
+      "preShares": "0",
+      "postShares": "2667022",
+      "prePct": "0",
+      "postPct": "0.2000196493"
+    }
+  ],
+  "assumptions": [
+    "Price = pre-money 8000000 USD / 10666778 pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to 4 decimals.",
+    "Pool increased by 1333334 shares pre-money to reach 10% of post-money (option pool shuffle)."
+  ],
+  "warnings": []
+}

@@ -1,0 +1,205 @@
+{
+  "companyId": "<companyId>",
+  "asOf": "2026-12-31",
+  "mode": "outstanding",
+  "currency": "USD",
+  "locale": "en-US",
+  "shareClasses": [
+    {
+      "id": "cls_common",
+      "name": "Common",
+      "classType": "COMMON",
+      "authorized": "20000000",
+      "issued": "7000000",
+      "reserved": "0",
+      "available": "13000000",
+      "usage": "ok"
+    },
+    {
+      "id": "cls_seed_preferred",
+      "name": "Seed Preferred",
+      "classType": "PREFERRED",
+      "authorized": "20000000",
+      "issued": "1500000",
+      "reserved": "0",
+      "available": "18500000",
+      "usage": "ok"
+    }
+  ],
+  "rows": [
+    {
+      "stakeholderId": "stk_ada",
+      "name": "Ada Example",
+      "relationship": "FOUNDER",
+      "sharesByClass": {
+        "cls_common": "4000000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "4000000",
+      "ownership": "0.4705882353",
+      "invested": {
+        "amount": "40",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_lin",
+      "name": "Lin Example",
+      "relationship": "FOUNDER",
+      "sharesByClass": {
+        "cls_common": "2900000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "2900000",
+      "ownership": "0.3411764706",
+      "invested": {
+        "amount": "30",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_northwind",
+      "name": "Northwind Ventures",
+      "relationship": "INVESTOR",
+      "sharesByClass": {
+        "cls_seed_preferred": "1500000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "1500000",
+      "ownership": "0.1764705882",
+      "invested": {
+        "amount": "1200000",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_sam",
+      "name": "Sam Example",
+      "relationship": "EMPLOYEE",
+      "sharesByClass": {
+        "cls_common": "100000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "100000",
+      "ownership": "0.0117647059",
+      "invested": {
+        "amount": "0",
+        "currency": "USD"
+      }
+    }
+  ],
+  "pool": null,
+  "totals": {
+    "sharesByClass": {
+      "cls_common": "7000000",
+      "cls_seed_preferred": "1500000"
+    },
+    "options": "0",
+    "warrants": "0",
+    "convertibles": "0",
+    "total": "8500000",
+    "ownership": "1",
+    "invested": {
+      "amount": "1200070",
+      "currency": "USD"
+    }
+  },
+  "convertibles": {
+    "rows": [
+      {
+        "id": "safe_riley",
+        "publicId": "SAFE-01",
+        "instrument": "POST_MONEY_SAFE",
+        "instrumentLabel": "Post-money SAFE",
+        "holderName": "Riley Angel",
+        "principal": {
+          "amount": "500000",
+          "currency": "USD"
+        },
+        "accruedInterest": null,
+        "conversionAmount": {
+          "amount": "500000",
+          "currency": "USD"
+        },
+        "conversionPrice": {
+          "amount": "0.88232",
+          "currency": "USD"
+        },
+        "conversionMethod": "Discount",
+        "targetShareClassName": null,
+        "asConvertedShares": "566687",
+        "ownership": "0.0625021025",
+        "assumptions": [
+          {
+            "key": "valuationCap",
+            "label": "Valuation cap",
+            "type": "money",
+            "value": {
+              "amount": "10000000",
+              "currency": "USD"
+            }
+          },
+          {
+            "key": "discountRate",
+            "label": "Discount",
+            "type": "percent",
+            "value": "0.2"
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      {
+        "key": "scenario",
+        "label": "Conversion scenario",
+        "type": "text",
+        "value": "Priced round at a pre-money valuation equal to the lowest valuation cap (10000000 USD); no new money; pool unchanged"
+      },
+      {
+        "key": "roundPrice",
+        "label": "Assumed round price per share",
+        "type": "money",
+        "value": {
+          "amount": "1.1029",
+          "currency": "USD"
+        }
+      },
+      {
+        "key": "conversionDate",
+        "label": "Conversion date",
+        "type": "date",
+        "value": "2026-12-31"
+      },
+      {
+        "key": "accruedInterest",
+        "label": "Accrued interest",
+        "type": "text",
+        "value": "Not included"
+      },
+      {
+        "key": "round-0",
+        "label": "Engine note",
+        "type": "text",
+        "value": "Price = pre-money 10000000 USD / 9066687 pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to 4 decimals."
+      }
+    ],
+    "includedInFullyDiluted": false,
+    "totals": {
+      "principal": {
+        "amount": "500000",
+        "currency": "USD"
+      },
+      "asConvertedShares": "566687"
+    }
+  },
+  "warnings": [],
+  "isEmpty": false
+}

@@ -86,6 +86,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Read the company profile**
 
 ```json
@@ -94,6 +96,64 @@ _No parameters._
   "arguments": {}
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "company": {
+    "id": "<companyId>",
+    "publicId": "example-robotics",
+    "name": "Example Robotics, Inc.",
+    "website": null,
+    "incorporation": {
+      "type": "c-corp",
+      "date": "2024-01-01T00:00:00.000Z",
+      "country": "US",
+      "state": "DE"
+    },
+    "address": {
+      "streetAddress": "1 Example Street",
+      "city": "Exampleville",
+      "state": "DE",
+      "zipcode": "00000",
+      "country": "US"
+    }
+  },
+  "shareClasses": [
+    {
+      "id": "cls_common",
+      "name": "Common",
+      "classType": "COMMON",
+      "authorizedShares": "20000000",
+      "currency": "USD",
+      "parValue": "0.00001",
+      "pricePerShare": "0.00001",
+      "votesPerShare": 1,
+      "seniority": 1,
+      "liquidationPreferenceMultiple": "1",
+      "participationCapMultiple": "0"
+    },
+    {
+      "id": "cls_seed_preferred",
+      "name": "Seed Preferred",
+      "classType": "PREFERRED",
+      "authorizedShares": "20000000",
+      "currency": "USD",
+      "parValue": "0.00001",
+      "pricePerShare": "0.8",
+      "votesPerShare": 1,
+      "seniority": 2,
+      "liquidationPreferenceMultiple": "1",
+      "participationCapMultiple": "0"
+    }
+  ],
+  "equityPlans": []
+}
+```
+
+</details>
 
 ### Errors
 
@@ -212,6 +272,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Fully diluted, today**
 
 ```json
@@ -220,6 +282,234 @@ _No parameters._
   "arguments": {}
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "companyId": "<companyId>",
+  "asOf": "2026-12-31",
+  "mode": "fully-diluted",
+  "currency": "USD",
+  "locale": "en-US",
+  "shareClasses": [
+    {
+      "id": "cls_common",
+      "name": "Common",
+      "classType": "COMMON",
+      "authorized": "20000000",
+      "issued": "7000000",
+      "reserved": "0",
+      "available": "13000000",
+      "usage": "ok"
+    },
+    {
+      "id": "cls_seed_preferred",
+      "name": "Seed Preferred",
+      "classType": "PREFERRED",
+      "authorized": "20000000",
+      "issued": "1500000",
+      "reserved": "0",
+      "available": "18500000",
+      "usage": "ok"
+    }
+  ],
+  "rows": [
+    {
+      "stakeholderId": "stk_ada",
+      "name": "Ada Example",
+      "relationship": "FOUNDER",
+      "sharesByClass": {
+        "cls_common": "4000000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "4000000",
+      "ownership": "0.4411754812",
+      "invested": {
+        "amount": "40",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_lin",
+      "name": "Lin Example",
+      "relationship": "FOUNDER",
+      "sharesByClass": {
+        "cls_common": "2900000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "2900000",
+      "ownership": "0.3198522239",
+      "invested": {
+        "amount": "30",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_northwind",
+      "name": "Northwind Ventures",
+      "relationship": "INVESTOR",
+      "sharesByClass": {
+        "cls_seed_preferred": "1500000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "1500000",
+      "ownership": "0.1654408054",
+      "invested": {
+        "amount": "1200000",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_riley",
+      "name": "Riley Angel",
+      "relationship": "INVESTOR",
+      "sharesByClass": {},
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "566687",
+      "total": "566687",
+      "ownership": "0.0625021025",
+      "invested": {
+        "amount": "0",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_sam",
+      "name": "Sam Example",
+      "relationship": "EMPLOYEE",
+      "sharesByClass": {
+        "cls_common": "100000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "100000",
+      "ownership": "0.011029387",
+      "invested": {
+        "amount": "0",
+        "currency": "USD"
+      }
+    }
+  ],
+  "pool": null,
+  "totals": {
+    "sharesByClass": {
+      "cls_common": "7000000",
+      "cls_seed_preferred": "1500000"
+    },
+    "options": "0",
+    "warrants": "0",
+    "convertibles": "566687",
+    "total": "9066687",
+    "ownership": "1",
+    "invested": {
+      "amount": "1200070",
+      "currency": "USD"
+    }
+  },
+  "convertibles": {
+    "rows": [
+      {
+        "id": "safe_riley",
+        "publicId": "SAFE-01",
+        "instrument": "POST_MONEY_SAFE",
+        "instrumentLabel": "Post-money SAFE",
+        "holderName": "Riley Angel",
+        "principal": {
+          "amount": "500000",
+          "currency": "USD"
+        },
+        "accruedInterest": null,
+        "conversionAmount": {
+          "amount": "500000",
+          "currency": "USD"
+        },
+        "conversionPrice": {
+          "amount": "0.88232",
+          "currency": "USD"
+        },
+        "conversionMethod": "Discount",
+        "targetShareClassName": null,
+        "asConvertedShares": "566687",
+        "ownership": "0.0625021025",
+        "assumptions": [
+          {
+            "key": "valuationCap",
+            "label": "Valuation cap",
+            "type": "money",
+            "value": {
+              "amount": "10000000",
+              "currency": "USD"
+            }
+          },
+          {
+            "key": "discountRate",
+            "label": "Discount",
+            "type": "percent",
+            "value": "0.2"
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      {
+        "key": "scenario",
+        "label": "Conversion scenario",
+        "type": "text",
+        "value": "Priced round at a pre-money valuation equal to the lowest valuation cap (10000000 USD); no new money; pool unchanged"
+      },
+      {
+        "key": "roundPrice",
+        "label": "Assumed round price per share",
+        "type": "money",
+        "value": {
+          "amount": "1.1029",
+          "currency": "USD"
+        }
+      },
+      {
+        "key": "conversionDate",
+        "label": "Conversion date",
+        "type": "date",
+        "value": "2026-12-31"
+      },
+      {
+        "key": "accruedInterest",
+        "label": "Accrued interest",
+        "type": "text",
+        "value": "Not included"
+      },
+      {
+        "key": "round-0",
+        "label": "Engine note",
+        "type": "text",
+        "value": "Price = pre-money 10000000 USD / 9066687 pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to 4 decimals."
+      }
+    ],
+    "includedInFullyDiluted": true,
+    "totals": {
+      "principal": {
+        "amount": "500000",
+        "currency": "USD"
+      },
+      "asConvertedShares": "566687"
+    }
+  },
+  "warnings": [],
+  "isEmpty": false
+}
+```
+
+</details>
 
 **Outstanding shares at year end**
 
@@ -232,6 +522,219 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "companyId": "<companyId>",
+  "asOf": "2026-12-31",
+  "mode": "outstanding",
+  "currency": "USD",
+  "locale": "en-US",
+  "shareClasses": [
+    {
+      "id": "cls_common",
+      "name": "Common",
+      "classType": "COMMON",
+      "authorized": "20000000",
+      "issued": "7000000",
+      "reserved": "0",
+      "available": "13000000",
+      "usage": "ok"
+    },
+    {
+      "id": "cls_seed_preferred",
+      "name": "Seed Preferred",
+      "classType": "PREFERRED",
+      "authorized": "20000000",
+      "issued": "1500000",
+      "reserved": "0",
+      "available": "18500000",
+      "usage": "ok"
+    }
+  ],
+  "rows": [
+    {
+      "stakeholderId": "stk_ada",
+      "name": "Ada Example",
+      "relationship": "FOUNDER",
+      "sharesByClass": {
+        "cls_common": "4000000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "4000000",
+      "ownership": "0.4705882353",
+      "invested": {
+        "amount": "40",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_lin",
+      "name": "Lin Example",
+      "relationship": "FOUNDER",
+      "sharesByClass": {
+        "cls_common": "2900000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "2900000",
+      "ownership": "0.3411764706",
+      "invested": {
+        "amount": "30",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_northwind",
+      "name": "Northwind Ventures",
+      "relationship": "INVESTOR",
+      "sharesByClass": {
+        "cls_seed_preferred": "1500000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "1500000",
+      "ownership": "0.1764705882",
+      "invested": {
+        "amount": "1200000",
+        "currency": "USD"
+      }
+    },
+    {
+      "stakeholderId": "stk_sam",
+      "name": "Sam Example",
+      "relationship": "EMPLOYEE",
+      "sharesByClass": {
+        "cls_common": "100000"
+      },
+      "options": "0",
+      "warrants": "0",
+      "convertibles": "0",
+      "total": "100000",
+      "ownership": "0.0117647059",
+      "invested": {
+        "amount": "0",
+        "currency": "USD"
+      }
+    }
+  ],
+  "pool": null,
+  "totals": {
+    "sharesByClass": {
+      "cls_common": "7000000",
+      "cls_seed_preferred": "1500000"
+    },
+    "options": "0",
+    "warrants": "0",
+    "convertibles": "0",
+    "total": "8500000",
+    "ownership": "1",
+    "invested": {
+      "amount": "1200070",
+      "currency": "USD"
+    }
+  },
+  "convertibles": {
+    "rows": [
+      {
+        "id": "safe_riley",
+        "publicId": "SAFE-01",
+        "instrument": "POST_MONEY_SAFE",
+        "instrumentLabel": "Post-money SAFE",
+        "holderName": "Riley Angel",
+        "principal": {
+          "amount": "500000",
+          "currency": "USD"
+        },
+        "accruedInterest": null,
+        "conversionAmount": {
+          "amount": "500000",
+          "currency": "USD"
+        },
+        "conversionPrice": {
+          "amount": "0.88232",
+          "currency": "USD"
+        },
+        "conversionMethod": "Discount",
+        "targetShareClassName": null,
+        "asConvertedShares": "566687",
+        "ownership": "0.0625021025",
+        "assumptions": [
+          {
+            "key": "valuationCap",
+            "label": "Valuation cap",
+            "type": "money",
+            "value": {
+              "amount": "10000000",
+              "currency": "USD"
+            }
+          },
+          {
+            "key": "discountRate",
+            "label": "Discount",
+            "type": "percent",
+            "value": "0.2"
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      {
+        "key": "scenario",
+        "label": "Conversion scenario",
+        "type": "text",
+        "value": "Priced round at a pre-money valuation equal to the lowest valuation cap (10000000 USD); no new money; pool unchanged"
+      },
+      {
+        "key": "roundPrice",
+        "label": "Assumed round price per share",
+        "type": "money",
+        "value": {
+          "amount": "1.1029",
+          "currency": "USD"
+        }
+      },
+      {
+        "key": "conversionDate",
+        "label": "Conversion date",
+        "type": "date",
+        "value": "2026-12-31"
+      },
+      {
+        "key": "accruedInterest",
+        "label": "Accrued interest",
+        "type": "text",
+        "value": "Not included"
+      },
+      {
+        "key": "round-0",
+        "label": "Engine note",
+        "type": "text",
+        "value": "Price = pre-money 10000000 USD / 9066687 pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to 4 decimals."
+      }
+    ],
+    "includedInFullyDiluted": false,
+    "totals": {
+      "principal": {
+        "amount": "500000",
+        "currency": "USD"
+      },
+      "asConvertedShares": "566687"
+    }
+  },
+  "warnings": [],
+  "isEmpty": false
+}
+```
+
+</details>
 
 ### Errors
 
@@ -276,6 +779,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **First page of stakeholders**
 
 ```json
@@ -286,6 +791,37 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "items": [
+    {
+      "id": "stk_ada",
+      "name": "Ada Example",
+      "email": "ada.example@example.test",
+      "institutionName": null,
+      "stakeholderType": "INDIVIDUAL",
+      "currentRelationship": "FOUNDER",
+      "createdAt": "<timestamp>"
+    },
+    {
+      "id": "stk_lin",
+      "name": "Lin Example",
+      "email": "lin.example@example.test",
+      "institutionName": null,
+      "stakeholderType": "INDIVIDUAL",
+      "currentRelationship": "FOUNDER",
+      "createdAt": "<timestamp>"
+    }
+  ],
+  "nextCursor": "<cursor>"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -386,6 +922,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **First 10 share certificates**
 
 ```json
@@ -397,6 +935,67 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "items": [
+    {
+      "id": "lot_ada",
+      "type": "share",
+      "identifier": "CS-1",
+      "status": "ACTIVE",
+      "stakeholder": {
+        "id": "stk_ada",
+        "name": "Ada Example"
+      },
+      "issueDate": "2025-01-15T00:00:00.000Z",
+      "quantity": "4000000",
+      "amount": "40",
+      "currency": "USD",
+      "pricePerShare": "0.00001",
+      "instrument": "Common"
+    },
+    {
+      "id": "lot_lin",
+      "type": "share",
+      "identifier": "CS-2",
+      "status": "ACTIVE",
+      "stakeholder": {
+        "id": "stk_lin",
+        "name": "Lin Example"
+      },
+      "issueDate": "2025-01-15T00:00:00.000Z",
+      "quantity": "3000000",
+      "amount": "30",
+      "currency": "USD",
+      "pricePerShare": "0.00001",
+      "instrument": "Common"
+    },
+    {
+      "id": "<id>",
+      "type": "share",
+      "identifier": "CS-3",
+      "status": "ACTIVE",
+      "stakeholder": {
+        "id": "stk_northwind",
+        "name": "Northwind Ventures"
+      },
+      "issueDate": "2025-06-01T00:00:00.000Z",
+      "quantity": "1500000",
+      "amount": "1200000",
+      "currency": "USD",
+      "pricePerShare": "0.8",
+      "instrument": "Seed Preferred"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+</details>
 
 ### Errors
 
@@ -475,6 +1074,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Transfers and cancellations this year**
 
 ```json
@@ -489,6 +1090,59 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "items": [
+    {
+      "id": "txn_transfer_1",
+      "type": "TRANSFER",
+      "effectiveDate": "2026-03-01T00:00:00.000Z",
+      "approvalDate": "2026-02-25T00:00:00.000Z",
+      "createdAt": "<timestamp>",
+      "quantity": "100000",
+      "pricePerShare": "0.5",
+      "totalAmount": "50000",
+      "currency": "USD",
+      "certificateNumber": "CS-4",
+      "cancelledCertificateNumber": "CS-2",
+      "reversalOfId": null,
+      "reversedById": null,
+      "security": {
+        "kind": "SHARE",
+        "id": "lot_lin",
+        "label": "CS-2"
+      },
+      "shareClass": {
+        "id": "cls_common",
+        "name": "Common"
+      },
+      "equityPlan": null,
+      "from": {
+        "id": "stk_lin",
+        "name": "Lin Example"
+      },
+      "to": {
+        "id": "stk_sam",
+        "name": "Sam Example"
+      },
+      "parentTransactionId": null,
+      "document": null,
+      "createdBy": {
+        "id": "<id>",
+        "name": "Dana Admin"
+      },
+      "notes": null
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+</details>
 
 ### Errors
 
@@ -607,6 +1261,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **What reports can I generate?**
 
 ```json
@@ -615,6 +1271,128 @@ _No parameters._
   "arguments": {}
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "reports": [
+    {
+      "id": "captable-summary",
+      "title": "Cap table summary",
+      "description": "Ownership by stakeholder with totals, in the fully diluted or outstanding view.",
+      "category": "captable",
+      "formats": [
+        "pdf",
+        "csv",
+        "xlsx"
+      ],
+      "supportsAsOf": true,
+      "source": "core",
+      "fields": [
+        {
+          "name": "view",
+          "label": "View",
+          "kind": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "fully-diluted",
+              "label": "Fully diluted"
+            },
+            {
+              "value": "outstanding",
+              "label": "Outstanding"
+            }
+          ],
+          "defaultValue": "fully-diluted",
+          "currency": null,
+          "help": null
+        }
+      ]
+    },
+    {
+      "id": "captable-detailed",
+      "title": "Cap table (detailed)",
+      "description": "Holdings by stakeholder and share class, plus authorized, issued and par value per class.",
+      "category": "captable",
+      "formats": [
+        "pdf",
+        "csv",
+        "xlsx"
+      ],
+      "supportsAsOf": true,
+      "source": "core",
+      "fields": [
+        {
+          "name": "view",
+          "label": "View",
+          "kind": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "fully-diluted",
+              "label": "Fully diluted"
+            },
+            {
+              "value": "outstanding",
+              "label": "Outstanding"
+            }
+          ],
+          "defaultValue": "fully-diluted",
+          "currency": null,
+          "help": null
+        }
+      ]
+    },
+    {
+      "id": "securities-ledger",
+      "title": "Securities ledger",
+      "description": "Every ledger transaction (issuances, transfers, cancellations, exercises, conversions…) up to the selected date.",
+      "category": "securities",
+      "formats": [
+        "csv",
+        "xlsx",
+        "pdf"
+      ],
+      "supportsAsOf": true,
+      "source": "core",
+      "fields": []
+    },
+    {
+      "id": "stakeholders",
+      "title": "Stakeholder list",
+      "description": "All stakeholders with contact details, type and relationship.",
+      "category": "stakeholders",
+      "formats": [
+        "csv",
+        "xlsx",
+        "pdf"
+      ],
+      "supportsAsOf": false,
+      "source": "core",
+      "fields": []
+    },
+    {
+      "id": "vesting-schedule",
+      "title": "Vesting schedule",
+      "description": "Vested and unvested quantities per grant at the selected date, with cliff, duration and next vesting date.",
+      "category": "vesting",
+      "formats": [
+        "csv",
+        "xlsx",
+        "pdf"
+      ],
+      "supportsAsOf": true,
+      "source": "core",
+      "fields": []
+    }
+  ]
+}
+```
+
+</details>
 
 ### Errors
 
@@ -655,6 +1433,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Cap table summary as CSV**
 
 ```json
@@ -666,6 +1446,22 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "reportId": "captable-summary",
+  "filename": "captable-summary-2026-12-31.csv",
+  "contentType": "text/csv; charset=utf-8",
+  "byteLength": 362,
+  "encoding": "text",
+  "resourceUri": "report://<companyId>/captable-summary/captable-summary-2026-12-31.csv"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -712,6 +1508,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **All rounds and scenarios**
 
 ```json
@@ -720,6 +1518,17 @@ _No parameters._
   "arguments": {}
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "rounds": []
+}
+```
+
+</details>
 
 ### Errors
 
@@ -786,6 +1595,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **$8M pre, $2M new money, 10 % post pool**
 
 ```json
@@ -798,6 +1609,97 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "currency": "USD",
+  "pricePerShare": "0.7499",
+  "preMoneyValuation": "8000000",
+  "newMoney": "2000000",
+  "postMoneyValuation": "9999016.62",
+  "preRoundFullyDiluted": "8500000",
+  "postRoundFullyDiluted": "13333800",
+  "poolTopUpShares": "1333334",
+  "newMoneyShares": "2667022",
+  "conversionShares": "833444",
+  "unallocatedNewMoney": "2000000",
+  "rows": [
+    {
+      "key": "holder:stk_ada",
+      "label": "Ada Example",
+      "kind": "existing",
+      "preShares": "4000000",
+      "postShares": "4000000",
+      "prePct": "0.4705882353",
+      "postPct": "0.2999895004"
+    },
+    {
+      "key": "holder:stk_lin",
+      "label": "Lin Example",
+      "kind": "existing",
+      "preShares": "2900000",
+      "postShares": "2900000",
+      "prePct": "0.3411764706",
+      "postPct": "0.2174923878"
+    },
+    {
+      "key": "holder:stk_northwind",
+      "label": "Northwind Ventures",
+      "kind": "existing",
+      "preShares": "1500000",
+      "postShares": "1500000",
+      "prePct": "0.1764705882",
+      "postPct": "0.1124960626"
+    },
+    {
+      "key": "holder:stk_sam",
+      "label": "Sam Example",
+      "kind": "existing",
+      "preShares": "100000",
+      "postShares": "100000",
+      "prePct": "0.0117647059",
+      "postPct": "0.0074997375"
+    },
+    {
+      "key": "pool",
+      "label": "Unallocated option pool",
+      "kind": "pool",
+      "preShares": "0",
+      "postShares": "1333334",
+      "prePct": "0",
+      "postPct": "0.0999965501"
+    },
+    {
+      "key": "converted:safe_riley",
+      "label": "Riley Angel (discount price)",
+      "kind": "converted",
+      "preShares": "0",
+      "postShares": "833444",
+      "prePct": "0",
+      "postPct": "0.0625061123"
+    },
+    {
+      "key": "new:__unallocated_new_money__",
+      "label": "New investors (unallocated)",
+      "kind": "new-investor",
+      "preShares": "0",
+      "postShares": "2667022",
+      "prePct": "0",
+      "postPct": "0.2000196493"
+    }
+  ],
+  "assumptions": [
+    "Price = pre-money 8000000 USD / 10666778 pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to 4 decimals.",
+    "Pool increased by 1333334 shares pre-money to reach 10% of post-money (option pool shuffle)."
+  ],
+  "warnings": []
+}
+```
+
+</details>
 
 ### Errors
 
@@ -853,6 +1755,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Convert everything in a $10M pre round**
 
 ```json
@@ -864,6 +1768,36 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "currency": "USD",
+  "roundPricePerShare": "1.1029",
+  "conversions": [
+    {
+      "instrumentId": "safe_riley",
+      "holderId": "stk_riley",
+      "holderName": "Riley Angel",
+      "method": "POST_MONEY_SAFE",
+      "principal": "500000",
+      "conversionAmount": "500000",
+      "conversionPrice": "0.88232",
+      "priceBasis": "DISCOUNT",
+      "shares": "566687",
+      "postMoneyOwnership": "0.0480781533",
+      "assumptions": []
+    }
+  ],
+  "assumptions": [
+    "Price = pre-money 10000000 USD / 9066687 pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to 4 decimals."
+  ]
+}
+```
+
+</details>
 
 ### Errors
 
@@ -908,6 +1842,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **4-year grant with a 1-year cliff**
 
 ```json
@@ -921,6 +1857,206 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "vestedAsOf": "0",
+  "unvestedAsOf": "48000",
+  "asOf": "2026-12-31",
+  "events": [
+    {
+      "date": "2027-01-01",
+      "quantity": "12000",
+      "cumulative": "12000"
+    },
+    {
+      "date": "2027-02-01",
+      "quantity": "1000",
+      "cumulative": "13000"
+    },
+    {
+      "date": "2027-03-01",
+      "quantity": "1000",
+      "cumulative": "14000"
+    },
+    {
+      "date": "2027-04-01",
+      "quantity": "1000",
+      "cumulative": "15000"
+    },
+    {
+      "date": "2027-05-01",
+      "quantity": "1000",
+      "cumulative": "16000"
+    },
+    {
+      "date": "2027-06-01",
+      "quantity": "1000",
+      "cumulative": "17000"
+    },
+    {
+      "date": "2027-07-01",
+      "quantity": "1000",
+      "cumulative": "18000"
+    },
+    {
+      "date": "2027-08-01",
+      "quantity": "1000",
+      "cumulative": "19000"
+    },
+    {
+      "date": "2027-09-01",
+      "quantity": "1000",
+      "cumulative": "20000"
+    },
+    {
+      "date": "2027-10-01",
+      "quantity": "1000",
+      "cumulative": "21000"
+    },
+    {
+      "date": "2027-11-01",
+      "quantity": "1000",
+      "cumulative": "22000"
+    },
+    {
+      "date": "2027-12-01",
+      "quantity": "1000",
+      "cumulative": "23000"
+    },
+    {
+      "date": "2028-01-01",
+      "quantity": "1000",
+      "cumulative": "24000"
+    },
+    {
+      "date": "2028-02-01",
+      "quantity": "1000",
+      "cumulative": "25000"
+    },
+    {
+      "date": "2028-03-01",
+      "quantity": "1000",
+      "cumulative": "26000"
+    },
+    {
+      "date": "2028-04-01",
+      "quantity": "1000",
+      "cumulative": "27000"
+    },
+    {
+      "date": "2028-05-01",
+      "quantity": "1000",
+      "cumulative": "28000"
+    },
+    {
+      "date": "2028-06-01",
+      "quantity": "1000",
+      "cumulative": "29000"
+    },
+    {
+      "date": "2028-07-01",
+      "quantity": "1000",
+      "cumulative": "30000"
+    },
+    {
+      "date": "2028-08-01",
+      "quantity": "1000",
+      "cumulative": "31000"
+    },
+    {
+      "date": "2028-09-01",
+      "quantity": "1000",
+      "cumulative": "32000"
+    },
+    {
+      "date": "2028-10-01",
+      "quantity": "1000",
+      "cumulative": "33000"
+    },
+    {
+      "date": "2028-11-01",
+      "quantity": "1000",
+      "cumulative": "34000"
+    },
+    {
+      "date": "2028-12-01",
+      "quantity": "1000",
+      "cumulative": "35000"
+    },
+    {
+      "date": "2029-01-01",
+      "quantity": "1000",
+      "cumulative": "36000"
+    },
+    {
+      "date": "2029-02-01",
+      "quantity": "1000",
+      "cumulative": "37000"
+    },
+    {
+      "date": "2029-03-01",
+      "quantity": "1000",
+      "cumulative": "38000"
+    },
+    {
+      "date": "2029-04-01",
+      "quantity": "1000",
+      "cumulative": "39000"
+    },
+    {
+      "date": "2029-05-01",
+      "quantity": "1000",
+      "cumulative": "40000"
+    },
+    {
+      "date": "2029-06-01",
+      "quantity": "1000",
+      "cumulative": "41000"
+    },
+    {
+      "date": "2029-07-01",
+      "quantity": "1000",
+      "cumulative": "42000"
+    },
+    {
+      "date": "2029-08-01",
+      "quantity": "1000",
+      "cumulative": "43000"
+    },
+    {
+      "date": "2029-09-01",
+      "quantity": "1000",
+      "cumulative": "44000"
+    },
+    {
+      "date": "2029-10-01",
+      "quantity": "1000",
+      "cumulative": "45000"
+    },
+    {
+      "date": "2029-11-01",
+      "quantity": "1000",
+      "cumulative": "46000"
+    },
+    {
+      "date": "2029-12-01",
+      "quantity": "1000",
+      "cumulative": "47000"
+    },
+    {
+      "date": "2030-01-01",
+      "quantity": "1000",
+      "cumulative": "48000"
+    }
+  ]
+}
+```
+
+</details>
 
 ### Errors
 
@@ -968,6 +2104,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Save a seed scenario**
 
 ```json
@@ -983,6 +2121,19 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "roundId": "<id>",
+  "status": "SCENARIO",
+  "nextStep": "Review it under Fundraise › Investments in the app. Recording the round (issuing shares) can only be done there."
+}
+```
+
+</details>
 
 ### Errors
 
@@ -1058,6 +2209,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Add an advisor**
 
 ```json
@@ -1070,6 +2223,18 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "stakeholderId": "<id>",
+  "name": "Grace Example"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -1120,6 +2285,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Draft 10,000 common shares for a new hire**
 
 ```json
@@ -1139,6 +2306,21 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "shareId": "<id>",
+  "certificateId": "CS-0042",
+  "status": "DRAFT",
+  "ledgerTransactionId": "<id>",
+  "reviewUrl": "https://captable.example/example-robotics/securities/shares"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -1186,6 +2368,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Draft a $250k post-money SAFE at an $8M cap**
 
 ```json
@@ -1201,6 +2385,20 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "safeId": "<id>",
+  "publicId": "<publicId>",
+  "status": "DRAFT",
+  "reviewUrl": "https://captable.example/example-robotics/fundraise/safes"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -1252,6 +2450,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Draft a $100k note, 8% simple, 20% discount**
 
 ```json
@@ -1270,6 +2470,20 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "noteId": "<id>",
+  "publicId": "CN-01",
+  "status": "DRAFT",
+  "reviewUrl": "https://captable.example/example-robotics/fundraise/convertible-notes"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -1345,6 +2559,8 @@ _No parameters._
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Would this secondary transfer be valid?**
 
 ```json
@@ -1361,6 +2577,46 @@ _No parameters._
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "preview": true,
+  "valid": true,
+  "entries": [
+    {
+      "type": "TRANSFER",
+      "kind": "SHARE",
+      "effectiveDate": "2026-12-01",
+      "from": {
+        "id": "stk_ada",
+        "name": "Ada Example"
+      },
+      "to": {
+        "id": "stk_sam",
+        "name": "Sam Example"
+      },
+      "shareId": "lot_ada",
+      "optionId": null,
+      "shareClassId": "cls_common",
+      "quantity": "5000",
+      "pricePerShare": "1.25",
+      "amount": "6250",
+      "currency": "USD",
+      "issuesCertificate": true,
+      "cancelledCertificateNumber": "CS-1",
+      "derivedFromPrevious": false
+    }
+  ],
+  "issues": [],
+  "warnings": [],
+  "reviewUrl": "https://captable.example/example-robotics/securities/transactions"
+}
+```
+
+</details>
 
 ### Errors
 

@@ -1,0 +1,22 @@
+{
+  "currency": "USD",
+  "roundPricePerShare": "1.1029",
+  "conversions": [
+    {
+      "instrumentId": "safe_riley",
+      "holderId": "stk_riley",
+      "holderName": "Riley Angel",
+      "method": "POST_MONEY_SAFE",
+      "principal": "500000",
+      "conversionAmount": "500000",
+      "conversionPrice": "0.88232",
+      "priceBasis": "DISCOUNT",
+      "shares": "566687",
+      "postMoneyOwnership": "0.0480781533",
+      "assumptions": []
+    }
+  ],
+  "assumptions": [
+    "Price = pre-money 10000000 USD / 9066687 pre-money fully-diluted shares (includes converting securities and pool increase), rounded down to 4 decimals."
+  ]
+}
