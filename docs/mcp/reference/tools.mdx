@@ -29,6 +29,8 @@ Each tool requires **one OAuth scope** on the token *and* the matching permissio
 | [`delete_round_scenario`](#delete_round_scenario) | `fundraise:write` | `fundraise:delete` | no | yes | yes |
 | [`create_stakeholder`](#create_stakeholder) | `stakeholders:write` | `stakeholder:create` | no | no | no |
 | [`draft_issuance`](#draft_issuance) | `securities:write` | `securities:create` | no | no | no |
+| [`draft_safe`](#draft_safe) | `securities:write` | `securities:create` | no | no | no |
+| [`draft_convertible_note`](#draft_convertible_note) | `fundraise:write` | `fundraise:create` | no | no | no |
 
 ## get_company_settings
 
@@ -1144,4 +1146,135 @@ _No parameters._
 | HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
 | HTTP 403 `insufficient_scope` | The token lacks `securities:write`; reconnect and grant it. |
 | `isError` `forbidden: …` | The user's role does not grant `securities:create`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## draft_safe
+
+**Draft SAFE.** Prepare a SAFE (simple agreement for future equity) for an investor as a DRAFT. A draft is not on the cap table and posts nothing to the ledger; a person issues it in the app (Fundraise › SAFEs) at the returned reviewUrl. Rates are percents (20 = 20%). Use simulate_conversion first to see how it would convert.
+
+- **Required scope:** `securities:write`
+- **Role permission:** `securities:create`
+- **Side effects:** Creates one SAFE with status DRAFT and its DRAFT ledger mirror (outside the cap table and every total), and writes a `safe.created` audit entry naming the user and this client. Nothing is posted.
+- **Annotations:** `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=false`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `stakeholderId` | string | yes | The investor. |
+| `type` | `"POST_MONEY"` \| `"PRE_MONEY"` | no | Default: `"POST_MONEY"`. |
+| `capital` | string | yes | Amount invested, decimal string. |
+| `currency` | string | no | Default: `"USD"`. |
+| `valuationCap` | string | no | Decimal string. |
+| `discountPercent` | string | no | e.g. 20 for a 20% discount. |
+| `mfn` | boolean | no | Most favored nation. Default: `false`. |
+| `proRata` | boolean | no | Pro rata rights. Default: `false`. |
+| `additionalTerms` | string | no |  |
+| `issueDate` | string | yes |  |
+| `boardApprovalDate` | string | yes |  |
+| `idempotencyKey` | string | no | Optional. Retrying with the same key within 24 h returns the first result instead of writing again; reusing a key with different arguments is rejected (conflict). Use a fresh random key per intended write. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `safeId` | string | yes |  |
+| `publicId` | string | yes |  |
+| `status` | `"DRAFT"` | yes |  |
+| `reviewUrl` | string | yes | Where a person issues the draft. |
+
+### Examples
+
+**Draft a $250k post-money SAFE at an $8M cap**
+
+```json
+{
+  "name": "draft_safe",
+  "arguments": {
+    "stakeholderId": "stk_…",
+    "capital": "250000",
+    "valuationCap": "8000000",
+    "discountPercent": "20",
+    "issueDate": "2026-12-01",
+    "boardApprovalDate": "2026-11-28"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `securities:write`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `securities:create`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## draft_convertible_note
+
+**Draft convertible note.** Prepare a convertible note for an investor as a DRAFT, using one of the company's enabled note templates. A draft is not on the cap table and posts nothing to the ledger; a person issues it in the app (Fundraise › Convertible notes) at the returned reviewUrl. Rates are percents (8 = 8% a year).
+
+- **Required scope:** `fundraise:write`
+- **Role permission:** `fundraise:create`
+- **Side effects:** Creates one convertible note with status DRAFT (no ledger entry) and writes a `convertibleNote.created` audit entry naming the user and this client. Nothing is posted.
+- **Annotations:** `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=false`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `instrumentTemplateCode` | string | yes | Code of an enabled convertible-note template; an unknown code returns the valid ones. |
+| `stakeholderId` | string | yes | The investor. |
+| `capital` | string | yes | Principal, decimal string. |
+| `currency` | string | no | Default: `"USD"`. |
+| `conversionCap` | string | no | Valuation cap, decimal string. |
+| `discountPercent` | string | no | e.g. 20 for 20%. |
+| `mfn` | boolean | no | Default: `false`. |
+| `interestPercent` | string | no | Annual rate, e.g. 8 for 8%. |
+| `interestMethod` | `"SIMPLE"` \| `"COMPOUND"` | no | Required with interestPercent. |
+| `interestAccrual` | `"DAILY"` \| `"MONTHLY"` \| `"SEMI_ANNUALLY"` \| `"ANNUALLY"` \| `"YEARLY"` \| `"CONTINUOUSLY"` | no |  |
+| `interestPaymentSchedule` | `"DEFERRED"` \| `"PAY_AT_MATURITY"` | no |  |
+| `issueDate` | string | yes |  |
+| `boardApprovalDate` | string | yes |  |
+| `maturityDate` | string | no | After issueDate. |
+| `additionalTerms` | string | no |  |
+| `idempotencyKey` | string | no | Optional. Retrying with the same key within 24 h returns the first result instead of writing again; reusing a key with different arguments is rejected (conflict). Use a fresh random key per intended write. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `noteId` | string | yes |  |
+| `publicId` | string | yes | e.g. CN-07. |
+| `status` | `"DRAFT"` | yes |  |
+| `reviewUrl` | string | yes | Where a person issues the draft. |
+
+### Examples
+
+**Draft a $100k note, 8% simple, 20% discount**
+
+```json
+{
+  "name": "draft_convertible_note",
+  "arguments": {
+    "instrumentTemplateCode": "<from the error or the app>",
+    "stakeholderId": "stk_…",
+    "capital": "100000",
+    "discountPercent": "20",
+    "interestPercent": "8",
+    "interestMethod": "SIMPLE",
+    "issueDate": "2026-12-01",
+    "boardApprovalDate": "2026-11-28",
+    "maturityDate": "2028-12-01"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `fundraise:write`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `fundraise:create`. |
 | JSON-RPC `-32602` | Arguments do not match the input schema. |

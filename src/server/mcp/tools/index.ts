@@ -1,6 +1,7 @@
 import type { ToolDefinition } from "../types";
 import { getCapTable } from "./captable";
 import { getCompanySettings } from "./company";
+import { draftConvertibleNote, draftSafe } from "./convertibles-write";
 import { listRounds, modelRound } from "./fundraise";
 import { deleteRoundScenario, saveRoundScenario } from "./fundraise-write";
 import { getReport, listReports } from "./reports";
@@ -30,6 +31,8 @@ export const TOOLS: readonly ToolDefinition[] = [
   deleteRoundScenario,
   createStakeholder,
   draftIssuance,
+  draftSafe,
+  draftConvertibleNote,
 ] as unknown as readonly ToolDefinition[];
 
 export function findTool(name: string): ToolDefinition | undefined {
