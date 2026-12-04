@@ -1,5 +1,6 @@
 import { OAUTH_SCOPE_NAMES } from "@/lib/oauth/scopes";
 import { describe, expect, it } from "vitest";
+import { RESOURCES } from "../resources";
 import { TOOLS } from "../tools";
 
 /**
@@ -82,4 +83,26 @@ describe("MCP tool registry", () => {
       }
     },
   );
+});
+
+describe("MCP resources registry", () => {
+  it.each(RESOURCES.map((r) => [r.name, r] as const))(
+    "%s: backed by a read-only tool with the same read scope",
+    (_n, resource) => {
+      expect(resource.tool.annotations.readOnlyHint).toBe(true);
+      expect(resource.scope).toBe(resource.tool.scope);
+      expect(resource.scope.endsWith(":read")).toBe(true);
+      expect(resource.uriTemplate).toContain("{companyId}");
+      expect(() =>
+        resource.tool.input.parse(
+          resource.args({ companyId: "c", date: "2026-12-31" }),
+        ),
+      ).not.toThrow();
+    },
+  );
+
+  it("resource names are unique", () => {
+    const names = RESOURCES.map((r) => r.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
 });

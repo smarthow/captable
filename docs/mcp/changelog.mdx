@@ -14,6 +14,7 @@ description: Versions of the MCP tool surface and how tools are deprecated.
 
 ## Unreleased
 
+- MCP resources: `company://{companyId}/profile`, `captable://{companyId}/snapshot/{date}` and `ledger://{companyId}` (latest 100 entries), each served by its read tool with the same scope and role checks. Only the connected company resolves. See [Resources](./reference/resources.mdx).
 - `record_transaction` (`transactions:write`): a **dry run** of a transfer, cancellation, repurchase or option exercise. It runs the same planner and ledger validation as the app and returns the entries it would post (or the blocking issues) plus a `reviewUrl` into Securities › Transactions. Nothing is written. The transactions service gains `previewFlow`, which shares its checks with `recordFlow`.
 - `draft_safe` (`securities:write`) and `draft_convertible_note` (`fundraise:write`, the same permission the app uses for notes): DRAFT instruments through the shared SAFE and note services, rates as percents, `reviewUrl` into Fundraise. Nothing posted. Scope descriptions for `securities:write` and `fundraise:write` now say which drafts each one covers.
 - `draft_issuance` (`securities:write`): prepares a DRAFT share issuance through the shared share service. The ledger gets a DRAFT mirror only (nothing posted, not on the cap table); returns a `reviewUrl` where a person issues it. Supports `idempotencyKey`.

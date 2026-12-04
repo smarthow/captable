@@ -1643,4 +1643,89 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       );
     });
   });
+
+  describe("resources", () => {
+    const read = (token: string, uri: string) =>
+      rpc(token, "resources/read", { uri });
+
+    it("lists only the resources the token's scopes allow, for its company", async () => {
+      const token = await tokenFor(members.admin, companyA, ["captable:read"]);
+      const templates = (await rpc(token, "resources/templates/list")).body
+        .result.resourceTemplates;
+      expect(
+        templates.map((t: { uriTemplate: string }) => t.uriTemplate).sort(),
+      ).toEqual([
+        "captable://{companyId}/snapshot/{date}",
+        "company://{companyId}/profile",
+      ]);
+      const listed = (await rpc(token, "resources/list")).body.result.resources;
+      const uris = listed.map((r: { uri: string }) => r.uri);
+      expect(uris).toContain(`company://${companyA}/profile`);
+      expect(
+        uris.some((u: string) =>
+          u.startsWith(`captable://${companyA}/snapshot/`),
+        ),
+      ).toBe(true);
+      expect(uris.some((u: string) => u.startsWith("ledger://"))).toBe(false);
+    });
+
+    it("reads the company profile and a cap table snapshot as JSON", async () => {
+      const token = await tokenFor(members.admin, companyA, ["captable:read"]);
+      const profile = await read(token, `company://${companyA}/profile`);
+      const [content] = profile.body.result.contents;
+      expect(content.mimeType).toBe("application/json");
+      const { getCompanySettings } = await import("../tools/company");
+      expect(() =>
+        getCompanySettings.output.parse(JSON.parse(content.text)),
+      ).not.toThrow();
+
+      const snap = await read(
+        token,
+        `captable://${companyA}/snapshot/2026-12-31`,
+      );
+      const view = JSON.parse(snap.body.result.contents[0].text);
+      expect(view.companyId).toBe(companyA);
+      const ada = view.rows.find(
+        (r: { stakeholderId: string }) => r.stakeholderId === stakeholderA,
+      );
+      expect(ada.total).toBe("4000000");
+    });
+
+    it("reads the latest ledger entries with transactions:read", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "transactions:read",
+      ]);
+      const res = await read(token, `ledger://${companyA}`);
+      const page = JSON.parse(res.body.result.contents[0].text);
+      expect(page.items.map((i: { id: string }) => i.id)).toContain(txA);
+    });
+
+    it("never resolves another company's URI", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "captable:read",
+        "transactions:read",
+      ]);
+      for (const uri of [
+        `company://${companyB}/profile`,
+        `captable://${companyB}/snapshot/2026-12-31`,
+        `ledger://${companyB}`,
+      ]) {
+        const res = await read(token, uri);
+        expect(res.body.result).toBeUndefined();
+        expect(res.body.error.code).toBe(-32002);
+      }
+    });
+
+    it("rejects a bad date and resources outside the token's scopes", async () => {
+      const token = await tokenFor(members.admin, companyA, ["captable:read"]);
+      const bad = await read(
+        token,
+        `captable://${companyA}/snapshot/yesterday`,
+      );
+      expect(bad.body.error.code).toBe(-32602);
+      const noScope = await read(token, `ledger://${companyA}`);
+      expect(noScope.body.result).toBeUndefined();
+      expect(noScope.body.error).toBeDefined();
+    });
+  });
 });
