@@ -14,6 +14,7 @@ description: Versions of the MCP tool surface and how tools are deprecated.
 
 ## Unreleased
 
+- `create_stakeholder` (`stakeholders:write`): adds one stakeholder through the shared stakeholder service; a duplicate email returns `conflict`; supports `idempotencyKey`. No securities or ledger entries.
 - Idempotency keys for write tools (`idempotencyKey`, 24 h, per connection): retries replay the first result; a reused key with different arguments returns `conflict`.
 - First write tools, drafts-first: `save_round_scenario` (saves a SCENARIO round, nothing issued) and `delete_round_scenario` (scenarios only). Audit entries name the user and the client.
 - New read tools over the shared services: `get_cap_table` (as-of date, outstanding / fully diluted, convertibles pro forma), `list_transactions` and `get_transaction` (append-only ledger), `list_reports` and `get_report` (file returned as an embedded resource).

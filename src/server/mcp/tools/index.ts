@@ -7,6 +7,7 @@ import { getReport, listReports } from "./reports";
 import { listSecurities } from "./securities";
 import { simulateConversion, vestingSchedule } from "./simulation";
 import { getStakeholder, listStakeholders } from "./stakeholders";
+import { createStakeholder } from "./stakeholders-write";
 import { getTransaction, listTransactions } from "./transactions";
 
 /** Every MCP tool, in documentation order. */
@@ -26,6 +27,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   vestingSchedule,
   saveRoundScenario,
   deleteRoundScenario,
+  createStakeholder,
 ] as unknown as readonly ToolDefinition[];
 
 export function findTool(name: string): ToolDefinition | undefined {
