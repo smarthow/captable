@@ -37,7 +37,7 @@ export const RESOURCES: readonly ResourceDefinition[] = [
     uriTemplate: "company://{companyId}/profile",
     listUri: (companyId) => `company://${companyId}/profile`,
     scope: getCompanySettings.scope,
-    tool: getCompanySettings as ToolDefinition,
+    tool: getCompanySettings as unknown as ToolDefinition,
     args: () => ({}),
   },
   {
@@ -48,7 +48,7 @@ export const RESOURCES: readonly ResourceDefinition[] = [
     uriTemplate: "captable://{companyId}/snapshot/{date}",
     listUri: (companyId, today) => `captable://${companyId}/snapshot/${today}`,
     scope: getCapTable.scope,
-    tool: getCapTable as ToolDefinition,
+    tool: getCapTable as unknown as ToolDefinition,
     args: (vars) => ({ asOf: vars.date, view: "fully-diluted" }),
   },
   {
@@ -59,7 +59,7 @@ export const RESOURCES: readonly ResourceDefinition[] = [
     uriTemplate: "ledger://{companyId}",
     listUri: (companyId) => `ledger://${companyId}`,
     scope: listTransactions.scope,
-    tool: listTransactions as ToolDefinition,
+    tool: listTransactions as unknown as ToolDefinition,
     args: () => ({ limit: 100 }),
   },
 ];

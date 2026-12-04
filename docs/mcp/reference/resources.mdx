@@ -1,0 +1,71 @@
+---
+title: Resources reference
+description: MCP resources (read-only, addressable views of the connected company), their URIs and required scopes.
+---
+
+{/* GENERATED FILE — do not edit. Run `pnpm docs:generate`. Source: src/server/mcp/tools, src/lib/oauth/scopes.ts */}
+
+
+# Resources reference
+
+Resources are read-only JSON views a client can attach as context. Each one is served by a read tool, with the **same scope, role check and output schema**, so a resource never shows more than its tool. URIs contain the company id, but only the company the connection was granted resolves; any other id returns `-32002` (resource not found).
+
+| Resource | URI template | Scope | Content (same as) |
+| --- | --- | --- | --- |
+| Company profile | `company://{companyId}/profile` | `captable:read` | [`get_company_settings`](./tools.mdx#get_company_settings) output |
+| Cap table snapshot | `captable://{companyId}/snapshot/{date}` | `captable:read` | [`get_cap_table`](./tools.mdx#get_cap_table) output |
+| Securities ledger (latest entries) | `ledger://{companyId}` | `transactions:read` | [`list_transactions`](./tools.mdx#list_transactions) output |
+
+## company-profile
+
+**Company profile.** The connected company: name, jurisdiction, currency, share classes and equity plans (same content as get_company_settings).
+
+- **URI template:** `company://{companyId}/profile`
+- **Required scope:** `captable:read`
+- **MIME type:** `application/json`
+- **Content:** the `structuredContent` of [`get_company_settings`](./tools.mdx#get_company_settings) called with `{}`.
+
+```json
+{
+  "method": "resources/read",
+  "params": {
+    "uri": "company://<companyId>/profile"
+  }
+}
+```
+
+## captable-snapshot
+
+**Cap table snapshot.** Fully diluted cap table as of a date (YYYY-MM-DD), computed by the same engine as the app (same content as get_cap_table).
+
+- **URI template:** `captable://{companyId}/snapshot/{date}`
+- **Required scope:** `captable:read`
+- **MIME type:** `application/json`
+- **Content:** the `structuredContent` of [`get_cap_table`](./tools.mdx#get_cap_table) called with `{"asOf":"{date}","view":"fully-diluted"}`.
+
+```json
+{
+  "method": "resources/read",
+  "params": {
+    "uri": "captable://<companyId>/snapshot/2026-12-31"
+  }
+}
+```
+
+## ledger
+
+**Securities ledger (latest entries).** The 100 most recent posted entries of the append-only securities ledger, newest first. Use list_transactions to filter or page further.
+
+- **URI template:** `ledger://{companyId}`
+- **Required scope:** `transactions:read`
+- **MIME type:** `application/json`
+- **Content:** the `structuredContent` of [`list_transactions`](./tools.mdx#list_transactions) called with `{"limit":100}`.
+
+```json
+{
+  "method": "resources/read",
+  "params": {
+    "uri": "ledger://<companyId>"
+  }
+}
+```

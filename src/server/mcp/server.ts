@@ -119,7 +119,18 @@ export async function readResource(
   if (flat.companyId !== ctx.auth.companyId) {
     throw new McpError(RESOURCE_NOT_FOUND, `Resource not found: ${uri.href}`);
   }
-  const result = await callTool(resource.tool, ctx, resource.args(flat));
+  // Tools get their arguments validated by the SDK; resource variables are
+  // validated here so a bad URI is an InvalidParams error, not a crash.
+  const args = resource.tool.input.safeParse(resource.args(flat));
+  if (!args.success) {
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      `Invalid resource URI ${uri.href}: ${args.error.issues
+        .map((i) => i.message)
+        .join("; ")}`,
+    );
+  }
+  const result = await callTool(resource.tool, ctx, args.data);
   if (result.isError) {
     const text = String(
       (result.content[0] as { text?: string } | undefined)?.text ?? "",

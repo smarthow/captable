@@ -2,6 +2,7 @@
  * Generates the MCP reference docs from the code that serves them:
  *   - docs/mcp/reference/tools.mdx   ← src/server/mcp/tools (zod schemas)
  *   - docs/mcp/reference/scopes.mdx  ← src/lib/oauth/scopes.ts
+ *   - docs/mcp/reference/resources.mdx ← src/server/mcp/resources.ts
  *
  *   pnpm docs:generate   write the files
  *   pnpm docs:check      fail if the committed files are out of date
@@ -10,6 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OAUTH_SCOPES } from "../../src/lib/oauth/scopes";
+import { RESOURCES } from "../../src/server/mcp/resources";
 import { TOOLS } from "../../src/server/mcp/tools";
 import { fieldTable } from "./zod-to-markdown";
 
@@ -107,9 +109,51 @@ export function renderScopes(): string {
   return `${out.join("\n")}\n`;
 }
 
+export function renderResources(): string {
+  const out = [
+    "---\ntitle: Resources reference\ndescription: MCP resources (read-only, addressable views of the connected company), their URIs and required scopes.\n---\n",
+    HEADER,
+    "# Resources reference\n",
+    "Resources are read-only JSON views a client can attach as context. Each one is served by a read tool, with the **same scope, role check and output schema**, so a resource never shows more than its tool. URIs contain the company id, but only the company the connection was granted resolves; any other id returns `-32002` (resource not found).\n",
+    "| Resource | URI template | Scope | Content (same as) |",
+    "| --- | --- | --- | --- |",
+    ...RESOURCES.map(
+      (r) =>
+        `| ${r.title} | \`${r.uriTemplate}\` | \`${r.scope}\` | [\`${r.tool.name}\`](./tools.mdx#${r.tool.name}) output |`,
+    ),
+    "",
+  ];
+  for (const r of RESOURCES) {
+    out.push(
+      `## ${r.name}\n`,
+      `**${r.title}.** ${r.description}\n`,
+      `- **URI template:** \`${r.uriTemplate}\``,
+      `- **Required scope:** \`${r.scope}\``,
+      "- **MIME type:** `application/json`",
+      `- **Content:** the \`structuredContent\` of [\`${
+        r.tool.name
+      }\`](./tools.mdx#${r.tool.name}) called with \`${JSON.stringify(
+        r.args({ companyId: "{companyId}", date: "{date}" }),
+      )}\`.\n`,
+      "```json",
+      JSON.stringify(
+        {
+          method: "resources/read",
+          params: { uri: r.listUri("<companyId>", "2026-12-31") },
+        },
+        null,
+        2,
+      ),
+      "```\n",
+    );
+  }
+  return `${out.join("\n").trimEnd()}\n`;
+}
+
 const FILES: Record<string, () => string> = {
   "docs/mcp/reference/tools.mdx": renderTools,
   "docs/mcp/reference/scopes.mdx": renderScopes,
+  "docs/mcp/reference/resources.mdx": renderResources,
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
