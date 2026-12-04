@@ -27,6 +27,7 @@ Each tool requires **one OAuth scope** on the token *and* the matching permissio
 | [`vesting_schedule`](#vesting_schedule) | `securities:read` | `securities:read` | yes | no | yes |
 | [`save_round_scenario`](#save_round_scenario) | `fundraise:write` | `fundraise:create` | no | no | no |
 | [`delete_round_scenario`](#delete_round_scenario) | `fundraise:write` | `fundraise:delete` | no | yes | yes |
+| [`create_stakeholder`](#create_stakeholder) | `stakeholders:write` | `stakeholder:create` | no | no | no |
 
 ## get_company_settings
 
@@ -1017,4 +1018,60 @@ _No parameters._
 | HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
 | HTTP 403 `insufficient_scope` | The token lacks `fundraise:write`; reconnect and grant it. |
 | `isError` `forbidden: …` | The user's role does not grant `fundraise:delete`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## create_stakeholder
+
+**Create stakeholder.** Add a stakeholder (founder, employee, investor, advisor…) to the connected company. This only creates the person or institution; it does not issue any security or change the cap table. Emails are unique across the platform: an existing email returns a conflict, so search with list_stakeholders first.
+
+- **Required scope:** `stakeholders:write`
+- **Role permission:** `stakeholder:create`
+- **Side effects:** Creates one stakeholder in the company and writes a `stakeholder.added` audit entry naming the user and this client. No securities, no ledger entries.
+- **Annotations:** `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=false`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
+| `email` | string | yes |  |
+| `stakeholderType` | `"INDIVIDUAL"` \| `"INSTITUTION"` | no | Default: `"INDIVIDUAL"`. |
+| `currentRelationship` | `"ADVISOR"` \| `"BOARD_MEMBER"` \| `"CONSULTANT"` \| `"EMPLOYEE"` \| `"EX_ADVISOR"` \| `"EX_CONSULTANT"` \| `"EX_EMPLOYEE"` \| `"EXECUTIVE"` \| `"FOUNDER"` \| `"INVESTOR"` \| `"NON_US_EMPLOYEE"` \| `"OFFICER"` \| `"OTHER"` | no | e.g. FOUNDER, EMPLOYEE, INVESTOR, ADVISOR, BOARD_MEMBER. Default: `"EMPLOYEE"`. |
+| `institutionName` | string | no | For INSTITUTION stakeholders. |
+| `streetAddress` | string | no |  |
+| `city` | string | no |  |
+| `state` | string | no |  |
+| `zipcode` | string | no |  |
+| `country` | string | no | ISO 3166-1 alpha-2, e.g. US, BR. |
+| `idempotencyKey` | string | no | Optional. Retrying with the same key within 24 h returns the first result instead of writing again; reusing a key with different arguments is rejected (conflict). Use a fresh random key per intended write. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `stakeholderId` | string | yes |  |
+| `name` | string | yes |  |
+
+### Examples
+
+**Add an advisor**
+
+```json
+{
+  "name": "create_stakeholder",
+  "arguments": {
+    "name": "Grace Example",
+    "email": "grace@example.com",
+    "currentRelationship": "ADVISOR"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `stakeholders:write`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `stakeholder:create`. |
 | JSON-RPC `-32602` | Arguments do not match the input schema. |

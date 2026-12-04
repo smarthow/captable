@@ -433,6 +433,10 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
           model: { preMoneyValuation: "8000000", newMoney: "2000000" },
         },
         delete_round_scenario: { roundId: "does-not-exist" },
+        create_stakeholder: {
+          name: "Matrix Person",
+          email: `matrix-${Math.random().toString(36).slice(2)}@example.com`,
+        },
         vesting_schedule: {
           quantity: "48000",
           startDate: "2026-01-01",
@@ -1065,6 +1069,104 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
       });
       expect(otherRes.body.result.isError ?? false).toBe(false);
       expect(await db.mcpIdempotencyKey.count({ where: { key } })).toBe(2);
+    });
+  });
+  describe("create_stakeholder", () => {
+    it("creates one stakeholder, audited as user via client, no ledger change", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:read",
+        "stakeholders:write",
+      ]);
+      const email = `advisor-${Math.random()
+        .toString(36)
+        .slice(2)}@example.com`;
+      const ledgerBefore = await db.securityTransaction.count({
+        where: { companyId: companyA },
+      });
+      const { body } = await callTool(token, "create_stakeholder", {
+        name: "Grace Example",
+        email,
+        currentRelationship: "ADVISOR",
+        country: "US",
+      });
+      expect(body.result.isError ?? false).toBe(false);
+      const { stakeholderId, name } = body.result.structuredContent;
+      expect(name).toBe("Grace Example");
+
+      const row = await db.stakeholder.findUniqueOrThrow({
+        where: { id: stakeholderId },
+      });
+      expect(row).toMatchObject({
+        companyId: companyA,
+        email,
+        stakeholderType: "INDIVIDUAL",
+        currentRelationship: "ADVISOR",
+        country: "US",
+      });
+      expect(
+        await db.securityTransaction.count({ where: { companyId: companyA } }),
+      ).toBe(ledgerBefore);
+
+      const audit = await db.audit.findFirstOrThrow({
+        where: { companyId: companyA, action: "stakeholder.added" },
+        orderBy: { occurredAt: "desc" },
+      });
+      expect(audit.summary).toMatch(/via MCP test/);
+      expect(audit.summary).toMatch(/Grace Example/);
+
+      const got = await callTool(token, "get_stakeholder", { stakeholderId });
+      expect(got.body.result.isError ?? false).toBe(false);
+    });
+
+    it("a duplicate email is a conflict, not a crash", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:write",
+      ]);
+      const email = `dup-${Math.random().toString(36).slice(2)}@example.com`;
+      const first = await callTool(token, "create_stakeholder", {
+        name: "First",
+        email,
+      });
+      expect(first.body.result.isError ?? false).toBe(false);
+      const second = await callTool(token, "create_stakeholder", {
+        name: "Second",
+        email,
+      });
+      expect(second.body.result.isError).toBe(true);
+      expect(second.body.result.content[0].text).toMatch(/^conflict:/);
+    });
+
+    it("replays a retry with the same idempotency key", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:write",
+      ]);
+      const key = `stk-${Math.random().toString(36).slice(2)}`;
+      const args = {
+        name: "Retry Person",
+        email: `retry-${Math.random().toString(36).slice(2)}@example.com`,
+        idempotencyKey: key,
+      };
+      const first = await callTool(token, "create_stakeholder", args);
+      const second = await callTool(token, "create_stakeholder", args);
+      expect(first.body.result.isError ?? false).toBe(false);
+      expect(second.body.result.isError ?? false).toBe(false);
+      expect(second.body.result.structuredContent.stakeholderId).toBe(
+        first.body.result.structuredContent.stakeholderId,
+      );
+      expect(await db.stakeholder.count({ where: { email: args.email } })).toBe(
+        1,
+      );
+    });
+
+    it("rejects invalid input", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "stakeholders:write",
+      ]);
+      const bad = await callTool(token, "create_stakeholder", {
+        name: "No Email",
+        email: "not-an-email",
+      });
+      expect(bad.body.result.isError).toBe(true);
     });
   });
 });

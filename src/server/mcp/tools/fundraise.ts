@@ -1,8 +1,8 @@
 import type { TModelRound } from "@/lib/fundraise/schema";
 import type { ProFormaView } from "@/lib/fundraise/types";
-import type { TPrisma } from "@/server/db";
 import type { FundraiseDeps } from "@/server/fundraise/service";
 import { z } from "zod";
+import { mcpActorDeps } from "../actor";
 import { type McpContext, READ_ONLY, ToolError, defineTool } from "../types";
 
 const DecimalStr = z
@@ -70,28 +70,8 @@ export async function toModel(input: RoundModelInputT): Promise<TModelRound> {
 }
 
 /** Fundraise service deps for a delegated MCP actor ("user X via client Y"). */
-export async function fundraiseDeps(ctx: McpContext): Promise<FundraiseDeps> {
-  const user = await ctx.db.user.findUnique({
-    where: { id: ctx.auth.userId },
-    select: { name: true, email: true },
-  });
-  return {
-    db: ctx.db as TPrisma,
-    actor: {
-      type: "delegated",
-      userId: ctx.auth.userId,
-      clientId: ctx.auth.clientId,
-      scopes: ctx.auth.scopes,
-    },
-    companyId: ctx.auth.companyId,
-    request: {
-      requestIp: "mcp",
-      userAgent: `mcp:${ctx.auth.clientName}`,
-      actorName: `${user?.name ?? user?.email ?? "A user"} via ${
-        ctx.auth.clientName
-      }`,
-    },
-  };
+export function fundraiseDeps(ctx: McpContext): Promise<FundraiseDeps> {
+  return mcpActorDeps(ctx);
 }
 
 /** Maps W5 service errors to stable MCP tool errors. */
