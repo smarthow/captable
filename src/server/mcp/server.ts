@@ -1,6 +1,15 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import {
+  McpServer,
+  ResourceTemplate,
+} from "@modelcontextprotocol/sdk/server/mcp.js";
+import {
+  type CallToolResult,
+  ErrorCode,
+  McpError,
+  type ReadResourceResult,
+} from "@modelcontextprotocol/sdk/types.js";
 import { withIdempotency } from "./idempotency";
+import { RESOURCES, type ResourceDefinition } from "./resources";
 import { TOOLS } from "./tools";
 import {
   ATTACHMENTS,
@@ -91,6 +100,48 @@ export async function callTool(
   }
 }
 
+/** JSON-RPC code for an unknown resource (MCP spec). */
+const RESOURCE_NOT_FOUND = -32002;
+
+export async function readResource(
+  resource: ResourceDefinition,
+  ctx: McpContext,
+  uri: URL,
+  vars: Record<string, string | string[]>,
+): Promise<ReadResourceResult> {
+  const flat = Object.fromEntries(
+    Object.entries(vars).map(([k, v]) => [
+      k,
+      Array.isArray(v) ? v[0] ?? "" : v,
+    ]),
+  );
+  // Tenant isolation: only the token's company resolves.
+  if (flat.companyId !== ctx.auth.companyId) {
+    throw new McpError(RESOURCE_NOT_FOUND, `Resource not found: ${uri.href}`);
+  }
+  const result = await callTool(resource.tool, ctx, resource.args(flat));
+  if (result.isError) {
+    const text = String(
+      (result.content[0] as { text?: string } | undefined)?.text ?? "",
+    );
+    const code = text.startsWith("invalid_argument:")
+      ? ErrorCode.InvalidParams
+      : text.startsWith("not_found:")
+        ? RESOURCE_NOT_FOUND
+        : ErrorCode.InvalidRequest;
+    throw new McpError(code, text);
+  }
+  return {
+    contents: [
+      {
+        uri: uri.href,
+        mimeType: "application/json",
+        text: JSON.stringify(result.structuredContent),
+      },
+    ],
+  };
+}
+
 /**
  * Builds a per-request server (stateless transport). Tools outside the
  * token's scopes are not registered; role checks happen on each call so the
@@ -113,6 +164,33 @@ export function createMcpServer(ctx: McpContext): McpServer {
         annotations: { title: tool.title, ...tool.annotations },
       },
       (args: unknown) => callTool(tool, ctx, args),
+    );
+  }
+  for (const resource of RESOURCES) {
+    if (!ctx.auth.scopes.includes(resource.scope)) continue;
+    server.registerResource(
+      resource.name,
+      new ResourceTemplate(resource.uriTemplate, {
+        list: () => ({
+          resources: [
+            {
+              uri: resource.listUri(
+                ctx.auth.companyId,
+                new Date().toISOString().slice(0, 10),
+              ),
+              name: resource.name,
+              title: resource.title,
+              mimeType: "application/json",
+            },
+          ],
+        }),
+      }),
+      {
+        title: resource.title,
+        description: `${resource.description}\n\nRequires scope ${resource.scope}.`,
+        mimeType: "application/json",
+      },
+      (uri, vars) => readResource(resource, ctx, uri, vars),
     );
   }
   return server;
