@@ -11,6 +11,7 @@ import { simulateConversion, vestingSchedule } from "./simulation";
 import { getStakeholder, listStakeholders } from "./stakeholders";
 import { createStakeholder } from "./stakeholders-write";
 import { getTransaction, listTransactions } from "./transactions";
+import { recordTransaction } from "./transactions-write";
 
 /** Every MCP tool, in documentation order. */
 export const TOOLS: readonly ToolDefinition[] = [
@@ -33,6 +34,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   draftIssuance,
   draftSafe,
   draftConvertibleNote,
+  recordTransaction,
 ] as unknown as readonly ToolDefinition[];
 
 export function findTool(name: string): ToolDefinition | undefined {

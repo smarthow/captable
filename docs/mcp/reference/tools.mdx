@@ -31,6 +31,7 @@ Each tool requires **one OAuth scope** on the token *and* the matching permissio
 | [`draft_issuance`](#draft_issuance) | `securities:write` | `securities:create` | no | no | no |
 | [`draft_safe`](#draft_safe) | `securities:write` | `securities:create` | no | no | no |
 | [`draft_convertible_note`](#draft_convertible_note) | `fundraise:write` | `fundraise:create` | no | no | no |
+| [`record_transaction`](#record_transaction) | `transactions:write` | `transactions:create` | no | no | yes |
 
 ## get_company_settings
 
@@ -1277,4 +1278,95 @@ _No parameters._
 | HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
 | HTTP 403 `insufficient_scope` | The token lacks `fundraise:write`; reconnect and grant it. |
 | `isError` `forbidden: …` | The user's role does not grant `fundraise:create`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## record_transaction
+
+**Preview a ledger transaction.** Dry run of a ledger transaction (transfer, cancellation, repurchase or option exercise): validates it exactly as the app would (holdings as of the effective date, engine replay, jurisdiction rules) and returns the entries it would post, or the issues blocking it. NOTHING is recorded: the ledger is append-only and only a person commits transactions, in the app at the returned reviewUrl (Securities › Transactions). Use list_securities for share and option ids.
+
+- **Required scope:** `transactions:write`
+- **Role permission:** `transactions:create`
+- **Side effects:** None: a preview. Nothing is written to the ledger or the audit log, no lock is taken and no certificate number is allocated.
+- **Annotations:** `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=true`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `flow` | `"transfer"` \| `"cancellation"` \| `"repurchase"` \| `"exercise"` | yes |  |
+| `shareId` | string | no | Source share: transfer, repurchase, or cancellation of shares. |
+| `optionId` | string | no | Source option grant: exercise, or cancellation of options. |
+| `toStakeholderId` | string | no | Transfer: the receiving stakeholder. |
+| `shareClassId` | string | no | Exercise: the share class of the issued shares. |
+| `quantity` | string | yes |  |
+| `pricePerShare` | string | no | Transfer (optional) or repurchase (required). |
+| `effectiveDate` | string | yes |  |
+| `approvalDate` | string | yes |  |
+| `documentId` | string | no |  |
+| `notes` | string | no |  |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `preview` | `true` | yes | Always true: nothing was recorded. |
+| `valid` | boolean | yes |  |
+| `entries` | array of object | yes | What would be posted (empty when invalid). |
+| `entries[].type` | `"ISSUANCE"` \| `"TRANSFER"` \| `"CANCELLATION"` \| `"REPURCHASE"` \| `"EXERCISE"` \| `"CONVERSION"` \| `"SPLIT"` \| `"RETURN_TO_POOL"` | yes |  |
+| `entries[].kind` | string | yes | Security kind, e.g. SHARE or OPTION. |
+| `entries[].effectiveDate` | string | yes | YYYY-MM-DD. |
+| `entries[].from` | object \| null | yes | Debited holder; null = the company. |
+| `entries[].from.id` | string | yes |  |
+| `entries[].from.name` | string | yes |  |
+| `entries[].to` | object \| null | yes | Credited holder; null = the company. |
+| `entries[].to.id` | string | yes |  |
+| `entries[].to.name` | string | yes |  |
+| `entries[].shareId` | string \| null | yes |  |
+| `entries[].optionId` | string \| null | yes |  |
+| `entries[].shareClassId` | string \| null | yes |  |
+| `entries[].quantity` | string | yes | Integer string. |
+| `entries[].pricePerShare` | string \| null | yes | Decimal string. |
+| `entries[].amount` | string \| null | yes | quantity × price, decimal string. |
+| `entries[].currency` | string | yes |  |
+| `entries[].issuesCertificate` | boolean | yes | A new certificate number is allocated when recorded. |
+| `entries[].cancelledCertificateNumber` | string \| null | yes |  |
+| `entries[].derivedFromPrevious` | boolean | yes | Derived from another entry of this plan (e.g. exercise → issuance). |
+| `issues` | array of object | yes | Blocking errors (empty when valid). |
+| `issues[].code` | string | yes |  |
+| `issues[].message` | string | yes |  |
+| `issues[].field` | string \| null | yes |  |
+| `issues[].severity` | `"error"` \| `"warning"` \| `"info"` | yes |  |
+| `warnings` | array of object | yes |  |
+| `warnings[].code` | string | yes |  |
+| `warnings[].message` | string | yes |  |
+| `warnings[].field` | string \| null | yes |  |
+| `warnings[].severity` | `"error"` \| `"warning"` \| `"info"` | yes |  |
+| `reviewUrl` | string | yes | Where a person records the transaction. |
+
+### Examples
+
+**Would this secondary transfer be valid?**
+
+```json
+{
+  "name": "record_transaction",
+  "arguments": {
+    "flow": "transfer",
+    "shareId": "shr_…",
+    "toStakeholderId": "stk_…",
+    "quantity": "5000",
+    "pricePerShare": "1.25",
+    "effectiveDate": "2026-12-01",
+    "approvalDate": "2026-11-28"
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `transactions:write`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `transactions:create`. |
 | JSON-RPC `-32602` | Arguments do not match the input schema. |

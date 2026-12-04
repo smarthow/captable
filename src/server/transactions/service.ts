@@ -452,14 +452,25 @@ export async function appendLedgerEntries(
   );
 }
 
-export async function recordFlow(
-  tx: PrismaTransactionalClient,
-  actor: ActorContext,
+/**
+ * Shared front half of recordFlow and previewFlow: tenant checks, the source
+ * holding as of the effective date, and the plan. The caller holds the
+ * ledger lock when it is going to write.
+ */
+async function prepareFlow(
+  tx: TPrismaOrTransaction,
+  companyId: string,
   input: TransactionFlowInput,
   now: Date,
-): Promise<TransactionMutationResult> {
-  await lockCompanyLedger(tx, actor.companyId);
-  const ctx = await loadLedgerContext(tx, actor.companyId);
+): Promise<
+  | { ok: false; issues: ValidationIssue[] }
+  | {
+      ok: true;
+      plan: PlanResult;
+      ctx: Awaited<ReturnType<typeof loadLedgerContext>>;
+    }
+> {
+  const ctx = await loadLedgerContext(tx, companyId);
 
   const securityId =
     "shareId" in input && input.shareId
@@ -470,12 +481,15 @@ export async function recordFlow(
   const holdings = await loadHoldings(tx, ctx, input.effectiveDate);
   const holding = holdings.find((h) => h.securityId === securityId);
   if (!holding) {
-    return failure([
-      notFound(
-        input.flow === "exercise" ? "optionId" : "shareId",
-        "This security has no outstanding units as of the effective date",
-      ),
-    ]);
+    return {
+      ok: false,
+      issues: [
+        notFound(
+          input.flow === "exercise" ? "optionId" : "shareId",
+          "This security has no outstanding units as of the effective date",
+        ),
+      ],
+    };
   }
 
   const checks: Promise<ValidationIssue | null>[] = [];
@@ -483,7 +497,7 @@ export async function recordFlow(
     checks.push(
       tx.stakeholder
         .count({
-          where: { id: input.toStakeholderId, companyId: actor.companyId },
+          where: { id: input.toStakeholderId, companyId },
         })
         .then((n) =>
           n ? null : notFound("toStakeholderId", "Unknown stakeholder"),
@@ -494,7 +508,7 @@ export async function recordFlow(
     checks.push(
       tx.shareClass
         .count({
-          where: { id: input.shareClassId, companyId: actor.companyId },
+          where: { id: input.shareClassId, companyId },
         })
         .then((n) =>
           n ? null : notFound("shareClassId", "Unknown share class"),
@@ -504,23 +518,69 @@ export async function recordFlow(
   if (input.documentId) {
     checks.push(
       tx.document
-        .count({ where: { id: input.documentId, companyId: actor.companyId } })
+        .count({ where: { id: input.documentId, companyId } })
         .then((n) => (n ? null : notFound("documentId", "Unknown document"))),
     );
   }
   const missing = (await Promise.all(checks)).filter(
     (i): i is ValidationIssue => i !== null,
   );
-  if (missing.length) return failure(missing);
+  if (missing.length) return { ok: false, issues: missing };
 
+  return { ok: true, plan: planFlow(input, holding, { now }), ctx };
+}
+
+export async function recordFlow(
+  tx: PrismaTransactionalClient,
+  actor: ActorContext,
+  input: TransactionFlowInput,
+  now: Date,
+): Promise<TransactionMutationResult> {
+  await lockCompanyLedger(tx, actor.companyId);
+  const prepared = await prepareFlow(tx, actor.companyId, input, now);
+  if (!prepared.ok) return failure(prepared.issues);
   return commitPlan(
     tx,
     actor,
-    planFlow(input, holding, { now }),
-    ctx,
+    prepared.plan,
+    prepared.ctx,
     "transaction.created",
     "Transaction recorded",
   );
+}
+
+export type FlowPreview =
+  | {
+      valid: true;
+      entries: LedgerEntryDraft[];
+      warnings: ValidationIssue[];
+    }
+  | { valid: false; issues: ValidationIssue[] };
+
+/**
+ * Dry run of recordFlow: the same tenant checks, planner and ledger
+ * validation (engine replay, pack rules), but nothing is written, no lock is
+ * taken and no certificate number is allocated. Callers authorize first.
+ */
+export async function previewFlow(
+  db: TPrismaOrTransaction,
+  companyId: string,
+  input: TransactionFlowInput,
+  now: Date,
+): Promise<FlowPreview> {
+  const prepared = await prepareFlow(db, companyId, input, now);
+  if (!prepared.ok) return { valid: false, issues: prepared.issues };
+  const { plan, ctx } = prepared;
+  if (!plan.ok) return { valid: false, issues: plan.issues };
+  const ledgerIssues = validateDrafts(ctx, plan.entries);
+  if (ledgerIssues.some((i) => i.severity === "error")) {
+    return { valid: false, issues: [...ledgerIssues, ...plan.warnings] };
+  }
+  return {
+    valid: true,
+    entries: plan.entries,
+    warnings: [...plan.warnings, ...ledgerIssues],
+  };
 }
 
 const recordSelect = {
