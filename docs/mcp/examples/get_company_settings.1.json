@@ -1,0 +1,50 @@
+{
+  "company": {
+    "id": "<companyId>",
+    "publicId": "example-robotics",
+    "name": "Example Robotics, Inc.",
+    "website": null,
+    "incorporation": {
+      "type": "c-corp",
+      "date": "2024-01-01T00:00:00.000Z",
+      "country": "US",
+      "state": "DE"
+    },
+    "address": {
+      "streetAddress": "1 Example Street",
+      "city": "Exampleville",
+      "state": "DE",
+      "zipcode": "00000",
+      "country": "US"
+    }
+  },
+  "shareClasses": [
+    {
+      "id": "cls_common",
+      "name": "Common",
+      "classType": "COMMON",
+      "authorizedShares": "20000000",
+      "currency": "USD",
+      "parValue": "0.00001",
+      "pricePerShare": "0.00001",
+      "votesPerShare": 1,
+      "seniority": 1,
+      "liquidationPreferenceMultiple": "1",
+      "participationCapMultiple": "0"
+    },
+    {
+      "id": "cls_seed_preferred",
+      "name": "Seed Preferred",
+      "classType": "PREFERRED",
+      "authorizedShares": "20000000",
+      "currency": "USD",
+      "parValue": "0.00001",
+      "pricePerShare": "0.8",
+      "votesPerShare": 1,
+      "seniority": 2,
+      "liquidationPreferenceMultiple": "1",
+      "participationCapMultiple": "0"
+    }
+  ],
+  "equityPlans": []
+}

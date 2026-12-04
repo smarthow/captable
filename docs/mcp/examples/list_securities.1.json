@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "id": "lot_ada",
+      "type": "share",
+      "identifier": "CS-1",
+      "status": "ACTIVE",
+      "stakeholder": {
+        "id": "stk_ada",
+        "name": "Ada Example"
+      },
+      "issueDate": "2025-01-15T00:00:00.000Z",
+      "quantity": "4000000",
+      "amount": "40",
+      "currency": "USD",
+      "pricePerShare": "0.00001",
+      "instrument": "Common"
+    },
+    {
+      "id": "lot_lin",
+      "type": "share",
+      "identifier": "CS-2",
+      "status": "ACTIVE",
+      "stakeholder": {
+        "id": "stk_lin",
+        "name": "Lin Example"
+      },
+      "issueDate": "2025-01-15T00:00:00.000Z",
+      "quantity": "3000000",
+      "amount": "30",
+      "currency": "USD",
+      "pricePerShare": "0.00001",
+      "instrument": "Common"
+    },
+    {
+      "id": "<id>",
+      "type": "share",
+      "identifier": "CS-3",
+      "status": "ACTIVE",
+      "stakeholder": {
+        "id": "stk_northwind",
+        "name": "Northwind Ventures"
+      },
+      "issueDate": "2025-06-01T00:00:00.000Z",
+      "quantity": "1500000",
+      "amount": "1200000",
+      "currency": "USD",
+      "pricePerShare": "0.8",
+      "instrument": "Seed Preferred"
+    }
+  ],
+  "nextCursor": null
+}

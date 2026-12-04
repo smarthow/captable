@@ -14,6 +14,7 @@ description: Versions of the MCP tool surface and how tools are deprecated.
 
 ## Unreleased
 
+- Executed documentation examples: every tool example runs in CI against the fictional demo company *Example Robotics, Inc.*, and its response is embedded in the [tools reference](./reference/tools.mdx). A changed response fails CI until the snapshot is refreshed.
 - MCP prompts: `board_summary` (`captable:read`), `model_next_round` (`fundraise:read`) and `quarterly_ledger_review` (`transactions:read`). They return instructions only and read no data. See [Prompts](./reference/prompts.mdx).
 - MCP resources: `company://{companyId}/profile`, `captable://{companyId}/snapshot/{date}` and `ledger://{companyId}` (latest 100 entries), each served by its read tool with the same scope and role checks. Only the connected company resolves. See [Resources](./reference/resources.mdx).
 - `record_transaction` (`transactions:write`): a **dry run** of a transfer, cancellation, repurchase or option exercise. It runs the same planner and ledger validation as the app and returns the entries it would post (or the blocking issues) plus a `reviewUrl` into Securities › Transactions. Nothing is written. The transactions service gains `previewFlow`, which shares its checks with `recordFlow`.
