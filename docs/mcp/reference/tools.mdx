@@ -2285,6 +2285,8 @@ Responses are **executed**: each example runs against the fictional demo company
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Draft 10,000 common shares for a new hire**
 
 ```json
@@ -2304,6 +2306,21 @@ Responses are **executed**: each example runs against the fictional demo company
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "shareId": "<id>",
+  "certificateId": "CS-0042",
+  "status": "DRAFT",
+  "ledgerTransactionId": "<id>",
+  "reviewUrl": "https://captable.example/example-robotics/securities/shares"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -2351,6 +2368,8 @@ Responses are **executed**: each example runs against the fictional demo company
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Draft a $250k post-money SAFE at an $8M cap**
 
 ```json
@@ -2366,6 +2385,20 @@ Responses are **executed**: each example runs against the fictional demo company
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "safeId": "<id>",
+  "publicId": "<publicId>",
+  "status": "DRAFT",
+  "reviewUrl": "https://captable.example/example-robotics/fundraise/safes"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -2417,6 +2450,8 @@ Responses are **executed**: each example runs against the fictional demo company
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Draft a $100k note, 8% simple, 20% discount**
 
 ```json
@@ -2435,6 +2470,20 @@ Responses are **executed**: each example runs against the fictional demo company
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "noteId": "<id>",
+  "publicId": "CN-01",
+  "status": "DRAFT",
+  "reviewUrl": "https://captable.example/example-robotics/fundraise/convertible-notes"
+}
+```
+
+</details>
 
 ### Errors
 
@@ -2510,6 +2559,8 @@ Responses are **executed**: each example runs against the fictional demo company
 
 ### Examples
 
+Responses are **executed**: each example runs against the fictional demo company *Example Robotics, Inc.* in CI (`src/server/mcp/__tests__/doc-examples.int.test.ts`), so they always match the current code. Ids are shown as readable placeholders.
+
 **Would this secondary transfer be valid?**
 
 ```json
@@ -2526,6 +2577,46 @@ Responses are **executed**: each example runs against the fictional demo company
   }
 }
 ```
+
+<details>
+<summary>Response (<code>structuredContent</code>)</summary>
+
+```json
+{
+  "preview": true,
+  "valid": true,
+  "entries": [
+    {
+      "type": "TRANSFER",
+      "kind": "SHARE",
+      "effectiveDate": "2026-12-01",
+      "from": {
+        "id": "stk_ada",
+        "name": "Ada Example"
+      },
+      "to": {
+        "id": "stk_sam",
+        "name": "Sam Example"
+      },
+      "shareId": "lot_ada",
+      "optionId": null,
+      "shareClassId": "cls_common",
+      "quantity": "5000",
+      "pricePerShare": "1.25",
+      "amount": "6250",
+      "currency": "USD",
+      "issuesCertificate": true,
+      "cancelledCertificateNumber": "CS-1",
+      "derivedFromPrevious": false
+    }
+  ],
+  "issues": [],
+  "warnings": [],
+  "reviewUrl": "https://captable.example/example-robotics/securities/transactions"
+}
+```
+
+</details>
 
 ### Errors
 

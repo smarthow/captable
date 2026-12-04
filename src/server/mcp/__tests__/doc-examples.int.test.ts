@@ -65,6 +65,9 @@ function normalize(
   if (typeof value !== "string") return value;
   if (key && TIMESTAMP_KEYS.has(key)) return "<timestamp>";
   if (key === "nextCursor") return "<cursor>";
+  // Random public ids (generatePublicId); sequential ones like CN-01 stay.
+  if (key === "publicId" && value !== publicId && !/^[A-Z]+-\d+$/.test(value))
+    return "<publicId>";
   return text(value);
 }
 
@@ -325,8 +328,8 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP documentation examples", () => {
       db,
       auth,
       can: createAuthorizer(db, auth),
-      ...({ appUrl: "https://captable.example" } as object),
-    } as McpContext;
+      appUrl: "https://captable.example",
+    };
   });
 
   afterAll(async () => {

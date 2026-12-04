@@ -1,0 +1,32 @@
+{
+  "preview": true,
+  "valid": true,
+  "entries": [
+    {
+      "type": "TRANSFER",
+      "kind": "SHARE",
+      "effectiveDate": "2026-12-01",
+      "from": {
+        "id": "stk_ada",
+        "name": "Ada Example"
+      },
+      "to": {
+        "id": "stk_sam",
+        "name": "Sam Example"
+      },
+      "shareId": "lot_ada",
+      "optionId": null,
+      "shareClassId": "cls_common",
+      "quantity": "5000",
+      "pricePerShare": "1.25",
+      "amount": "6250",
+      "currency": "USD",
+      "issuesCertificate": true,
+      "cancelledCertificateNumber": "CS-1",
+      "derivedFromPrevious": false
+    }
+  ],
+  "issues": [],
+  "warnings": [],
+  "reviewUrl": "https://captable.example/example-robotics/securities/transactions"
+}
