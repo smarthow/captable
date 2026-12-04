@@ -5,6 +5,7 @@ import { listRounds, modelRound } from "./fundraise";
 import { deleteRoundScenario, saveRoundScenario } from "./fundraise-write";
 import { getReport, listReports } from "./reports";
 import { listSecurities } from "./securities";
+import { draftIssuance } from "./securities-write";
 import { simulateConversion, vestingSchedule } from "./simulation";
 import { getStakeholder, listStakeholders } from "./stakeholders";
 import { createStakeholder } from "./stakeholders-write";
@@ -28,6 +29,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   saveRoundScenario,
   deleteRoundScenario,
   createStakeholder,
+  draftIssuance,
 ] as unknown as readonly ToolDefinition[];
 
 export function findTool(name: string): ToolDefinition | undefined {

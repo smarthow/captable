@@ -47,6 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
   let stakeholderA: string;
   let stakeholderB: string;
   let txA: string;
+  let shareClassA: string;
   let txB: string;
   let safeA: string;
   const members: Record<RoleName, string> = {} as Record<RoleName, string>;
@@ -196,6 +197,9 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
     txA = await seedIssuance(companyA, members.admin, stakeholderA, 4_000_000n);
     txB = await seedIssuance(companyB, adminB, stakeholderB, 1_000_000n);
     safeA = await seedSafe(companyA, members.admin);
+    shareClassA = (
+      await db.shareClass.findFirstOrThrow({ where: { companyId: companyA } })
+    ).id;
   });
 
   /** Posts a real issuance through the shared ledger writer (W7). */
@@ -433,6 +437,14 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
           model: { preMoneyValuation: "8000000", newMoney: "2000000" },
         },
         delete_round_scenario: { roundId: "does-not-exist" },
+        draft_issuance: {
+          stakeholderId: stakeholderA,
+          shareClassId: shareClassA,
+          certificateId: `MX-${Math.random().toString(36).slice(2, 10)}`,
+          quantity: "1000",
+          issueDate: "2026-12-01",
+          boardApprovalDate: "2026-11-28",
+        },
         create_stakeholder: {
           name: "Matrix Person",
           email: `matrix-${Math.random().toString(36).slice(2)}@example.com`,
@@ -1167,6 +1179,138 @@ describe.skipIf(!TEST_DATABASE_URL)("MCP endpoint (integration)", () => {
         email: "not-an-email",
       });
       expect(bad.body.result.isError).toBe(true);
+    });
+  });
+  describe("draft_issuance", () => {
+    const base = () => ({
+      stakeholderId: stakeholderA,
+      shareClassId: shareClassA,
+      certificateId: `CS-${Math.random().toString(36).slice(2, 10)}`,
+      quantity: "25000",
+      pricePerShare: "0.0001",
+      issueDate: "2026-12-01",
+      boardApprovalDate: "2026-11-28",
+      vestingStartDate: "2026-12-01",
+      vestingMonths: 48,
+      cliffMonths: 12,
+    });
+
+    it("creates a DRAFT share and a DRAFT ledger mirror; nothing posted", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+        "captable:read",
+      ]);
+      const posted = () =>
+        db.securityTransaction.count({
+          where: { companyId: companyA, status: "POSTED" },
+        });
+      const postedBefore = await posted();
+      const args = base();
+      const { body } = await callTool(token, "draft_issuance", args);
+      expect(body.result.isError ?? false).toBe(false);
+      const out = body.result.structuredContent;
+      expect(out).toMatchObject({
+        certificateId: args.certificateId,
+        status: "DRAFT",
+      });
+
+      const share = await db.share.findUniqueOrThrow({
+        where: { id: out.shareId },
+      });
+      expect(share).toMatchObject({
+        companyId: companyA,
+        status: "DRAFT",
+        quantity: 25000n,
+        vestingMonths: 48,
+        cliffMonths: 12,
+      });
+      expect(share.pricePerShare?.toString()).toBe("0.0001");
+
+      const mirror = await db.securityTransaction.findUniqueOrThrow({
+        where: { id: out.ledgerTransactionId },
+      });
+      expect(mirror).toMatchObject({ shareId: share.id, status: "DRAFT" });
+      expect(await posted()).toBe(postedBefore);
+
+      const company = await db.company.findUniqueOrThrow({
+        where: { id: companyA },
+      });
+      expect(out.reviewUrl).toMatch(
+        new RegExp(`/${company.publicId}/securities/shares$`),
+      );
+
+      const audit = await db.audit.findFirstOrThrow({
+        where: { companyId: companyA, action: "share.created" },
+        orderBy: { occurredAt: "desc" },
+      });
+      expect(audit.summary).toMatch(/via MCP test/);
+
+      // Drafts are outside the cap table.
+      const view = (
+        await callTool(token, "get_cap_table", { view: "outstanding" })
+      ).body.result.structuredContent;
+      const ada = view.rows.find(
+        (r: { stakeholderId: string }) => r.stakeholderId === stakeholderA,
+      );
+      expect(ada.total).toBe("4000000");
+    });
+
+    it("never touches another company's stakeholder", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+      ]);
+      const { body } = await callTool(token, "draft_issuance", {
+        ...base(),
+        stakeholderId: stakeholderB,
+      });
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toMatch(/^not_found:/);
+    });
+
+    it("a duplicate certificate is a conflict", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+      ]);
+      const args = base();
+      const first = await callTool(token, "draft_issuance", args);
+      expect(first.body.result.isError ?? false).toBe(false);
+      const second = await callTool(token, "draft_issuance", args);
+      expect(second.body.result.isError).toBe(true);
+      expect(second.body.result.content[0].text).toMatch(/^conflict:/);
+    });
+
+    it("validates quantity and vesting", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+      ]);
+      const zero = await callTool(token, "draft_issuance", {
+        ...base(),
+        quantity: "0",
+      });
+      expect(zero.body.result.isError).toBe(true);
+      const cliff = await callTool(token, "draft_issuance", {
+        ...base(),
+        vestingMonths: 12,
+        cliffMonths: 24,
+      });
+      expect(cliff.body.result.isError).toBe(true);
+      expect(cliff.body.result.content[0].text).toMatch(/^invalid_argument:/);
+    });
+
+    it("replays a retry with the same idempotency key", async () => {
+      const token = await tokenFor(members.admin, companyA, [
+        "securities:write",
+      ]);
+      const args = {
+        ...base(),
+        idempotencyKey: `iss-${Math.random().toString(36).slice(2)}`,
+      };
+      const first = await callTool(token, "draft_issuance", args);
+      const second = await callTool(token, "draft_issuance", args);
+      expect(second.body.result.isError ?? false).toBe(false);
+      expect(second.body.result.structuredContent.shareId).toBe(
+        first.body.result.structuredContent.shareId,
+      );
     });
   });
 });

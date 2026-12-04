@@ -28,6 +28,7 @@ Each tool requires **one OAuth scope** on the token *and* the matching permissio
 | [`save_round_scenario`](#save_round_scenario) | `fundraise:write` | `fundraise:create` | no | no | no |
 | [`delete_round_scenario`](#delete_round_scenario) | `fundraise:write` | `fundraise:delete` | no | yes | yes |
 | [`create_stakeholder`](#create_stakeholder) | `stakeholders:write` | `stakeholder:create` | no | no | no |
+| [`draft_issuance`](#draft_issuance) | `securities:write` | `securities:create` | no | no | no |
 
 ## get_company_settings
 
@@ -1074,4 +1075,73 @@ _No parameters._
 | HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
 | HTTP 403 `insufficient_scope` | The token lacks `stakeholders:write`; reconnect and grant it. |
 | `isError` `forbidden: …` | The user's role does not grant `stakeholder:create`. |
+| JSON-RPC `-32602` | Arguments do not match the input schema. |
+
+## draft_issuance
+
+**Draft share issuance.** Prepare a share issuance for a stakeholder as a DRAFT. A draft is not on the cap table and posts nothing to the ledger; a person with the right role reviews and issues it in the app (Securities › Shares), at the returned reviewUrl. Use list_stakeholders and get_cap_table (share classes) for the ids.
+
+- **Required scope:** `securities:write`
+- **Role permission:** `securities:create`
+- **Side effects:** Creates one Share with status DRAFT and its DRAFT ledger mirror (outside the cap table and every total), and writes a `share.created` audit entry naming the user and this client. Nothing is posted.
+- **Annotations:** `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=false`, `openWorldHint=false`
+
+### Input
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `stakeholderId` | string | yes |  |
+| `shareClassId` | string | yes |  |
+| `certificateId` | string | yes | Certificate label, unique within the company, e.g. CS-0042. |
+| `quantity` | string | yes | Number of shares, integer string. |
+| `pricePerShare` | string | no | Decimal string. |
+| `capitalContribution` | string | no | Cash paid, decimal string. |
+| `currency` | string | no | ISO 4217; defaults to the share class currency. |
+| `issueDate` | string | yes |  |
+| `boardApprovalDate` | string | yes |  |
+| `vestingStartDate` | string | no |  |
+| `vestingMonths` | integer | no | Default: `0`. |
+| `cliffMonths` | integer | no | Default: `0`. |
+| `companyLegends` | array of `"US_SECURITIES_ACT"` \| `"SALE_AND_ROFR"` \| `"TRANSFER_RESTRICTIONS"` | no | Default: `[]`. |
+| `idempotencyKey` | string | no | Optional. Retrying with the same key within 24 h returns the first result instead of writing again; reusing a key with different arguments is rejected (conflict). Use a fresh random key per intended write. |
+
+### Output (`structuredContent`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `shareId` | string | yes |  |
+| `certificateId` | string | yes |  |
+| `status` | `"DRAFT"` | yes |  |
+| `ledgerTransactionId` | string | yes | The DRAFT ledger mirror; becomes POSTED when issued. |
+| `reviewUrl` | string | yes | Where a person issues the draft. |
+
+### Examples
+
+**Draft 10,000 common shares for a new hire**
+
+```json
+{
+  "name": "draft_issuance",
+  "arguments": {
+    "stakeholderId": "stk_…",
+    "shareClassId": "cls_…",
+    "certificateId": "CS-0042",
+    "quantity": "10000",
+    "pricePerShare": "0.0001",
+    "issueDate": "2026-12-01",
+    "boardApprovalDate": "2026-11-28",
+    "vestingStartDate": "2026-12-01",
+    "vestingMonths": 48,
+    "cliffMonths": 12
+  }
+}
+```
+
+### Errors
+
+| Result | When |
+| --- | --- |
+| HTTP 401 `invalid_token` | Token missing, expired, revoked, issued for another resource, or the user left the company. |
+| HTTP 403 `insufficient_scope` | The token lacks `securities:write`; reconnect and grant it. |
+| `isError` `forbidden: …` | The user's role does not grant `securities:create`. |
 | JSON-RPC `-32602` | Arguments do not match the input schema. |
