@@ -2,6 +2,7 @@
  * Generates the MCP reference docs from the code that serves them:
  *   - docs/mcp/reference/tools.mdx   ← src/server/mcp/tools (zod schemas)
  *   - docs/mcp/reference/scopes.mdx  ← src/lib/oauth/scopes.ts
+ *   - docs/mcp/reference/prompts.mdx ← src/server/mcp/prompts.ts
  *   - docs/mcp/reference/resources.mdx ← src/server/mcp/resources.ts
  *
  *   pnpm docs:generate   write the files
@@ -10,7 +11,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { OAUTH_SCOPES } from "../../src/lib/oauth/scopes";
+import { PROMPTS } from "../../src/server/mcp/prompts";
 import { RESOURCES } from "../../src/server/mcp/resources";
 import { TOOLS } from "../../src/server/mcp/tools";
 import { fieldTable } from "./zod-to-markdown";
@@ -150,9 +153,40 @@ export function renderResources(): string {
   return `${out.join("\n").trimEnd()}\n`;
 }
 
+export function renderPrompts(): string {
+  const out = [
+    "---\ntitle: Prompts reference\ndescription: MCP prompts (user-invoked workflows), their arguments and required scopes.\n---\n",
+    HEADER,
+    "# Prompts reference\n",
+    "Prompts are workflows the user picks in the client (often as slash commands). A prompt only returns instructions naming the exact tools and resources to use; it reads no data itself. Each one is listed only when the connection has its scope; the tools it names still check scope and role on every call.\n",
+    "| Prompt | Scope | Arguments |",
+    "| --- | --- | --- |",
+    ...PROMPTS.map(
+      (p) =>
+        `| [\`${p.name}\`](#${p.name}) | \`${p.scope}\` | ${
+          Object.keys(p.args)
+            .map((a) => `\`${a}\``)
+            .join(", ") || "—"
+        } |`,
+    ),
+    "",
+  ];
+  for (const p of PROMPTS) {
+    out.push(
+      `## ${p.name}\n`,
+      `**${p.title}.** ${p.description}\n`,
+      `- **Required scope:** \`${p.scope}\`\n`,
+      "### Arguments\n",
+      fieldTable(z.object(p.args)),
+    );
+  }
+  return `${out.join("\n").trimEnd()}\n`;
+}
+
 const FILES: Record<string, () => string> = {
   "docs/mcp/reference/tools.mdx": renderTools,
   "docs/mcp/reference/scopes.mdx": renderScopes,
+  "docs/mcp/reference/prompts.mdx": renderPrompts,
   "docs/mcp/reference/resources.mdx": renderResources,
 };
 

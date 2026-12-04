@@ -1,5 +1,7 @@
 import { OAUTH_SCOPE_NAMES } from "@/lib/oauth/scopes";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { PROMPTS, quarterRange } from "../prompts";
 import { RESOURCES } from "../resources";
 import { TOOLS } from "../tools";
 
@@ -104,5 +106,45 @@ describe("MCP resources registry", () => {
   it("resource names are unique", () => {
     const names = RESOURCES.map((r) => r.name);
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("MCP prompts registry", () => {
+  const sample: Record<string, Record<string, string>> = {
+    board_summary: { asOf: "2026-12-31" },
+    model_next_round: { preMoneyValuation: "8000000", newMoney: "2000000" },
+    quarterly_ledger_review: { quarter: "2026-Q4" },
+  };
+  const toolNames = new Set(TOOLS.map((t) => t.name));
+
+  it.each(PROMPTS.map((p) => [p.name, p] as const))(
+    "%s: uses a read scope and only names tools that exist",
+    (_n, prompt) => {
+      expect(prompt.scope.endsWith(":read")).toBe(true);
+      const args = z.object(prompt.args).parse(sample[prompt.name]);
+      const text = prompt.render(args, {
+        companyId: "c1",
+        today: "2026-12-03",
+      });
+      const mentioned = text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [];
+      const unknown = mentioned.filter((m) => !toolNames.has(m));
+      expect(unknown).toEqual([]);
+      expect(mentioned.length).toBeGreaterThan(0);
+    },
+  );
+
+  it("quarterRange covers whole quarters", () => {
+    expect(quarterRange("2026-Q1")).toEqual({
+      from: "2026-01-01",
+      to: "2026-03-31",
+    });
+    expect(quarterRange("2026-Q2")).toEqual({
+      from: "2026-04-01",
+      to: "2026-06-30",
+    });
+    expect(quarterRange("2026-Q4")).toEqual({
+      from: "2026-10-01",
+      to: "2026-12-31",
+    });
   });
 });
